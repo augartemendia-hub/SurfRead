@@ -55,6 +55,7 @@ def ride_signals(
         lip=wave.lip_dist,
         stab_x=wave.stab_center[:, 0],
         foam=wave.foam_near,
+        face=wave.face_near,
         box_h=float(np.median(main.size[:, 1])),
         travel_sign=sign,
         torso=pose.signals["torso_angle"] if pose is not None else None,

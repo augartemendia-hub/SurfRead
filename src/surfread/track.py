@@ -402,11 +402,22 @@ def link_frame(a: Tracklet, b: Tracklet, cfg: dict[str, Any]) -> int | None:
     if gap > int(st["max_gap_frames"]):
         return None
     limit = float(st["max_gap_dist"]) + float(st["gap_dist_per_frame"]) * (gap - 1)
-    predicted = _extrapolate(a, first_b, int(st["velocity_frames"]))
-    ok = _box_dist(predicted, b.boxes[first_b]) <= limit and _size_ok(
-        predicted, b.boxes[first_b], max_ratio
-    )
+    n = int(st["velocity_frames"])
+    predicted = _extrapolate(a, first_b, n)
+    # Sizes are compared as medians over a few frames: the last boxes before a
+    # detector loses someone (spray, a jump) are often truncated and much smaller.
+    h_a = _median_height(a, n, last=True)
+    h_b = _median_height(b, n, last=False, after=a.end)
+    size_ok = 1 / max_ratio <= h_a / max(h_b, 1e-6) <= max_ratio
+    ok = _box_dist(predicted, b.boxes[first_b]) <= limit and size_ok
     return first_b if ok else None
+
+
+def _median_height(t: Tracklet, n: int, last: bool, after: int = -1) -> float:
+    """Median box height of the last (or first, after ``after``) ``n`` frames of ``t``."""
+    frames = sorted(f for f in t.boxes if f > after)
+    pick = frames[-n:] if last else frames[:n]
+    return float(np.median([t.boxes[f].size[1] for f in pick])) if pick else 1.0
 
 
 @dataclass

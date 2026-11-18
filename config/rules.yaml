@@ -43,6 +43,8 @@ floater:
 
 aerial:
   max_lip: -1.0                 # feet a full body height above the lip
+  min_face: 0.03                # and some unbroken wave face around the surfer, else the
+                                # lip is meaningless (riding in whitewater)
   min_duration_s: 0.15
 
 tube:                           # needs pose: surfer partly hidden by the wave

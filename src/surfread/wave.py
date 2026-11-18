@@ -253,6 +253,7 @@ class WaveResult:
     wave_video: Path | None = None
     overview: Path | None = None
     key_frames: list[Path] = field(default_factory=list)
+    face_near: FloatArray | None = None  # (N,) unbroken wave face share around the surfer
 
     @property
     def lip_found(self) -> float:
@@ -322,6 +323,7 @@ def run_wave(
     camera = np.repeat(np.eye(3)[None], n, axis=0)
     inliers = np.zeros(n, dtype=np.int64)
     foam_near = np.full(n, np.nan)
+    face_near = np.full(n, np.nan)
     foam_side = np.full(n, np.nan)
     # Masks kept for rendering, bit-packed (8x smaller) at work size.
     masks: list[tuple[npt.NDArray[np.uint8], npt.NDArray[np.uint8]]] = []
@@ -357,10 +359,17 @@ def run_wave(
         wx1, wy1 = max(0, int(x1 - win * bh)), max(0, int(y1 - win * bh))
         wx2, wy2 = min(ww, int(x2 + win * bh)), min(wh, int(y2 + win * bh))
         region = foam[wy1:wy2, wx1:wx2].copy()
+        face_region = face[wy1:wy2, wx1:wx2].copy()
         ix1, iy1 = int(x1) - wx1, int(y1) - wy1
-        region[max(0, iy1) : max(0, int(y2) - wy1), max(0, ix1) : max(0, int(x2) - wx1)] = False
+        inside = (
+            slice(max(0, iy1), max(0, int(y2) - wy1)),
+            slice(max(0, ix1), max(0, int(x2) - wx1)),
+        )
+        region[inside] = False
+        face_region[inside] = False
         if region.size:
             foam_near[k] = float(region.mean())
+            face_near[k] = float(face_region.mean())
             _ys, xs = np.nonzero(region)
             if xs.size:
                 foam_side[k] = float(np.mean(xs + wx1 - (x1 + x2) / 2) / bh)
@@ -406,6 +415,7 @@ def run_wave(
         main.frames, lips, horizon, camera, inliers, stab, lip_y, lip_dist, foam_near,
         direction, frontside_backside(direction.label, stance),
     )  # fmt: skip
+    res.face_near = face_near
 
     out_dir.mkdir(parents=True, exist_ok=True)
     debug_dir = out_dir / "debug"
@@ -454,7 +464,7 @@ def _write_csv(path: Path, res: WaveResult, fps: float) -> None:
         w = csv.writer(f)
         w.writerow(
             ["frame", "time_s", "stab_x", "stab_y", "lip_y", "lip_dist", "foam_near",
-             "horizon_y", "cam_inliers", "cam_a", "cam_b", "cam_tx", "cam_ty"]
+             "face_near", "horizon_y", "cam_inliers", "cam_a", "cam_b", "cam_tx", "cam_ty"]
         )  # fmt: skip
         for k, idx in enumerate(res.frames):
             m = res.camera[k]
@@ -466,6 +476,7 @@ def _write_csv(path: Path, res: WaveResult, fps: float) -> None:
                 [int(idx), f"{idx / fps:.3f}" if fps > 0 else "",
                  fmt(res.stab_center[k, 0]), fmt(res.stab_center[k, 1]), fmt(res.lip_y[k]),
                  fmt(res.lip_dist[k]), fmt(res.foam_near[k], 3),
+                 "" if res.face_near is None else fmt(res.face_near[k], 3),
                  "" if res.horizon[k] is None else res.horizon[k], int(res.inliers[k]),
                  fmt(m[0, 0], 4), fmt(m[1, 0], 4), fmt(m[0, 2]), fmt(m[1, 2])]
             )  # fmt: skip

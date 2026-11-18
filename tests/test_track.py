@@ -180,3 +180,16 @@ def test_analyze_report_has_tracking(sample_video: Path, tmp_path: Path) -> None
     assert "Surfer tracking" in html
     assert "crop.mp4" in html
     assert (out / "track.csv").is_file()
+
+
+def test_stitching_survives_truncated_boxes_before_a_jump(cfg: dict[str, object]) -> None:
+    """The detector's last boxes before losing a jumping surfer shrink; the next id's
+    first box is much bigger. Medians over a few frames must still link them."""
+    per_frame: list[list[Box]] = [[] for _ in range(40)]
+    for f in range(0, 20):
+        h = 40.0 if f < 17 else 40.0 - 9 * (f - 16)  # truncated: 31, 22, 13
+        per_frame[f].append(Box(1, 100 - 2 * f, 80 - h / 2, 120 - 2 * f, 80 + h / 2, 0.8, 1.0))
+    for f in range(22, 40):  # new id, airborne, normal size again
+        per_frame[f].append(Box(2, 100 - 2 * f, 62, 125 - 2 * f, 94, 0.8, 1.0))
+    chosen = select_main_track(per_frame, cfg)
+    assert chosen is not None and [s[0] for s in chosen.segments] == [1, 2]

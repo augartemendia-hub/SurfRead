@@ -51,6 +51,7 @@ class RideSignals:
     travel_sign: float  # +1 if the ride goes image-right, -1 if image-left
     torso: FloatArray | None = None  # torso angle from vertical (deg), from pose
     pose_valid: npt.NDArray[np.bool_] | None = None
+    face: FloatArray | None = None  # unbroken wave face share around the surfer (lip reliability)
 
     @property
     def t(self) -> FloatArray:
@@ -214,6 +215,7 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any]) -> list[Maneuver]:
             "peak_rate_deg_s": float(rate[lo : hi + 1].max()),
             "reverse_s": float(rev),
             "foam": _nanmean(sig.foam[lo : hi + 1]),
+            "face": _nanmean(sig.face[lo : hi + 1]) if sig.face is not None else math.nan,
             "along_speed": float(np.mean(along[lo : hi + 1])),
         }  # fmt: skip
         if sig.torso is not None:
@@ -237,6 +239,14 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
     lip, foam = f["lip_at_peak"], f["foam"]
     ae, fl, cb, tt = cfg["aerial"], cfg["floater"], cfg["cutback"], cfg["top_turn"]
     r = m.reasons
+    face = f.get("face", math.nan)
+    lip_trusted = not np.isfinite(face) or face >= float(ae["min_face"])
+    if m.kind == "top" and f["lip_min"] <= float(ae["max_lip"]) and not lip_trusted:
+        r.append(
+            f"looks above the lip, but there is no unbroken wave face around the surfer "
+            f"(face {_f(face)} < {ae['min_face']}): riding in whitewater, lip not reliable"
+        )
+        return m
     if m.kind == "top" and f["lip_min"] <= float(ae["max_lip"]):
         m.label = "aerial"
         r.append(

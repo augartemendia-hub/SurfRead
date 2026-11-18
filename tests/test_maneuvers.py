@@ -65,6 +65,8 @@ def _turn(kind: str, **feats: float) -> Maneuver:
     ("top", {"lip_at_peak": 0.3, "reverse_s": 0.8, "foam": 0.3}, "top_turn"),
     ("top", {"lip_at_peak": -0.1, "foam": 0.4, "along_speed": 1.5}, "floater"),
     ("top", {"lip_at_peak": -1.2, "lip_min": -1.5}, "aerial"),
+    ("top", {"lip_at_peak": -1.2, "lip_min": -1.5, "face": 0.1}, "aerial"),
+    ("top", {"lip_at_peak": -1.2, "lip_min": -1.5, "face": 0.0}, "turn"),  # in whitewater
     ("top", {"lip_at_peak": 2.0}, "turn"),
     ("top", {"lip_at_peak": 0.0, "turn_angle_deg": 50.0}, "turn"),
 ])  # fmt: skip

@@ -8,6 +8,7 @@ from pathlib import Path
 from jinja2 import Environment, PackageLoader, select_autoescape
 
 from surfread import __version__
+from surfread.track import TrackingResult
 from surfread.video import VideoInfo
 
 
@@ -18,7 +19,11 @@ def _env() -> Environment:
     )
 
 
-def render_report(info: VideoInfo, out_dir: Path) -> Path:
+def _rel(path: Path | None, base: Path) -> str | None:
+    return None if path is None else path.relative_to(base).as_posix()
+
+
+def render_report(info: VideoInfo, out_dir: Path, tracking: TrackingResult | None = None) -> Path:
     """Render ``index.html`` for ``info`` into ``out_dir`` and return its path."""
     out_dir.mkdir(parents=True, exist_ok=True)
     html = (
@@ -26,6 +31,17 @@ def render_report(info: VideoInfo, out_dir: Path) -> Path:
         .get_template("index.html.j2")
         .render(
             info=info,
+            tracking=tracking,
+            links=(
+                {
+                    "crop": _rel(tracking.crop_video, out_dir),
+                    "csv": _rel(tracking.track_csv, out_dir),
+                    "overview": _rel(tracking.overview, out_dir),
+                    "crop_overview": _rel(tracking.crop_overview, out_dir),
+                }
+                if tracking is not None
+                else {}
+            ),
             version=__version__,
             generated=datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC"),
         )

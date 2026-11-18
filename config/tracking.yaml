@@ -1,0 +1,45 @@
+# M1 – surfer detection, tracking and crop parameters.
+
+# Detector backend: auto | yolo | blob
+#   yolo: ultralytics YOLO person detection + ByteTrack (install with `uv sync --extra ml`)
+#   blob: dark-blob detector for the synthetic fixture (no ML needed)
+#   auto: yolo if ultralytics is installed, otherwise blob
+detector: auto
+
+yolo:
+  weights: models/yolo11n.pt   # resolved relative to the repo root
+  tracker: bytetrack.yaml      # ultralytics built-in ByteTrack config
+  conf: 0.15                   # surfers are small and partly occluded: keep this low
+  imgsz: 1280
+  person_class: 0
+
+blob:
+  max_gray: 45                 # pixels darker than this are surfer candidates
+  min_area: 12                 # px²
+  max_area_frac: 0.02          # fraction of the frame area
+
+simple_tracker:                # used by the blob backend
+  min_iou: 0.1
+  max_center_dist_frac: 0.08   # fraction of the frame diagonal
+  max_age: 10                  # frames a lost track is kept alive
+
+selection:
+  min_track_frames: 5
+  min_water_fraction: 0.4      # fraction of a box's surrounding ring that must look like water
+  water_hue_min: 75            # OpenCV hue (0-179): cyan..blue..
+  water_hue_max: 135
+  foam_min_value: 180          # bright, low-saturation pixels count as whitewater
+  foam_max_saturation: 60
+  ring_pad_frac: 0.5           # ring width as a fraction of the box size
+
+smoothing:
+  center_sigma_frames: 2.0     # Gaussian sigma for the box centre
+  size_sigma_frames: 8.0       # heavier smoothing for the box size → steady zoom
+
+crop:
+  scale: 2.5                   # crop side = scale × max(box w, box h)
+  min_side_px: 64
+  out_size_px: 256
+
+debug:
+  n_frames: 6                  # key frames rendered with overlays

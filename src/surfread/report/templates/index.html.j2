@@ -24,7 +24,27 @@
     <tr><th>Duration</th><td>{{ "%.2f"|format(info.duration_s) }} s</td></tr>
   </table>
 
+  <h2>Surfer tracking</h2>
+  {% if tracking is none %}
+  <p class="muted">Tracking not run.</p>
+  {% elif tracking.main is none %}
+  <p>No surfer found ({{ tracking.n_tracks }} candidate tracks, detector <code>{{ tracking.backend }}</code>).</p>
+  {% else %}
+  {% set m = tracking.main %}
+  <table>
+    <tr><th>Detector</th><td><code>{{ tracking.backend }}</code></td></tr>
+    <tr><th>Candidate tracks</th><td>{{ tracking.n_tracks }}</td></tr>
+    <tr><th>Surfer track</th><td>#{{ m.track_id }}, frames {{ m.start }}–{{ m.end }}
+      ({{ "%.2f"|format((m.end - m.start + 1) / info.fps if info.fps else 0) }} s)</td></tr>
+    <tr><th>Detection coverage</th><td>{{ "%.0f"|format(100 * m.coverage) }} %</td></tr>
+    <tr><th>Files</th><td><a href="{{ links.crop }}">crop.mp4</a> · <a href="{{ links.csv }}">track.csv</a></td></tr>
+  </table>
+  {% if links.overview %}<p><img src="{{ links.overview }}" alt="Tracking overlay key frames" style="max-width:100%"></p>{% endif %}
+  {% if links.crop_overview %}<p><img src="{{ links.crop_overview }}" alt="Stabilised crop key frames" style="max-width:100%"></p>{% endif %}
+  <p class="muted">Green: detected surfer · yellow: stabilised crop window · cyan: smoothed path · grey: other people.</p>
+  {% endif %}
+
   <h2>Manoeuvres</h2>
-  <p class="muted">Not analysed yet – tracking, pose and manoeuvre recognition arrive in later milestones.</p>
+  <p class="muted">Not analysed yet – pose and manoeuvre recognition arrive in later milestones.</p>
 </body>
 </html>

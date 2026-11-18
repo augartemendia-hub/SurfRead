@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
+import numpy as np
+import numpy.typing as npt
+
+Frame = npt.NDArray[np.uint8]
 
 
 @dataclass(frozen=True)
@@ -46,3 +51,28 @@ def probe(path: Path) -> VideoInfo:
         )
     finally:
         cap.release()
+
+
+def iter_frames(path: Path) -> Iterator[Frame]:
+    """Yield the BGR frames of ``path`` one at a time (streaming, low memory)."""
+    cap = cv2.VideoCapture(str(path))
+    if not cap.isOpened():
+        raise ValueError(f"Cannot open video: {path}")
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                return
+            yield np.asarray(frame, dtype=np.uint8)
+    finally:
+        cap.release()
+
+
+def open_writer(path: Path, fps: float, size: tuple[int, int]) -> cv2.VideoWriter:
+    """Open an mp4 writer for frames of ``size`` = (width, height)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fourcc = cv2.VideoWriter.fourcc(*"mp4v")
+    writer = cv2.VideoWriter(str(path), fourcc, float(fps if fps > 0 else 25.0), size)
+    if not writer.isOpened():
+        raise RuntimeError(f"Cannot open video writer for {path}")
+    return writer

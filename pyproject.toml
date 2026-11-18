@@ -10,7 +10,11 @@ dependencies = [
     "numpy>=1.26",
     "opencv-python-headless>=4.10",
     "python-dotenv>=1.0",
+    "pyyaml>=6.0.3",
 ]
+
+[project.optional-dependencies]
+ml = ["ultralytics>=8.3"]
 
 [project.scripts]
 surfread = "surfread.cli:main"
@@ -20,6 +24,7 @@ dev = [
     "mypy>=1.11",
     "pytest>=8.3",
     "ruff>=0.6",
+    "types-pyyaml>=6.0.12.20261113",
 ]
 
 [build-system]
@@ -37,6 +42,10 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF"]
 python_version = "3.11"
 strict = true
 files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["ultralytics", "ultralytics.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

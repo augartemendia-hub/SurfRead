@@ -1,0 +1,540 @@
+"""M1: detect and track the surfer, pick the main rider, smooth, and crop.
+
+Pipeline (two streaming passes over the video, so memory stays small):
+
+1. **Detect + track** every frame with a backend:
+   - ``yolo``: ultralytics YOLO person detection + built-in ByteTrack.
+   - ``blob``: dark-blob detector + :class:`SimpleTracker` (synthetic fixture, no ML).
+   Each box also gets a *water fraction*: how much of a ring around it looks like
+   sea or whitewater, so people on the beach are ignored.
+2. **Select** the main surfer: the longest track whose ring is mostly water.
+3. **Smooth** its trajectory (gap interpolation + Gaussian filter; size is smoothed
+   harder than position so the zoom stays steady).
+4. **Crop** a stabilised square window around the surfer into ``crop.mp4`` and
+   render debug overlays into ``debug/``.
+
+All thresholds live in ``config/tracking.yaml``.
+"""
+
+from __future__ import annotations
+
+import csv
+import importlib.util
+import math
+import sys
+from collections import defaultdict
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+import cv2
+import numpy as np
+import numpy.typing as npt
+
+from surfread.config import resolve_repo_path
+from surfread.video import Frame, VideoInfo, iter_frames, open_writer
+
+FloatArray = npt.NDArray[np.float64]
+
+
+@dataclass(frozen=True)
+class Box:
+    """A tracked bounding box in pixel coordinates (``x1, y1`` top-left)."""
+
+    track_id: int
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    score: float
+    water: float = 0.0
+
+    @property
+    def center(self) -> tuple[float, float]:
+        """Box centre ``(cx, cy)``."""
+        return (self.x1 + self.x2) / 2.0, (self.y1 + self.y2) / 2.0
+
+    @property
+    def size(self) -> tuple[float, float]:
+        """Box ``(width, height)``."""
+        return self.x2 - self.x1, self.y2 - self.y1
+
+
+Detection = tuple[tuple[float, float, float, float], float]
+"""``((x1, y1, x2, y2), score)`` before a track id is assigned."""
+
+
+class TrackerBackend(Protocol):
+    """Turns a stream of frames into per-frame lists of tracked boxes."""
+
+    name: str
+
+    def track(self, frames: Iterable[Frame]) -> Iterator[list[Box]]:
+        """Yield the tracked boxes of each frame, in order."""
+        ...
+
+
+# --------------------------------------------------------------------------- geometry
+
+
+def iou(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:
+    """Intersection-over-union of two ``(x1, y1, x2, y2)`` boxes."""
+    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union > 0 else 0.0
+
+
+def gaussian_smooth(x: FloatArray, sigma: float) -> FloatArray:
+    """Smooth a 1-D signal with a Gaussian kernel (same length).
+
+    The ends are padded by extrapolating a least-squares line fitted to the first
+    and last ``radius + 1`` samples, so linear motion is preserved exactly (no lag
+    at the start/end of a track) while noise at the ends is still averaged out.
+    """
+    if sigma <= 0 or len(x) < 2:
+        return x.astype(np.float64, copy=True)
+    radius = max(1, int(3.0 * sigma + 0.5))
+    k = np.exp(-0.5 * (np.arange(-radius, radius + 1) / sigma) ** 2)
+    k /= k.sum()
+    xf = x.astype(np.float64)
+    m = min(len(xf), radius + 1)
+    t = np.arange(m, dtype=np.float64)
+    head_fit = np.polyfit(t, xf[:m], 1)
+    tail_fit = np.polyfit(t, xf[-m:], 1)
+    head = np.polyval(head_fit, np.arange(-radius, 0, dtype=np.float64))
+    tail = np.polyval(tail_fit, np.arange(m, m + radius, dtype=np.float64))
+    padded = np.concatenate([head, xf, tail])
+    return np.convolve(padded, k, mode="valid")
+
+
+def water_fraction(
+    frame: Frame, xyxy: tuple[float, float, float, float], cfg: dict[str, Any]
+) -> float:
+    """Fraction of the ring of pixels around a box that looks like sea or whitewater."""
+    h, w = frame.shape[:2]
+    x1, y1, x2, y2 = xyxy
+    pad = float(cfg["ring_pad_frac"]) * max(x2 - x1, y2 - y1)
+    rx1, ry1 = max(0, int(x1 - pad)), max(0, int(y1 - pad))
+    rx2, ry2 = min(w, math.ceil(x2 + pad)), min(h, math.ceil(y2 + pad))
+    if rx2 <= rx1 or ry2 <= ry1:
+        return 0.0
+    hsv = cv2.cvtColor(frame[ry1:ry2, rx1:rx2], cv2.COLOR_BGR2HSV)
+    ring = np.ones(hsv.shape[:2], dtype=bool)
+    ix1, iy1 = max(0, int(x1) - rx1), max(0, int(y1) - ry1)
+    ix2, iy2 = math.ceil(x2) - rx1, math.ceil(y2) - ry1
+    ring[iy1:iy2, ix1:ix2] = False
+    if not ring.any():
+        return 0.0
+    hue, sat, val = hsv[..., 0][ring], hsv[..., 1][ring], hsv[..., 2][ring]
+    sea = (hue >= int(cfg["water_hue_min"])) & (hue <= int(cfg["water_hue_max"]))
+    foam = (val >= int(cfg["foam_min_value"])) & (sat <= int(cfg["foam_max_saturation"]))
+    return float(np.mean(sea | foam))
+
+
+# --------------------------------------------------------------------------- backends
+
+
+class SimpleTracker:
+    """Greedy IoU / centre-distance tracker (enough for the synthetic fixture)."""
+
+    def __init__(self, min_iou: float, max_center_dist: float, max_age: int) -> None:
+        self.min_iou = min_iou
+        self.max_center_dist = max_center_dist
+        self.max_age = max_age
+        self._tracks: dict[int, tuple[tuple[float, float, float, float], int]] = {}
+        self._next_id = 1
+
+    def update(self, detections: list[Detection]) -> list[Box]:
+        """Associate this frame's detections with existing tracks and return boxes."""
+        pairs: list[tuple[float, float, int, int]] = []
+        for tid, (tbox, _age) in self._tracks.items():
+            tcx, tcy = (tbox[0] + tbox[2]) / 2, (tbox[1] + tbox[3]) / 2
+            for di, (dbox, _score) in enumerate(detections):
+                ov = iou(tbox, dbox)
+                dist = math.hypot((dbox[0] + dbox[2]) / 2 - tcx, (dbox[1] + dbox[3]) / 2 - tcy)
+                if ov >= self.min_iou or dist <= self.max_center_dist:
+                    pairs.append((-ov, dist, tid, di))
+        pairs.sort()
+        used_t: set[int] = set()
+        assigned: dict[int, int] = {}
+        for _negiou, _dist, tid, di in pairs:
+            if tid in used_t or di in assigned:
+                continue
+            used_t.add(tid)
+            assigned[di] = tid
+        out: list[Box] = []
+        for di, (dbox, score) in enumerate(detections):
+            new_id = assigned.get(di)
+            if new_id is None:
+                new_id = self._next_id
+                self._next_id += 1
+            self._tracks[new_id] = (dbox, 0)
+            out.append(Box(new_id, dbox[0], dbox[1], dbox[2], dbox[3], score))
+        seen = {b.track_id for b in out}
+        for tid in list(self._tracks):
+            if tid not in seen:
+                tbox, age = self._tracks[tid]
+                if age + 1 > self.max_age:
+                    del self._tracks[tid]
+                else:
+                    self._tracks[tid] = (tbox, age + 1)
+        return out
+
+
+class BlobBackend:
+    """Dark-blob detector + :class:`SimpleTracker`. Used for the synthetic fixture."""
+
+    name = "blob"
+
+    def __init__(self, cfg: dict[str, Any]) -> None:
+        self.blob = cfg["blob"]
+        self.trk = cfg["simple_tracker"]
+
+    def detect(self, frame: Frame) -> list[Detection]:
+        """Find dark compact blobs (the synthetic surfer)."""
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        mask = (gray <= int(self.blob["max_gray"])).astype(np.uint8)
+        n, _labels, stats, _cent = cv2.connectedComponentsWithStats(mask, connectivity=8)
+        max_area = float(self.blob["max_area_frac"]) * frame.shape[0] * frame.shape[1]
+        dets: list[Detection] = []
+        for i in range(1, n):
+            x, y, w, h, area = (int(v) for v in stats[i])
+            if int(self.blob["min_area"]) <= area <= max_area:
+                dets.append(((float(x), float(y), float(x + w), float(y + h)), 1.0))
+        return dets
+
+    def track(self, frames: Iterable[Frame]) -> Iterator[list[Box]]:
+        """Detect and track blobs frame by frame."""
+        tracker: SimpleTracker | None = None
+        for frame in frames:
+            if tracker is None:
+                diag = math.hypot(frame.shape[0], frame.shape[1])
+                tracker = SimpleTracker(
+                    float(self.trk["min_iou"]),
+                    float(self.trk["max_center_dist_frac"]) * diag,
+                    int(self.trk["max_age"]),
+                )
+            yield tracker.update(self.detect(frame))
+
+
+class YoloBackend:
+    """ultralytics YOLO person detection + ByteTrack."""
+
+    name = "yolo"
+
+    def __init__(self, cfg: dict[str, Any]) -> None:
+        self.cfg = cfg["yolo"]
+
+    def track(self, frames: Iterable[Frame]) -> Iterator[list[Box]]:
+        """Run ``model.track(persist=True)`` on each frame."""
+        from ultralytics import YOLO
+
+        weights = resolve_repo_path(str(self.cfg["weights"]))
+        weights.parent.mkdir(parents=True, exist_ok=True)
+        model = YOLO(str(weights))
+        for frame in frames:
+            res = model.track(
+                frame,
+                persist=True,
+                tracker=str(self.cfg["tracker"]),
+                classes=[int(self.cfg["person_class"])],
+                conf=float(self.cfg["conf"]),
+                imgsz=int(self.cfg["imgsz"]),
+                verbose=False,
+            )[0]
+            boxes = res.boxes
+            if boxes is None or boxes.id is None:
+                yield []
+                continue
+            xyxy = boxes.xyxy.cpu().numpy()
+            ids = boxes.id.int().cpu().tolist()
+            conf = boxes.conf.cpu().numpy()
+            yield [
+                Box(int(t), float(xy[0]), float(xy[1]), float(xy[2]), float(xy[3]), float(c))
+                for t, xy, c in zip(ids, xyxy, conf, strict=True)
+            ]
+
+
+def ultralytics_available() -> bool:
+    """True if the optional ``ultralytics`` package is installed."""
+    return importlib.util.find_spec("ultralytics") is not None
+
+
+def make_backend(cfg: dict[str, Any], name: str | None = None) -> TrackerBackend:
+    """Build the backend named ``name`` (or ``cfg['detector']``); ``auto`` prefers YOLO."""
+    choice = name or str(cfg.get("detector", "auto"))
+    if choice == "auto":
+        if ultralytics_available():
+            choice = "yolo"
+        else:
+            print(
+                "warning: ultralytics not installed - using the blob detector "
+                "(only suitable for the synthetic fixture). Install with `uv sync --extra ml`.",
+                file=sys.stderr,
+            )
+            choice = "blob"
+    if choice == "yolo":
+        if not ultralytics_available():
+            raise RuntimeError("detector 'yolo' needs ultralytics: run `uv sync --extra ml`")
+        return YoloBackend(cfg)
+    if choice == "blob":
+        return BlobBackend(cfg)
+    raise ValueError(f"Unknown detector: {choice!r}")
+
+
+# --------------------------------------------------------------------------- selection
+
+
+@dataclass
+class MainTrack:
+    """The selected surfer track with raw and smoothed per-frame geometry.
+
+    Arrays cover every frame from ``start`` to ``end`` inclusive. ``raw`` holds
+    ``(x1, y1, x2, y2)`` with NaN where the detector missed the surfer.
+    """
+
+    track_id: int
+    start: int
+    end: int
+    raw: FloatArray
+    scores: FloatArray
+    center: FloatArray  # (N, 2) smoothed cx, cy
+    size: FloatArray  # (N, 2) smoothed w, h
+    crop: FloatArray  # (N, 3) crop window cx, cy, side
+
+    @property
+    def frames(self) -> npt.NDArray[np.int64]:
+        """Frame indices covered by the track."""
+        return np.arange(self.start, self.end + 1, dtype=np.int64)
+
+    @property
+    def detected(self) -> npt.NDArray[np.bool_]:
+        """Mask of frames where the surfer was actually detected."""
+        return ~np.isnan(self.raw[:, 0])
+
+    @property
+    def coverage(self) -> float:
+        """Fraction of the span with a real detection."""
+        return float(self.detected.mean()) if len(self.raw) else 0.0
+
+
+def select_main_track(per_frame: list[list[Box]], cfg: dict[str, Any]) -> int | None:
+    """Pick the longest track whose surroundings are mostly water."""
+    sel = cfg["selection"]
+    by_id: dict[int, list[Box]] = defaultdict(list)
+    for boxes in per_frame:
+        for b in boxes:
+            by_id[b.track_id].append(b)
+    best: tuple[int, float, int] | None = None
+    for tid, boxes in by_id.items():
+        if len(boxes) < int(sel["min_track_frames"]):
+            continue
+        if float(np.median([b.water for b in boxes])) < float(sel["min_water_fraction"]):
+            continue
+        key = (len(boxes), float(np.mean([b.score for b in boxes])), -tid)
+        if best is None or key > best:
+            best = key
+    return None if best is None else -best[2]
+
+
+def build_main_track(
+    per_frame: list[list[Box]], track_id: int, frame_size: tuple[int, int], cfg: dict[str, Any]
+) -> MainTrack:
+    """Interpolate gaps, smooth, and compute the crop window of ``track_id``."""
+    frames = [i for i, boxes in enumerate(per_frame) if any(b.track_id == track_id for b in boxes)]
+    start, end = frames[0], frames[-1]
+    n = end - start + 1
+    raw = np.full((n, 4), np.nan)
+    scores = np.zeros(n)
+    for i in frames:
+        b = next(b for b in per_frame[i] if b.track_id == track_id)
+        raw[i - start] = (b.x1, b.y1, b.x2, b.y2)
+        scores[i - start] = b.score
+
+    ok = ~np.isnan(raw[:, 0])
+    t = np.arange(n, dtype=np.float64)
+    filled = np.column_stack([np.interp(t, t[ok], raw[ok, k]) for k in range(4)])
+    cx, cy = (filled[:, 0] + filled[:, 2]) / 2, (filled[:, 1] + filled[:, 3]) / 2
+    bw, bh = filled[:, 2] - filled[:, 0], filled[:, 3] - filled[:, 1]
+
+    sm = cfg["smoothing"]
+    cs, ss = float(sm["center_sigma_frames"]), float(sm["size_sigma_frames"])
+    center = np.column_stack([gaussian_smooth(cx, cs), gaussian_smooth(cy, cs)])
+    size = np.column_stack([gaussian_smooth(bw, ss), gaussian_smooth(bh, ss)])
+
+    crop_cfg = cfg["crop"]
+    width, height = frame_size
+    side = np.maximum(float(crop_cfg["scale"]) * size.max(axis=1), float(crop_cfg["min_side_px"]))
+    side = np.minimum(side, float(min(width, height)))
+    crop = np.column_stack([center, side])
+    return MainTrack(track_id, start, end, raw, scores, center, size, crop)
+
+
+# --------------------------------------------------------------------------- output
+
+
+def crop_frame(frame: Frame, cx: float, cy: float, side: float, out_size: int) -> Frame:
+    """Cut a square window of side ``side`` centred on ``(cx, cy)`` and resize it."""
+    s = out_size / side
+    m = np.array([[s, 0.0, -s * (cx - side / 2)], [0.0, s, -s * (cy - side / 2)]])
+    out = cv2.warpAffine(
+        frame, m, (out_size, out_size), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
+    )
+    return np.asarray(out, dtype=np.uint8)
+
+
+def draw_overlay(frame: Frame, idx: int, boxes: list[Box], main: MainTrack | None) -> Frame:
+    """Draw all tracks (grey), the main surfer (green), crop window (yellow), path (cyan)."""
+    img = frame.copy()
+    thick = max(1, round(min(img.shape[:2]) / 360))
+    for b in boxes:
+        if main is not None and b.track_id == main.track_id:
+            continue
+        p1, p2 = (int(b.x1), int(b.y1)), (int(b.x2), int(b.y2))
+        cv2.rectangle(img, p1, p2, (160, 160, 160), thick)
+        cv2.putText(
+            img, str(b.track_id), p1, cv2.FONT_HERSHEY_SIMPLEX, 0.3 * thick, (160, 160, 160)
+        )
+    if main is not None and main.start <= idx <= main.end:
+        k = idx - main.start
+        pts = main.center[: k + 1].round().astype(np.int32).reshape(-1, 1, 2)
+        cv2.polylines(img, [pts], False, (255, 255, 0), thick)
+        cx, cy, side = main.crop[k]
+        half = side / 2
+        cv2.rectangle(
+            img,
+            (int(cx - half), int(cy - half)),
+            (int(cx + half), int(cy + half)),
+            (0, 220, 255),
+            thick,
+        )
+        if main.detected[k]:
+            x1, y1, x2, y2 = main.raw[k]
+            cv2.rectangle(img, (int(x1), int(y1)), (int(x2), int(y2)), (0, 255, 0), thick)
+    cv2.putText(
+        img, f"#{idx}", (4, 12 * thick), cv2.FONT_HERSHEY_SIMPLEX, 0.4 * thick, (0, 0, 255), thick
+    )
+    return img
+
+
+def montage(images: list[Frame], cols: int = 3, width: int = 960) -> Frame:
+    """Tile images (resized to a common width) into a grid."""
+    if not images:
+        return np.zeros((1, 1, 3), dtype=np.uint8)
+    tile_w = width // cols
+    tiles = [
+        cv2.resize(im, (tile_w, max(1, round(im.shape[0] * tile_w / im.shape[1])))) for im in images
+    ]
+    tile_h = max(t.shape[0] for t in tiles)
+    rows = math.ceil(len(tiles) / cols)
+    canvas = np.zeros((rows * tile_h, cols * tile_w, 3), dtype=np.uint8)
+    for i, t in enumerate(tiles):
+        r, c = divmod(i, cols)
+        canvas[r * tile_h : r * tile_h + t.shape[0], c * tile_w : (c + 1) * tile_w] = t
+    return canvas
+
+
+def write_track_csv(path: Path, main: MainTrack) -> None:
+    """Write per-frame raw and smoothed boxes plus the crop window."""
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(
+            ["frame", "detected", "score", "x1", "y1", "x2", "y2", "cx", "cy", "w", "h",
+             "crop_cx", "crop_cy", "crop_side"]
+        )  # fmt: skip
+        for k, idx in enumerate(main.frames):
+            raw = ["" if np.isnan(v) else f"{v:.2f}" for v in main.raw[k]]
+            smooth = [f"{v:.2f}" for v in (*main.center[k], *main.size[k], *main.crop[k])]
+            w.writerow([int(idx), int(main.detected[k]), f"{main.scores[k]:.3f}", *raw, *smooth])
+
+
+@dataclass
+class TrackingResult:
+    """Summary of M1 outputs for the report."""
+
+    backend: str
+    n_frames: int
+    n_tracks: int
+    main: MainTrack | None
+    crop_video: Path | None = None
+    track_csv: Path | None = None
+    overview: Path | None = None
+    crop_overview: Path | None = None
+    debug_frames: list[Path] = field(default_factory=list)
+
+
+def debug_indices(info_frames: int, main: MainTrack | None, n: int) -> list[int]:
+    """Evenly spaced frame indices to render (within the main track if there is one)."""
+    lo, hi = (main.start, main.end) if main is not None else (0, max(info_frames - 1, 0))
+    if n <= 0:
+        return []
+    return sorted({round(v) for v in np.linspace(lo, hi, n)})
+
+
+def run_tracking(
+    info: VideoInfo, out_dir: Path, cfg: dict[str, Any], backend: TrackerBackend
+) -> TrackingResult:
+    """Run M1 on ``info.path`` and write ``crop.mp4``, ``track.csv`` and ``debug/``."""
+    sel = cfg["selection"]
+    per_frame: list[list[Box]] = []
+    for frame, boxes in zip(
+        iter_frames(info.path), backend.track(iter_frames(info.path)), strict=True
+    ):
+        per_frame.append(
+            [
+                Box(b.track_id, b.x1, b.y1, b.x2, b.y2, b.score,
+                    water_fraction(frame, (b.x1, b.y1, b.x2, b.y2), sel))
+                for b in boxes
+            ]
+        )  # fmt: skip
+    n_tracks = len({b.track_id for boxes in per_frame for b in boxes})
+    width, height = info.width, info.height
+
+    tid = select_main_track(per_frame, cfg)
+    main = build_main_track(per_frame, tid, (width, height), cfg) if tid is not None else None
+    result = TrackingResult(backend.name, len(per_frame), n_tracks, main)
+
+    debug_dir = out_dir / "debug"
+    debug_dir.mkdir(parents=True, exist_ok=True)
+    wanted = set(debug_indices(len(per_frame), main, int(cfg["debug"]["n_frames"])))
+    out_size = int(cfg["crop"]["out_size_px"])
+    writer = None
+    if main is not None:
+        result.crop_video = out_dir / "crop.mp4"
+        writer = open_writer(result.crop_video, info.fps, (out_size, out_size))
+        result.track_csv = out_dir / "track.csv"
+        write_track_csv(result.track_csv, main)
+
+    overlays: list[Frame] = []
+    crops: list[Frame] = []
+    try:
+        for idx, frame in enumerate(iter_frames(info.path)):
+            crop = None
+            if main is not None and writer is not None and main.start <= idx <= main.end:
+                cx, cy, side = main.crop[idx - main.start]
+                crop = crop_frame(frame, cx, cy, side, out_size)
+                writer.write(crop)
+            if idx in wanted:
+                boxes = per_frame[idx] if idx < len(per_frame) else []
+                ov = draw_overlay(frame, idx, boxes, main)
+                path = debug_dir / f"track_{idx:05d}.png"
+                cv2.imwrite(str(path), ov)
+                result.debug_frames.append(path)
+                overlays.append(ov)
+                if crop is not None:
+                    crops.append(crop)
+    finally:
+        if writer is not None:
+            writer.release()
+
+    result.overview = debug_dir / "track_overview.png"
+    cv2.imwrite(str(result.overview), montage(overlays))
+    if crops:
+        result.crop_overview = debug_dir / "crop_overview.png"
+        cv2.imwrite(
+            str(result.crop_overview), montage(crops, cols=len(crops), width=180 * len(crops))
+        )
+    return result

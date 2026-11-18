@@ -54,7 +54,7 @@ There is no reliable public dataset of labelled surf manoeuvres, so SurfRead bui
 ```bash
 git clone https://github.com/augartemendia-hub/surfread
 cd surfread
-uv sync                                  # or: pip install -e .
+uv sync --extra ml                       # YOLO + ByteTrack (ultralytics); plain `uv sync` for dev only
 surfread analyze my_wave.mp4 --out report/
 open report/index.html
 ```

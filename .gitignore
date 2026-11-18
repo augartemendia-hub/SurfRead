@@ -1,0 +1,25 @@
+# Data, models and outputs (never commit)
+data/
+models/
+out/
+*.mp4
+*.mov
+*.MOV
+*.avi
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# macOS
+.DS_Store

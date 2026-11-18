@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SurfRead report – {{ info.path.name }}</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1a2a33; }
+    h1 { color: #0b6e99; }
+    table { border-collapse: collapse; }
+    td, th { padding: .3rem .8rem; border-bottom: 1px solid #dde; text-align: left; }
+    .muted { color: #6b7b85; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <h1>SurfRead report</h1>
+  <p class="muted">Video: <strong>{{ info.path.name }}</strong> · SurfRead {{ version }} · {{ generated }}</p>
+
+  <h2>Video</h2>
+  <table>
+    <tr><th>Resolution</th><td>{{ info.width }} × {{ info.height }}</td></tr>
+    <tr><th>Frame rate</th><td>{{ "%.2f"|format(info.fps) }} fps</td></tr>
+    <tr><th>Frames</th><td>{{ info.frame_count }}</td></tr>
+    <tr><th>Duration</th><td>{{ "%.2f"|format(info.duration_s) }} s</td></tr>
+  </table>
+
+  <h2>Manoeuvres</h2>
+  <p class="muted">Not analysed yet – tracking, pose and manoeuvre recognition arrive in later milestones.</p>
+</body>
+</html>

@@ -21,11 +21,14 @@ from surfread.config import REPO_ROOT, load_config
 from surfread.phases import Phase, Sequence
 from surfread.pose import KEYPOINTS, KP
 from surfread.report.coach_video import (
+    PanelText,
     Window,
+    compose_freeze,
     draw_elements,
     end_card,
     font,
-    freeze_layers,
+    layout_freeze,
+    lerp_window,
     part_points,
     wrap,
 )
@@ -85,7 +88,7 @@ def test_template_analysis(cfg: dict[str, Any]) -> None:
     assert (
         f["compresion"]["titulo"] == "CADERA ALTA" and f["compresion"]["veredicto"] == "mejorable"
     )
-    assert len(f["compresion"]["dibujar"]) == 3  # headline's two + the next tag's first
+    assert len(f["compresion"]["dibujar"]) == 2  # only the headline's drawings
     assert f["subida_al_labio"]["veredicto"] == "no_evaluable"
     assert (
         f["subida_al_labio"]["dibujar"] == []
@@ -141,23 +144,39 @@ def test_window_and_circle_land_on_the_part() -> None:
 
 def test_text_layers_draw_accents() -> None:
     assert len(wrap("una frase bastante larga para partir en varias líneas", font(20), 120, 5)) >= 3
-    img = np.full((640, 360, 3), 60, np.uint8)
     fase = {
-        "titulo": "RECEPCIÓN COMPACTA",
+        "titulo": "RECEPCIÓN COMPACTA ✅",
         "veredicto": "bien",
         "explicacion": "Bajas con las piernas flexionadas y absorbes la salida del giro.",
         "como_mejorar": "Mantén la compresión.",
     }
-    out = freeze_layers(
-        img, "5 · RECEPCIÓN", "SNAP · BACKSIDE", fase, [("Ojo aquí", (180, 300), "amarillo")]
-    )
-    assert out.shape == img.shape and not np.array_equal(out, img)
+    pt = PanelText("5 · RECEPCIÓN", "SNAP · BACKSIDE", fase)
+    for w, h, landscape in ((720, 1280, False), (1792, 720, True)):
+        overlay, (fx0, fy0, fx1, fy1) = layout_freeze(w, h, landscape, pt)
+        assert overlay.size == (w, h)
+        # A free area is left for the surfer: at least half the frame in each direction.
+        assert fx1 - fx0 >= 0.5 * w and fy1 - fy0 >= 0.5 * h
+        alpha = np.asarray(overlay)[..., 3]
+        assert alpha[int((fy0 + fy1) / 2), int((fx0 + fx1) / 2)] == 0  # nothing drawn there
+        img = np.full((h, w, 3), 60, np.uint8)
+        out = compose_freeze(img, overlay, [("Ojo aquí", (w // 3, h // 2), "amarillo")], min(w, h))
+        assert out.shape == img.shape and not np.array_equal(out, img)
     card = end_card(
-        img,
+        np.full((720, 1792, 3), 60, np.uint8),
         "SNAP · BACKSIDE",
         {"resumen": {"lo_que_haces_bien": ["Bien"], "clave_para_mejorar": "Baja la cadera."}},
     )
-    assert card.shape == img.shape
+    assert card.shape == (720, 1792, 3)
+
+
+def test_lerp_window_is_smooth() -> None:
+    a = Window(0.0, 0.0, 0.5, 400, 300)
+    b = Window(300.0, 200.0, 2.0, 400, 300)
+    assert lerp_window(a, b, 0.0) == a
+    end = lerp_window(a, b, 1.0)
+    assert end.scale == pytest.approx(2.0) and end.centre() == pytest.approx(b.centre())
+    mid = lerp_window(a, b, 0.5)
+    assert a.scale < mid.scale < b.scale
 
 
 def test_coach_video_on_synthetic_clip(
@@ -175,14 +194,10 @@ def test_coach_video_on_synthetic_clip(
     video = probe(out / "coach.mp4")
     fps = info.fps
     rc = cfg["render"]
-    ride = phases["sequences"][-1]["end_frame"] - phases["sequences"][0]["start_frame"] + 1
-    expected = (
-        ride
-        + n_phases * round(rc["freeze_s"] * fps)
-        + len(coach["analisis"]) * round(rc["end_card_s"] * fps)
-    )
-    assert abs(video.frame_count - expected) <= ride  # whole ride plays, plus freezes and cards
-    assert video.frame_count >= n_phases * round(rc["freeze_s"] * fps)
+    per_pause = 2 * round(rc["zoom_s"] * fps) + round(rc["freeze_s"] * fps)
+    cards = len(coach["analisis"]) * round(rc["end_card_s"] * fps)
+    # The whole clip plays, plus a zoom-in / pause / zoom-out per phase and the cards.
+    assert video.frame_count == info.frame_count + n_phases * per_pause + cards
     assert Image.open(out / "coach.gif").n_frames > n_phases
     pngs = list((out / "debug").glob("coach_*.png"))
     assert len(pngs) == n_phases + len(coach["analisis"])

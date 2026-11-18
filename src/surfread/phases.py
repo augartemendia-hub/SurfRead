@@ -224,6 +224,7 @@ class _Ctx:
     main_peak: int
     main_end: int
     giro_lip_band: float = 1.0
+    min_approach_s: float = 0.25
 
 
 Finder = Callable[[_Ctx], list[tuple[str, int | None, str]]]
@@ -248,8 +249,13 @@ def _ordered(
 def _find_snap(ctx: _Ctx) -> list[tuple[str, int | None, str]]:
     s, g = ctx.sig, ctx.gap
     kb = ctx.bottom_peak
+    approach = True
     if kb is None:
+        # No bottom turn grouped with this manoeuvre: only keep compression / bottom turn
+        # phases if a real low point is visible well before the top of the manoeuvre.
         kb = _pick(s.lip, ctx.lo, ctx.main_peak, "max")
+        min_run = max(g, round(ctx.min_approach_s * s.fps))
+        approach = kb is not None and kb - ctx.lo >= min_run and ctx.main_peak - kb >= min_run
     kb = ctx.lo if kb is None else kb
     # The turn happens near the lip: only frames within ``giro_lip_band`` body heights of
     # the manoeuvre's highest point count (a deep lean mid-face is still the bottom turn).
@@ -259,8 +265,9 @@ def _find_snap(ctx: _Ctx) -> list[tuple[str, int | None, str]]:
     giro = _interior_max(near_lip, max(kb + g, (kb + ctx.main_peak) // 2), ctx.main_end)
     giro = ctx.main_peak if giro is None else giro
     return _ordered(ctx, [
-        ("compresion", lambda a: _pick(s.hip, a, kb - g, "min"), "cadera_minima"),
-        ("bottom_turn", lambda a: kb if kb >= a else None, "punto_mas_bajo"),
+        ("compresion", lambda a: _pick(s.hip, a, kb - g, "min") if approach else None,
+         "cadera_minima"),
+        ("bottom_turn", lambda a: kb if approach and kb >= a else None, "punto_mas_bajo"),
         ("subida_al_labio", lambda a: _pick(s.up, a, giro - g, "max"), "subida_mas_rapida"),
         ("giro", lambda a: giro if giro >= a else _pick(s.torso, a, ctx.main_end, "max"),
          "torso_mas_inclinado"),
@@ -363,18 +370,21 @@ def detect_phases(
         sig=sig,
         lo=seq.start - off,
         hi=seq.end - off,
-        gap=max(1, int(cfg["signals"]["min_phase_frames"])),
+        gap=max(1, round(float(cfg["signals"]["min_phase_s"]) * sig.fps)),
         bottom_peak=bottom.rule.peak - off if bottom is not None else None,
         main_start=main_it.rule.start - off,
         main_peak=main_it.rule.peak - off,
         main_end=main_it.rule.end - off,
         giro_lip_band=float(cfg["signals"]["giro_lip_band"]),
+        min_approach_s=float(cfg["signals"]["min_approach_s"]),
     )
     expected: list[str] = list(cfg["phases"].get(seq.maniobra, cfg["phases"]["otra"]))
     optional: set[str] = set()
     extra: dict[str, float] = {}
     if seq.maniobra in ("snap", "reentry"):
         steps = _find_snap(ctx)
+        if bottom is None:
+            optional = {"compresion", "bottom_turn"}
     elif seq.maniobra == "bottom_turn":
         steps, n_pumps = _find_bottom_turn(ctx, cfg)
         optional = {"bombeo"}

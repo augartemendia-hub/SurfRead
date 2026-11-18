@@ -7,7 +7,7 @@ Rules:
 - one headline per phase: the most confident tag above ``templates.min_conf_show``;
   a phase whose groups are all ``no_evaluable`` says so; a phase with nothing to fix
   gets a neutral "bien";
-- at most three drawing elements per phase (the headline's, then the next tag's);
+- the drawings are the headline's only (at most three);
 - the summary lists up to three strengths, ONE key to improve (the most confident
   problem) and an exercise;
 - no digits anywhere in the user-facing text (checked by :func:`assert_no_numbers`).
@@ -96,10 +96,8 @@ def phase_entry(
         )
         if "como_mejorar" in head:
             entry["como_mejorar"] = head["como_mejorar"]
-        draw = [dict(d) for d in head.get("dibujar", [])]
-        for extra in shown[1:]:
-            draw += [dict(d) for d in tags[extra.etiqueta].get("dibujar", [])[:1]]
-        entry["dibujar"] = draw[:3]
+        # Only what the headline explains is drawn: a drawing without its text confuses.
+        entry["dibujar"] = [dict(d) for d in head.get("dibujar", [])][:3]
         return entry
     nice = str(tc["phase_names"].get(nombre, nombre))
     if traits and all(t.etiqueta == NO_EVALUABLE for t in traits):

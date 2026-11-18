@@ -36,7 +36,9 @@ grouping:
 signals:
   smooth_sigma_frames: 2.0
   pump_swing: 0.25    # body heights; small up/down swings before a bottom turn = pumps
-  min_phase_frames: 2 # keyframes are kept at least this far apart
+  min_phase_s: 0.1    # keyframes are kept at least this far apart (seconds)
+  min_approach_s: 0.25 # a top manoeuvre without a grouped bottom turn keeps compression /
+                       # bottom-turn phases only if its low point is this far from both ends
   giro_lip_band: 1.0  # body heights below the manoeuvre's highest point where the turn may be
 
 debug:
@@ -246,12 +248,14 @@ templates:
       ejercicio: Practica giros más lentos manteniendo el canto clavado hasta el final.
 
 render:
-  width_px: 720             # output width (frames are scaled up or down to this)
+  short_side_px: 720        # output short side (portrait: width, landscape: height)
+  max_long_side_px: 1920
   format: original          # original | vertical (9:16 crop around the surfer)
-  freeze_s: 2.0             # how long each phase keyframe stays frozen
-  freeze_zoom: 3.2          # frozen frames zoom on the surfer: window = this × box height (0 = off)
-  end_card_s: 3.5           # summary card after each sequence
-  gif_width_px: 360
+  zoom_s: 0.5               # smooth zoom in (and out) around each pause
+  freeze_s: 3.0             # how long each phase pause lasts
+  freeze_fill: 0.55         # during a pause the surfer fills this share of the free area's height
+  end_card_s: 4.0           # summary card after each sequence
+  gif_width_px: 480
   gif_fps: 10
 
 # C3 – VLM analyst (model from SURFREAD_VLM_MODEL, credentials and on/off as for M4: --vlm).

@@ -1,0 +1,99 @@
+# M5 – per-manoeuvre technique metrics, rule flags and tips.
+#
+# Metrics (from M2 pose, valid frames inside the manoeuvre; image-plane / 2-D):
+#   knee_flex      75th percentile of knee flexion, degrees (0 = straight legs)
+#   com_drop_pct   how much lower the hips get than while trimming (% of trimming hip height)
+#   extension_pct  how much higher the hips get than while trimming (% ; extension at the lip)
+#   torso_lean     90th percentile of torso angle from vertical, degrees
+#   rotation       spread (p90 - p10) of the shoulder-vs-hip angle, degrees (shoulder lead)
+#   stance_width   median ankle distance, torso lengths
+# Baseline ("trimming") = valid frames of the ride outside any manoeuvre.
+
+language: en                    # language of the final tips (the VLM rewrite translates;
+                                # rule-only tips are always English)
+min_pose_coverage: 0.5          # fewer valid pose frames in a manoeuvre → no technique tips
+max_tips: 3
+min_tips: 2
+
+# For every rule: a value ≥ good → strength, < weak → fix, otherwise ok.
+# Placeholders: {value} (the metric, rounded as shown), {baseline}, {good}, {weak}.
+rules:
+  bottom_turn:
+    - metric: com_drop_pct
+      good: 25
+      weak: 12
+      strength: "Great compression: your hips dropped {value}% lower than while trimming - that loads the rail for a strong drive."
+      ok: "Your hips dropped {value}% below trimming height; sinking a bit lower (aim for {good}%) would load the rail even more."
+      fix: "Your hips only dropped {value}% below trimming height - sink lower into the turn (aim for {good}%+) to load the rail."
+    - metric: knee_flex
+      good: 60
+      weak: 40
+      strength: "Deep knee bend (about {value}°) - you are driving the turn from your legs."
+      ok: "Knee bend around {value}°; bending to {good}°+ gives more spring to push out of the turn."
+      fix: "Your knees stay fairly straight (about {value}°) - bend them more (aim for {good}°) instead of bending at the waist."
+    - metric: stance_width
+      good: 1.0
+      weak: 0.7
+      strength: "Wide, stable stance ({value} torso lengths between your ankles) through the bottom."
+      ok: "Stance width {value} torso lengths; a slightly wider base helps you push harder on the tail."
+      fix: "Your feet are close together ({value} torso lengths) - widen your stance for more power off the bottom."
+
+  top_turn: &top
+    - metric: rotation
+      good: 40
+      weak: 25
+      strength: "Strong upper-body rotation: your shoulders swung {value}° against your hips - the board follows your shoulders."
+      ok: "Your shoulders rotated {value}° relative to your hips; leading harder with the shoulders (aim for {good}°) tightens the turn."
+      fix: "Little upper-body rotation ({value}°) - lead with your shoulders and look back down the wave to whip the board around."
+    - metric: torso_lean
+      good: 70
+      weak: 40
+      strength: "Fully committed at the lip: your torso reached {value}° from vertical."
+      ok: "You leaned about {value}° into the turn; committing a bit more (around {good}°) gets the tail higher out."
+      fix: "You stayed quite upright ({value}°) at the lip - lean further into the turn to commit the rail."
+    - metric: extension_pct
+      good: 15
+      weak: 0
+      strength: "Good extension at the lip: your hips rose {value}% above trimming height, pushing the board through the turn."
+      ok: "Hips rose {value}% above trimming height; extend your legs more as you hit the lip to throw more spray."
+      fix: "No extension at the lip (hips {value}% vs trimming) - push your legs out as you turn to drive the tail."
+  snap: *top
+
+  cutback:
+    - metric: rotation
+      good: 60
+      weak: 40
+      strength: "Big shoulder lead: {value}° of rotation brings the board all the way round."
+      ok: "Rotation of {value}°; turn your head and shoulders further back to the foam (aim for {good}°)."
+      fix: "Only {value}° of upper-body rotation - look back at the whitewater and lead with your shoulders."
+    - metric: knee_flex
+      good: 55
+      weak: 40
+      strength: "Low and compact through the cutback (knees about {value}°)."
+      ok: "Knee bend about {value}°; staying lower keeps your speed through the arc."
+      fix: "Legs fairly straight ({value}°) - stay low through the arc to keep your speed."
+    - metric: com_drop_pct
+      good: 20
+      weak: 8
+      strength: "You sank {value}% below trimming height - nice and compressed."
+      ok: "You sank {value}% below trimming height; a little lower helps hold the rail."
+      fix: "You stayed tall (only {value}% lower than trimming) - compress to hold the rail through the cutback."
+
+  default:                      # floater, aerial, tube, take_off, unclassified turns
+    - metric: knee_flex
+      good: 55
+      weak: 35
+      strength: "Soft, bent knees (about {value}°) to absorb the wave."
+      ok: "Knee bend about {value}°; staying a bit lower adds control."
+      fix: "Legs fairly straight ({value}°) - bend your knees to absorb bumps and keep control."
+    - metric: stance_width
+      good: 1.0
+      weak: 0.7
+      strength: "Wide, stable stance ({value} torso lengths)."
+      ok: "Stance width {value} torso lengths."
+      fix: "Narrow stance ({value} torso lengths) - widen your feet for balance."
+
+vlm_rewrite:
+  enabled: true                 # rewrite rule tips with the VLM when it is available
+  effort: low
+  max_tokens: 2048

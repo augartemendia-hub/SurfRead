@@ -111,10 +111,52 @@ class AnthropicVlm:
         # Typed as Any: request fields such as fallbacks differ across SDK versions.
         self.client: Any = anthropic.Anthropic()
 
-    def label(self, images: list[bytes], context: str) -> VlmLabel | None:
-        """Send the key frames and return the parsed label (None on API errors)."""
+    def _request(
+        self,
+        system: str,
+        content: list[dict[str, Any]],
+        schema: dict[str, Any],
+        effort: str,
+        max_tokens: int,
+    ) -> tuple[str | None, str, bool]:
+        """One structured-output request: ``(json text or None, model, refused)``."""
         import anthropic
 
+        kwargs: dict[str, Any] = {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": [{"role": "user", "content": content}],
+            "output_config": {
+                "effort": effort,
+                "format": {"type": "json_schema", "schema": schema},
+            },
+        }
+        try:
+            if str(self.cfg.get("refusal_fallbacks", "off")) == "default":
+                resp = self.client.beta.messages.create(
+                    betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs
+                )
+            else:
+                resp = self.client.messages.create(**kwargs)
+        except anthropic.APIConnectionError as exc:
+            print(f"warning: VLM unreachable ({exc})", file=sys.stderr)
+            return None, self.model, False
+        except anthropic.RateLimitError as exc:
+            print(f"warning: VLM rate limited ({exc.message})", file=sys.stderr)
+            return None, self.model, False
+        except anthropic.APIStatusError as exc:
+            print(
+                f"warning: VLM request failed ({exc.status_code}: {exc.message})", file=sys.stderr
+            )
+            return None, self.model, False
+        if resp.stop_reason == "refusal":
+            return None, str(resp.model), True
+        text = next((b.text for b in resp.content if b.type == "text"), None)
+        return text, str(resp.model), False
+
+    def label(self, images: list[bytes], context: str) -> VlmLabel | None:
+        """Send the key frames and return the parsed label (None on API errors)."""
         content: list[dict[str, Any]] = []
         for i, img in enumerate(images):
             content.append({"type": "text", "text": f"Frame {i + 1} of {len(images)}:"})
@@ -129,44 +171,70 @@ class AnthropicVlm:
                 }
             )
         content.append({"type": "text", "text": build_prompt(len(images), context)})
-        kwargs: dict[str, Any] = {
-            "model": self.model,
-            "max_tokens": int(self.cfg["max_tokens"]),
-            "system": SYSTEM,
-            "messages": [{"role": "user", "content": content}],
-            "output_config": {
-                "effort": str(self.cfg["effort"]),
-                "format": {"type": "json_schema", "schema": SCHEMA},
-            },
-        }
-        try:
-            if str(self.cfg.get("refusal_fallbacks", "off")) == "default":
-                resp = self.client.beta.messages.create(
-                    betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kwargs
-                )
-            else:
-                resp = self.client.messages.create(**kwargs)
-        except anthropic.APIConnectionError as exc:
-            print(f"warning: VLM unreachable ({exc})", file=sys.stderr)
-            return None
-        except anthropic.RateLimitError as exc:
-            print(f"warning: VLM rate limited ({exc.message})", file=sys.stderr)
-            return None
-        except anthropic.APIStatusError as exc:
-            print(
-                f"warning: VLM request failed ({exc.status_code}: {exc.message})", file=sys.stderr
-            )
-            return None
-        if resp.stop_reason == "refusal":
-            return VlmLabel("other", 0.0, "the model declined to label these frames", resp.model)
-        text = next((b.text for b in resp.content if b.type == "text"), None)
+        text, model, refused = self._request(
+            SYSTEM, content, SCHEMA, str(self.cfg["effort"]), int(self.cfg["max_tokens"])
+        )
+        if refused:
+            return VlmLabel("other", 0.0, "the model declined to label these frames", model)
         if text is None:
             return None
         try:
-            return parse_answer(text, str(resp.model))
+            return parse_answer(text, model)
         except (ValueError, TypeError) as exc:
             print(f"warning: VLM answer not valid JSON ({exc})", file=sys.stderr)
             return None
+
+    def rewrite_tips(
+        self, label: str, context: str, tips: list[str], language: str, cfg: dict[str, Any]
+    ) -> list[str] | None:
+        """Rewrite rule-based coaching notes into friendly tips (text only, no images)."""
+        rc = cfg["vlm_rewrite"]
+        content = [{"type": "text", "text": build_tips_prompt(label, context, tips, language)}]
+        text, _model, _refused = self._request(
+            TIPS_SYSTEM, content, TIPS_SCHEMA, str(rc["effort"]), int(rc["max_tokens"])
+        )
+        if text is None:
+            return None
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return None
+        out = data.get("tips") if isinstance(data, dict) else None
+        if not isinstance(out, list) or not all(isinstance(t, str) for t in out):
+            return None
+        return [str(t) for t in out]
+
+
+TIPS_SYSTEM = (
+    "You are a friendly, encouraging surf coach. You rewrite measured coaching notes into "
+    "short tips a surfer can act on in their next session."
+)
+
+TIPS_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"tips": {"type": "array", "items": {"type": "string"}}},
+    "required": ["tips"],
+    "additionalProperties": False,
+}
+
+LANGUAGE_NAMES = {"en": "English", "es": "Spanish", "eu": "Basque", "fr": "French",
+                  "pt": "Portuguese"}  # fmt: skip
+
+
+def build_tips_prompt(label: str, context: str, tips: list[str], language: str) -> str:
+    """Instruction for the tip rewrite: same count, same order, keep every number."""
+    lang = LANGUAGE_NAMES.get(language, language)
+    notes = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(tips))
+    return (
+        f"Manoeuvre: {label}. Context: {context}\n\n"
+        f"Coaching notes measured from the video (in order):\n{notes}\n\n"
+        f"Rewrite them as exactly {len(tips)} tips, in {lang}, in the same order, one per "
+        "note. Each tip is one or two short sentences (at most 30 words), speaks to the "
+        "surfer as 'you', and is specific and actionable. Keep every number exactly as it "
+        "appears in its note (you may write the decimal point as a comma); do not add any "
+        "new numbers or facts that are not in the notes. Note these are 2-D estimates from "
+        "one camera, so avoid sounding more precise than the notes."
+    )
 
 
 def make_vlm(cfg: dict[str, Any], choice: str | None = None) -> VlmLabeller | None:

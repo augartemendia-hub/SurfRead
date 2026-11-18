@@ -10,6 +10,7 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 from surfread import __version__
 from surfread.maneuvers import ManeuverResult, timeline_dict
 from surfread.pose import PoseResult
+from surfread.technique import TechniqueResult, technique_dict
 from surfread.track import TrackingResult
 from surfread.video import VideoInfo
 from surfread.wave import WaveResult
@@ -39,6 +40,7 @@ def render_report(
     pose: PoseResult | None = None,
     wave: WaveResult | None = None,
     maneuvers: ManeuverResult | None = None,
+    technique: TechniqueResult | None = None,
 ) -> Path:
     """Render ``index.html`` for ``info`` into ``out_dir`` and return its path."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -53,6 +55,12 @@ def render_report(
             man=maneuvers,
             timeline=timeline_dict(maneuvers, out_dir) if maneuvers is not None else None,
             label_colors=LABEL_COLORS,
+            tech=(
+                {it["index"]: it for it in technique_dict(technique)["items"]}
+                if technique is not None
+                else {}
+            ),
+            tech_meta=technique_dict(technique) if technique is not None else None,
             wave_links=(
                 {
                     "video": _rel(wave.wave_video, out_dir),

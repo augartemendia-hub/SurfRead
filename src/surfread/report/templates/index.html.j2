@@ -117,9 +117,26 @@
       <td>{{ m.status|replace('_', ' ') }}</td>
     </tr>
     <tr><td></td><td colspan="5">{% for k in m.key_frames %}<img src="{{ k }}" alt="key frame" style="width:96px;height:96px;object-fit:cover;margin-right:3px;border-radius:3px">{% endfor %}</td></tr>
+    {% set t = tech.get(loop.index) %}
+    {% if t %}
+    <tr><td></td><td colspan="5" style="border-bottom:2px solid #cfdde6">
+      {% if t.tips %}
+      <ul style="margin:.2rem 0 .4rem 1rem;padding:0">
+        {% for tip in t.tips %}<li style="margin:.2rem 0">{{ {'strength': '👍', 'fix': '🎯', 'ok': '👌'}.get(tip.kind, '•') }} {{ tip.text }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+      <span class="muted">Measured: knees {{ '%.0f'|format(t.metrics.knee_flex) if t.metrics.knee_flex is not none else '?' }}° ·
+        hips {{ '%.0f'|format(t.metrics.com_drop_pct) if t.metrics.com_drop_pct is not none else '?' }}% lower /
+        {{ '%.0f'|format(t.metrics.extension_pct) if t.metrics.extension_pct is not none else '?' }}% higher than trimming ·
+        torso lean {{ '%.0f'|format(t.metrics.torso_lean) if t.metrics.torso_lean is not none else '?' }}° ·
+        rotation {{ '%.0f'|format(t.metrics.rotation) if t.metrics.rotation is not none else '?' }}° ·
+        body visible {{ '%.0f'|format(100 * t.coverage) }}%{% if t.note %} · {{ t.note }}{% endif %}</span>
+    </td></tr>
+    {% endif %}
     {% endfor %}
   </table>
-  <p class="muted">Files: <a href="maneuvers.json">maneuvers.json</a>{% if man.review_queue and man.n_review %} · {{ man.n_review }} segment(s) added to the review queue <code>{{ man.review_queue.name }}</code>{% endif %}</p>
+  {% if tech_meta %}<p class="muted">Tips: 👍 strength · 🎯 to work on · 👌 fine, room to improve. Compared with how you trim between manoeuvres; all body angles are 2-D estimates from one camera.{% if tech_meta.rewritten %} Wording by the VLM, values from the measurements.{% endif %}</p>{% endif %}
+  <p class="muted">Files: <a href="maneuvers.json">maneuvers.json</a>{% if tech_meta %} · <a href="technique.json">technique.json</a>{% endif %}{% if man.review_queue and man.n_review %} · {{ man.n_review }} segment(s) added to the review queue <code>{{ man.review_queue.name }}</code>{% endif %}</p>
   {% endif %}
 </body>
 </html>

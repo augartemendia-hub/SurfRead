@@ -6,15 +6,17 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import cast
 
 from dotenv import load_dotenv
 
 from surfread import __version__
 from surfread.config import load_config, resolve_repo_path
-from surfread.maneuvers import ManeuverResult, run_maneuvers
+from surfread.maneuvers import ManeuverResult, describe_context, run_maneuvers
 from surfread.maneuvers.vlm import make_vlm
 from surfread.pose import PoseResult, make_pose_backend, run_pose
 from surfread.report import render_report
+from surfread.technique import TechniqueResult, TipWriter, run_technique
 from surfread.track import make_backend, run_tracking
 from surfread.video import probe
 from surfread.wave import WaveResult, run_wave
@@ -67,6 +69,7 @@ def cmd_analyze(
         wave_cfg = load_config("wave")
         rules_cfg = load_config("rules")
         vlm_cfg = load_config("vlm")
+        tech_cfg = load_config("technique")
         vlm_labeller = make_vlm(vlm_cfg, vlm)
         # The blob detector only exists for the synthetic fixture: no real body to pose.
         pose_choice = pose or ("none" if backend.name == "blob" else None)
@@ -80,6 +83,7 @@ def cmd_analyze(
         print("warning: no surfer track found", file=sys.stderr)
     wave_result: WaveResult | None = None
     man_result: ManeuverResult | None = None
+    tech_result: TechniqueResult | None = None
     if tracking.main is not None:
         if pose_backend is not None:
             pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
@@ -92,7 +96,15 @@ def cmd_analyze(
         )  # fmt: skip
         if man_result.n_review:
             print(f"{man_result.n_review} manoeuvre(s) need review: {queue}", file=sys.stderr)
-    report = render_report(info, out, tracking, pose_result, wave_result, man_result)
+        if pose_result is not None:
+            writer = (
+                cast(TipWriter, vlm_labeller) if hasattr(vlm_labeller, "rewrite_tips") else None
+            )
+            tech_result = run_technique(
+                out, tech_cfg, pose_result, man_result, writer,
+                describe_context(wave_result, pose_result),
+            )  # fmt: skip
+    report = render_report(info, out, tracking, pose_result, wave_result, man_result, tech_result)
     print(f"Report written to {report}")
     return 0
 

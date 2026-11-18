@@ -11,6 +11,7 @@ from typing import cast
 from dotenv import load_dotenv
 
 from surfread import __version__
+from surfread.coach.templates import template_analyses, write_coach_json
 from surfread.coach.traits import run_traits
 from surfread.config import load_config, resolve_repo_path
 from surfread.maneuvers import ManeuverResult, describe_context, ride_signals, run_maneuvers
@@ -18,6 +19,7 @@ from surfread.maneuvers.vlm import make_vlm
 from surfread.phases import run_phases
 from surfread.pose import PoseResult, make_pose_backend, run_pose
 from surfread.report import render_report
+from surfread.report.coach_video import render_coach_video
 from surfread.report.gif import write_peak_overlays, write_ride_gif
 from surfread.technique import TechniqueResult, TipWriter, baseline_metrics, run_technique
 from surfread.track import make_backend, run_tracking
@@ -113,11 +115,16 @@ def cmd_analyze(
                 if pose_result is not None
                 else float("nan")
             )
-            run_traits(
+            traits_result = run_traits(
                 out, coach_cfg, phase_result, pose_result, phase_result.signals, base_hip,
                 ride_signals(info, tracking.main, wave_result, pose_result).travel_sign,
                 info.fps or 25.0,
             )  # fmt: skip
+            analyses = template_analyses(phase_result, traits_result, wave_result.side, coach_cfg)
+            write_coach_json(out / "coach.json", phase_result, analyses, "plantillas")
+            render_coach_video(
+                info, out, coach_cfg, tracking.main, pose_result, phase_result, analyses
+            )
         if pose_result is not None:
             writer = (
                 cast(TipWriter, vlm_labeller) if hasattr(vlm_labeller, "rewrite_tips") else None

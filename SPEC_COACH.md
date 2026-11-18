@@ -96,6 +96,13 @@ como `--coach off` / modo métricas.
 - Formato vertical 9:16 opcional (`--format vertical`) para compartir; por defecto, el del vídeo.
 - Debug: un PNG por fase congelada en `out/debug/coach_*.png`. Revisar visualmente que los círculos caen
   sobre la parte del cuerpo correcta.
+- Implementado con **modo plantillas** (`coach/templates.py`, textos en `coach.yaml`): el análisis cumple el
+  esquema, se valida con `jsonschema` y se comprueba que no hay dígitos. `coach.json` guarda la fuente.
+- Los congelados hacen **zoom sobre el surfista** (`freeze_zoom`): a resolución completa los dibujos no se ven.
+- Fuente DejaVu Sans copiada del paquete de matplotlib a `assets/fonts/` con su licencia; ✓/✗ son glifos de
+  DejaVu dentro de un círculo de color (sin fuente de emojis).
+- Las fases `no_evaluable` no dibujan nada y explican el motivo real (pies tapados, cuerpo boca abajo...).
+- Protecciones de C2 añadidas tras revisar el render: cuerpo invertido y muñecas confundidas → `no_evaluable`.
 
 ## C5 – Comparación con referencia (opcional)
 - `data/references/<maniobra>/<id>/`: vídeo + `phases.json` (marcado a mano o con C1) + metadatos (nombre, lado).

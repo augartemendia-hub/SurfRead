@@ -108,6 +108,27 @@ def _torso_len(ctx: TraitContext, sl: slice) -> FloatArray:
     return np.asarray(np.linalg.norm(sh - hp, axis=1))
 
 
+def unreliable_pose(ctx: TraitContext, sl: slice, arms: bool = False) -> str | None:
+    """Reason why the pose model should not be trusted in this window, or None.
+
+    - an inverted body (torso far from vertical): pose models are trained mostly on
+      upright people and misplace limbs upside down;
+    - for arm traits, both wrists predicted on top of each other (a typical failure).
+    """
+    tc = ctx.cfg["traits"]
+    torso = ctx.pose.signals["torso_angle"][sl]
+    if np.isfinite(torso).any() and float(np.nanmedian(torso)) > float(tc["inverted_torso_deg"]):
+        return "cuerpo invertido: la pose no es fiable"
+    if arms:
+        gap = np.linalg.norm(
+            _pt(ctx, sl, "l_wrist") - _pt(ctx, sl, "r_wrist"), axis=1
+        ) / _torso_len(ctx, sl)
+        ok = np.isfinite(gap)
+        if ok.any() and float(np.mean(gap[ok] < float(tc["wrists_collapsed"]))) > 0.5:
+            return "muñecas confundidas por el modelo de pose"
+    return None
+
+
 def _clarity(value: float, threshold: float, span: float) -> float:
     """0.5 right at the threshold, 1.0 once ``span`` away from it."""
     if not math.isfinite(value) or span <= 0:
@@ -159,6 +180,9 @@ def _lead_consistency(ctx: TraitContext, sl: slice, front: str, rear: str) -> fl
 
 
 def judge_compresion(ctx: TraitContext, sl: slice) -> Trait:
+    why = unreliable_pose(ctx, sl, arms=False)
+    if why is not None:
+        return _not_eval("compresion", why)
     g = ctx.cfg["traits"]["groups"]["compresion"]
     ok = _ok(ctx, sl, ["l_shoulder", "r_shoulder", "l_hip", "r_hip", "l_ankle", "r_ankle"])
     cov = float(ok.mean()) if ok.size else 0.0
@@ -180,6 +204,9 @@ def judge_compresion(ctx: TraitContext, sl: slice) -> Trait:
 
 
 def judge_recepcion(ctx: TraitContext, sl: slice) -> Trait:
+    why = unreliable_pose(ctx, sl, arms=False)
+    if why is not None:
+        return _not_eval("recepcion", why)
     g = ctx.cfg["traits"]["groups"]["recepcion"]
     ok = _ok(ctx, sl, ["l_hip", "r_hip", "l_knee", "r_knee", "l_ankle", "r_ankle"])
     cov = float(ok.mean()) if ok.size else 0.0
@@ -214,6 +241,9 @@ def _span_change(ang: FloatArray) -> float:
 
 
 def judge_rotacion(ctx: TraitContext, sl: slice) -> Trait:
+    why = unreliable_pose(ctx, sl, arms=False)
+    if why is not None:
+        return _not_eval("rotacion", why)
     g = ctx.cfg["traits"]["groups"]["rotacion"]
     names = ["l_shoulder", "r_shoulder", "l_hip", "r_hip"]
     ok = _ok(ctx, sl, names)
@@ -238,6 +268,9 @@ def judge_rotacion(ctx: TraitContext, sl: slice) -> Trait:
 
 
 def judge_brazo_delantero(ctx: TraitContext, sl: slice) -> Trait:
+    why = unreliable_pose(ctx, sl, arms=True)
+    if why is not None:
+        return _not_eval("brazo_delantero", why)
     g = ctx.cfg["traits"]["groups"]["brazo_delantero"]
     sides = _sides(ctx)
     if sides is None:
@@ -271,6 +304,9 @@ def judge_brazo_delantero(ctx: TraitContext, sl: slice) -> Trait:
 
 
 def judge_brazo_trasero(ctx: TraitContext, sl: slice) -> Trait:
+    why = unreliable_pose(ctx, sl, arms=True)
+    if why is not None:
+        return _not_eval("brazo_trasero", why)
     g = ctx.cfg["traits"]["groups"]["brazo_trasero"]
     sides = _sides(ctx)
     if sides is None:
@@ -296,6 +332,9 @@ def judge_brazo_trasero(ctx: TraitContext, sl: slice) -> Trait:
 
 
 def judge_peso(ctx: TraitContext, sl: slice) -> Trait:
+    why = unreliable_pose(ctx, sl, arms=False)
+    if why is not None:
+        return _not_eval("peso", why)
     g = ctx.cfg["traits"]["groups"]["peso"]
     ok = _ok(ctx, sl, ["l_hip", "r_hip", "l_ankle", "r_ankle", "l_shoulder", "r_shoulder"])
     cov = float(ok.mean()) if ok.size else 0.0
@@ -316,6 +355,9 @@ def judge_peso(ctx: TraitContext, sl: slice) -> Trait:
 
 def judge_mirada(ctx: TraitContext, sl: slice) -> Trait:
     """Head turns after the shoulders: fastest head-yaw change later than fastest shoulder turn."""
+    why = unreliable_pose(ctx, sl, arms=False)
+    if why is not None:
+        return _not_eval("mirada", why)
     g = ctx.cfg["traits"]["groups"]["mirada"]
     names = ["nose", "l_ear", "r_ear", "l_shoulder", "r_shoulder", "l_hip", "r_hip"]
     ok = _ok(ctx, sl, names)

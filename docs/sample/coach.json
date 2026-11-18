@@ -1,0 +1,168 @@
+{
+  "analisis": [
+    {
+      "secuencia": 1,
+      "fuente": "plantillas",
+      "analisis": {
+        "clip": {
+          "maniobra": "reentry",
+          "lado": "frontside"
+        },
+        "fases": [
+          {
+            "numero": 1,
+            "nombre": "compresion",
+            "fotograma_clave": 14,
+            "titulo": "COMPRESIÓN",
+            "veredicto": "bien",
+            "explicacion": "En esta fase no se ve nada que corregir.",
+            "dibujar": [
+              {
+                "tipo": "esqueleto",
+                "parte": "cuerpo_completo",
+                "color": "blanco"
+              }
+            ]
+          },
+          {
+            "numero": 2,
+            "nombre": "bottom_turn",
+            "fotograma_clave": 16,
+            "titulo": "PESO CENTRADO",
+            "veredicto": "bien",
+            "explicacion": "La cadera cae entre los pies y el peso carga bien la tabla.",
+            "dibujar": [
+              {
+                "tipo": "linea_gravedad",
+                "parte": "cuerpo_completo",
+                "color": "verde"
+              }
+            ]
+          },
+          {
+            "numero": 3,
+            "nombre": "subida_al_labio",
+            "fotograma_clave": 30,
+            "titulo": "SUBIDA AL LABIO",
+            "veredicto": "bien",
+            "explicacion": "En esta fase no se ve nada que corregir.",
+            "dibujar": [
+              {
+                "tipo": "esqueleto",
+                "parte": "cuerpo_completo",
+                "color": "blanco"
+              }
+            ]
+          },
+          {
+            "numero": 4,
+            "nombre": "giro",
+            "fotograma_clave": 36,
+            "titulo": "PESO CENTRADO",
+            "veredicto": "bien",
+            "explicacion": "La cadera cae entre los pies y el peso carga bien la tabla.",
+            "dibujar": [
+              {
+                "tipo": "linea_gravedad",
+                "parte": "cuerpo_completo",
+                "color": "verde"
+              },
+              {
+                "tipo": "circulo",
+                "parte": "brazo_trasero",
+                "color": "rojo"
+              }
+            ]
+          },
+          {
+            "numero": 5,
+            "nombre": "recepcion",
+            "fotograma_clave": 65,
+            "titulo": "RECEPCIÓN COMPACTA",
+            "veredicto": "bien",
+            "explicacion": "Bajas con las piernas flexionadas y absorbes bien la salida del giro.",
+            "dibujar": [
+              {
+                "tipo": "circulo",
+                "parte": "rodilla_delantera",
+                "color": "verde"
+              }
+            ]
+          }
+        ],
+        "resumen": {
+          "lo_que_haces_bien": [
+            "Recibes el giro con las piernas flexionadas",
+            "Mantienes el peso sobre la tabla"
+          ],
+          "clave_para_mejorar": "Lleva el brazo trasero hacia delante con el giro para que el tronco lo acompañe.",
+          "ejercicio_proxima_sesion": "En el giro, intenta tocarte la rodilla delantera con la mano trasera."
+        }
+      }
+    },
+    {
+      "secuencia": 2,
+      "fuente": "plantillas",
+      "analisis": {
+        "clip": {
+          "maniobra": "bottom_turn",
+          "lado": "frontside"
+        },
+        "fases": [
+          {
+            "numero": 1,
+            "nombre": "compresion",
+            "fotograma_clave": 77,
+            "titulo": "COMPRESIÓN",
+            "veredicto": "bien",
+            "explicacion": "En esta fase no se ve nada que corregir.",
+            "dibujar": [
+              {
+                "tipo": "esqueleto",
+                "parte": "cuerpo_completo",
+                "color": "blanco"
+              }
+            ]
+          },
+          {
+            "numero": 2,
+            "nombre": "arco_en_la_base",
+            "fotograma_clave": 79,
+            "titulo": "PESO CENTRADO",
+            "veredicto": "bien",
+            "explicacion": "La cadera cae entre los pies y el peso carga bien la tabla.",
+            "dibujar": [
+              {
+                "tipo": "linea_gravedad",
+                "parte": "cuerpo_completo",
+                "color": "verde"
+              }
+            ]
+          },
+          {
+            "numero": 3,
+            "nombre": "orientacion_al_labio",
+            "fotograma_clave": 95,
+            "titulo": "ORIENTACIÓN AL LABIO",
+            "veredicto": "bien",
+            "explicacion": "En esta fase no se ve nada que corregir.",
+            "dibujar": [
+              {
+                "tipo": "esqueleto",
+                "parte": "cuerpo_completo",
+                "color": "blanco"
+              }
+            ]
+          }
+        ],
+        "resumen": {
+          "lo_que_haces_bien": [
+            "Mantienes el peso sobre la tabla"
+          ],
+          "clave_para_mejorar": "Sigue así y busca llegar con más velocidad a la base para que el giro tenga aún más fuerza.",
+          "ejercicio_proxima_sesion": "Grábate de nuevo desde el mismo sitio para comparar la próxima sesión."
+        }
+      }
+    }
+  ]
+}

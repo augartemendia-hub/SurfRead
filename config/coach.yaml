@@ -51,6 +51,8 @@ traits:
     l_ankle: 0.3
     r_ankle: 0.3
   min_coverage: 0.5         # share of window frames with every needed keypoint; below → no_evaluable
+  inverted_torso_deg: 120   # torso further than this from vertical → pose not trusted (no_evaluable)
+  wrists_collapsed: 0.2     # both wrists closer than this (torso lengths) → arm keypoints not trusted
   # Which trait groups are judged in which phase.
   phase_groups:
     bombeo: [bombeo]
@@ -102,3 +104,152 @@ traits:
     giro:                   # heading change from the previous to the next phase keyframe
       short_deg: 90         # < → giro_cortado
       max_conf: 0.6
+
+# Template mode (C4 now, C3 fallback): Spanish texts per tag. NEVER put numbers here.
+templates:
+  min_conf_show: 0.35       # tags below this confidence are not shown
+  phase_names:
+    bombeo: bombeo
+    compresion: compresión
+    bottom_turn: bottom turn
+    arco_en_la_base: arco en la base
+    orientacion_al_labio: orientación al labio
+    subida_al_labio: subida al labio
+    giro: giro
+    recepcion: recepción
+    salida_del_bottom: salida del bottom
+    rotacion: rotación
+    finalizacion: finalización
+    transicion: transición
+    aproximacion: aproximación
+    despegue: despegue
+    vuelo: vuelo
+    maniobra: maniobra
+  maneuver_names:
+    bottom_turn: bottom turn
+    snap: snap
+    reentry: reentry
+    cutback: cutback
+    carving: carving
+    aereo: aéreo
+    tubo: tubo
+    otra: maniobra
+  no_evaluable:
+    titulo: NO SE VE BIEN
+    explicacion: La espuma o la distancia no dejan ver bien el cuerpo en este momento, así que no lo juzgo.
+    reasons:                # first matching keyword in the internal reason → user text
+      invertido: Con el cuerpo boca abajo el detector de postura no es fiable, así que este momento no lo juzgo.
+      tobillos: Los pies quedan tapados por la espuma o la tabla en este momento, así que no lo juzgo.
+      piernas: Las piernas quedan tapadas por la espuma o la tabla en este momento, así que no lo juzgo.
+      muñecas: No se distinguen bien los brazos en este momento, así que no los juzgo.
+      brazo: No se distinguen bien los brazos en este momento, así que no los juzgo.
+      perfil: De perfil no se distingue bien el giro de hombros y cadera.
+      cabeza: No se ve bien la cabeza en este momento, así que no lo juzgo.
+  nothing_to_fix:
+    explicacion: En esta fase no se ve nada que corregir.
+  default_strength: Completas la maniobra de principio a fin
+  default_key: Sigue así y busca llegar con más velocidad a la base para que el giro tenga aún más fuerza.
+  default_exercise: Grábate de nuevo desde el mismo sitio para comparar la próxima sesión.
+  tags:
+    buena_compresion:
+      titulo: CADERA BAJA
+      veredicto: bien
+      explicacion: Bajas bien la cadera antes del giro y las piernas cargan el canto como un muelle.
+      dibujar: [{tipo: circulo, parte: cadera, color: verde}, {tipo: linea_gravedad, parte: cuerpo_completo, color: verde}]
+      bien: Comprimes bien antes del giro
+    cadera_alta_en_compresion:
+      titulo: CADERA ALTA
+      veredicto: mejorable
+      explicacion: La cadera se queda alta al entrar en el giro, así que pivotas sobre la tabla en vez de hundir el canto.
+      como_mejorar: Flexiona tobillos, rodillas y cadera a la vez antes del bottom turn.
+      dibujar: [{tipo: circulo, parte: cadera, color: rojo}, {tipo: linea_gravedad, parte: cuerpo_completo, color: rojo}]
+      ejercicio: En cada ola, toca el agua con la mano trasera en el bottom turn para obligarte a bajar la cadera.
+    recepcion_compacta:
+      titulo: RECEPCIÓN COMPACTA
+      veredicto: bien
+      explicacion: Bajas con las piernas flexionadas y absorbes bien la salida del giro.
+      dibujar: [{tipo: circulo, parte: rodilla_delantera, color: verde}]
+      bien: Recibes el giro con las piernas flexionadas
+    piernas_rectas_en_recepcion:
+      titulo: PIERNAS RECTAS
+      veredicto: error
+      explicacion: Bajas con las piernas casi estiradas, el impacto no se absorbe y el peso se va hacia atrás.
+      como_mejorar: Al bajar, flexiona tobillos, rodillas y cadera a la vez para que las piernas hagan de muelle.
+      dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo, color: rojo}, {tipo: circulo, parte: rodilla_delantera, color: rojo}]
+      ejercicio: En seco, practica saltos cayendo siempre en triple flexión, sin bloquear las rodillas.
+    contrarrotacion:
+      titulo: CONTRARROTACIÓN
+      veredicto: mejorable
+      explicacion: Los hombros giran hacia un lado y la cadera hacia el otro, así que el giro pierde fuerza.
+      como_mejorar: Deja que el brazo trasero acompañe y gira hombros y cadera juntos.
+      dibujar: [{tipo: flecha_rotacion, parte: hombros, sentido: hacia_base, color: amarillo}, {tipo: circulo, parte: cadera, color: rojo}]
+      ejercicio: Haz giros en tierra con un palo sobre los hombros, girando hombros y cadera a la vez.
+    rotacion_conjunta:
+      titulo: GIRO CON TODO
+      veredicto: bien
+      explicacion: Hombros y cadera giran a la vez y la tabla sigue al cuerpo.
+      dibujar: [{tipo: circulo, parte: hombros, color: verde}]
+      bien: Giras con todo el cuerpo a la vez
+    brazo_delantero_alto:
+      titulo: BRAZO ALTO
+      veredicto: mejorable
+      explicacion: El brazo delantero sube por encima del hombro y desequilibra el giro en vez de guiarlo.
+      como_mejorar: Lleva el brazo delantero bajo y por delante, como si fuera el eje del giro.
+      dibujar: [{tipo: circulo, parte: brazo_delantero, color: rojo}]
+      ejercicio: En cada giro, apunta con la mano delantera al sitio de la ola al que quieres ir.
+    brazo_delantero_eje:
+      titulo: BRAZO DE EJE
+      veredicto: bien
+      explicacion: El brazo delantero va bajo y por delante y marca el centro del giro.
+      dibujar: [{tipo: circulo, parte: brazo_delantero, color: verde}]
+      bien: Usas el brazo delantero como eje del giro
+    brazo_trasero_atras:
+      titulo: BRAZO ATRÁS
+      veredicto: mejorable
+      explicacion: El brazo trasero se queda atrás y frena la rotación del tronco.
+      como_mejorar: Lleva el brazo trasero hacia delante con el giro para que el tronco lo acompañe.
+      dibujar: [{tipo: circulo, parte: brazo_trasero, color: rojo}, {tipo: flecha_rotacion, parte: tronco, sentido: hacia_base, color: amarillo}]
+      ejercicio: En el giro, intenta tocarte la rodilla delantera con la mano trasera.
+    peso_fuera_de_curva:
+      titulo: PESO FUERA
+      veredicto: mejorable
+      explicacion: La cadera se queda fuera de la base de los pies, el peso no carga la tabla y el giro se abre.
+      como_mejorar: Mete la cadera dentro de la curva, encima de los pies.
+      dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo, color: rojo}, {tipo: circulo, parte: cadera, color: rojo}]
+      ejercicio: En el bottom turn, piensa en llevar la cadera hacia la pared de la ola, no hacia atrás.
+    cadera_dentro_de_curva:
+      titulo: PESO CENTRADO
+      veredicto: bien
+      explicacion: La cadera cae entre los pies y el peso carga bien la tabla.
+      dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo, color: verde}]
+      bien: Mantienes el peso sobre la tabla
+    mirada_tarde:
+      titulo: MIRADA TARDE
+      veredicto: mejorable
+      explicacion: La cabeza gira después que los hombros y el giro empieza tarde.
+      como_mejorar: Antes de llegar arriba, gira la cabeza hacia donde quieres ir y el cuerpo la seguirá.
+      dibujar: [{tipo: circulo, parte: mirada, color: rojo}, {tipo: flecha_rotacion, parte: tronco, sentido: hacia_base, color: amarillo}]
+      ejercicio: Elige un punto de la base antes de subir y llévale la mirada en cuanto llegues arriba.
+    bombeo_largo:
+      titulo: MUCHO BOMBEO
+      veredicto: mejorable
+      explicacion: Encadenas varios bombeos antes del bottom turn y vas corrigiendo la velocidad en vez de llegar con un arco fluido.
+      como_mejorar: Elige la línea antes y baja con un único arco largo hasta la base.
+      dibujar: [{tipo: resaltar_tabla, parte: rail, color: amarillo}]
+      ejercicio: Cuenta tus bombeos en cada ola e intenta llegar a la base con uno solo.
+    giro_cortado:
+      titulo: GIRO CORTADO
+      veredicto: mejorable
+      explicacion: El giro termina antes de tiempo y la tabla no llega a cambiar del todo de dirección.
+      como_mejorar: Mantén la presión en el canto hasta que la tabla apunte de nuevo a la base.
+      dibujar: [{tipo: flecha_rotacion, parte: tabla, sentido: hacia_base, color: amarillo}]
+      ejercicio: Practica giros más lentos manteniendo el canto clavado hasta el final.
+
+render:
+  width_px: 720             # output width (frames are scaled up or down to this)
+  format: original          # original | vertical (9:16 crop around the surfer)
+  freeze_s: 2.0             # how long each phase keyframe stays frozen
+  freeze_zoom: 3.2          # frozen frames zoom on the surfer: window = this × box height (0 = off)
+  end_card_s: 3.5           # summary card after each sequence
+  gif_width_px: 360
+  gif_fps: 10

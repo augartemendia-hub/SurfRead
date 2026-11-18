@@ -57,6 +57,11 @@ como `--coach off` / modo métricas.
   - `mirada_tarde` (la cabeza rota después que los hombros: orden de la cadena cinética)
   - `bombeo_largo` (varios bombeos antes del bottom turn), `giro_cortado` (giro que termina antes de tiempo)
 - Cada etiqueta lleva una confianza (0–1) según la cobertura de pose. Si la pose no es fiable → `no_evaluable`.
+- Implementado: confianza = cobertura de los keypoints que usa cada grupo × claridad (distancia al umbral)
+  × techo por rasgo (más bajo en aproximaciones 2-D: mirada, peso, rotación). Umbral de confianza por
+  keypoint con excepción para tobillos (RTMPose los puntúa bajo aunque estén bien). Brazos: la confianza
+  se escala por la coherencia del pie delantero (cambios izquierda/derecha). `giro_cortado` se mide entre
+  los fotogramas clave de la fase anterior y la siguiente. Valores intermedios → sin etiqueta.
 - Umbrales en `config/coach.yaml`. Tests unitarios con poses sintéticas.
 
 ## C3 – Analista (VLM) por fases

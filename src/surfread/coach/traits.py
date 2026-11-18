@@ -1,0 +1,486 @@
+"""C2: qualitative traits per phase (no numbers ever reach the user).
+
+For every phase found by C1, the trait *groups* listed for that phase in
+``config/coach.yaml`` (``traits.phase_groups``) are judged on the frames around the
+phase keyframe. Each group yields at most one tag:
+
+========================  ==========================================================
+group                     tags
+========================  ==========================================================
+compresion                buena_compresion · cadera_alta_en_compresion
+recepcion                 recepcion_compacta · piernas_rectas_en_recepcion
+rotacion                  contrarrotacion · rotacion_conjunta
+brazo_delantero           brazo_delantero_alto · brazo_delantero_eje
+brazo_trasero             brazo_trasero_atras
+peso                      cadera_dentro_de_curva · peso_fuera_de_curva
+mirada                    mirada_tarde
+bombeo                    bombeo_largo
+giro                      giro_cortado
+========================  ==========================================================
+
+A group that cannot be judged (its keypoints are missing or below the confidence
+threshold in too many frames, the stance is unknown, ...) yields ``no_evaluable``.
+Values between the "good" and "bad" thresholds yield no tag at all.
+
+Every tag carries a confidence in [0, 1]:
+``coverage * clarity * max_conf`` where *coverage* is the share of window frames with
+all needed keypoints, *clarity* grows with the distance to the threshold, and
+*max_conf* caps image-plane approximations (gaze, centre of mass, 2-D rotation).
+For the arms, the confidence is also scaled by how consistently the front ankle leads
+in the travel direction (left/right swaps of the pose model).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import numpy.typing as npt
+
+from surfread.phases import Phase, PhaseResult, PhaseSignals
+from surfread.pose import KP, PoseResult
+
+FloatArray = npt.NDArray[np.float64]
+BoolArray = npt.NDArray[np.bool_]
+
+NO_EVALUABLE = "no_evaluable"
+
+
+@dataclass(frozen=True)
+class Trait:
+    """One judgement of one group in one phase."""
+
+    grupo: str
+    etiqueta: str  # a tag, or "no_evaluable"
+    confianza: float
+    motivo: str = ""  # internal note (e.g. why it was not evaluable); never shown as is
+    medidas: dict[str, float] = field(default_factory=dict)  # internal, for debugging
+
+
+@dataclass
+class TraitContext:
+    """Everything the group judges need, indexed by ride frame (0 = ``pose.frames[0]``)."""
+
+    pose: PoseResult
+    sig: PhaseSignals | None
+    baseline_hip: float
+    stance: str  # regular | goofy | unknown
+    travel_sign: float  # +1: rides towards image-right, -1: image-left
+    fps: float
+    cfg: dict[str, Any]
+    n_pumps: float = 0.0
+
+    @property
+    def start(self) -> int:
+        return int(self.pose.frames[0])
+
+
+# --------------------------------------------------------------------------- helpers
+
+
+def _ok(ctx: TraitContext, sl: slice, names: list[str]) -> BoolArray:
+    """Frames of ``sl`` where every keypoint in ``names`` is present and confident."""
+    tc = ctx.cfg["traits"]
+    default = float(tc["min_keypoint_conf"])
+    overrides: dict[str, float] = dict(tc.get("min_conf_overrides") or {})
+    idx = [KP[n] for n in names]
+    thr = np.array([float(overrides.get(n, default)) for n in names])
+    present = np.isfinite(ctx.pose.keypoints[sl][:, idx, 0]).all(axis=1)
+    confident = (ctx.pose.conf[sl][:, idx] >= thr).all(axis=1)
+    return np.asarray(present & confident)
+
+
+def _pt(ctx: TraitContext, sl: slice, name: str) -> FloatArray:
+    return np.asarray(ctx.pose.keypoints[sl][:, KP[name], :], dtype=np.float64)
+
+
+def _mid(ctx: TraitContext, sl: slice, a: str, b: str) -> FloatArray:
+    return (_pt(ctx, sl, a) + _pt(ctx, sl, b)) / 2.0
+
+
+def _torso_len(ctx: TraitContext, sl: slice) -> FloatArray:
+    sh = _mid(ctx, sl, "l_shoulder", "r_shoulder")
+    hp = _mid(ctx, sl, "l_hip", "r_hip")
+    return np.asarray(np.linalg.norm(sh - hp, axis=1))
+
+
+def _clarity(value: float, threshold: float, span: float) -> float:
+    """0.5 right at the threshold, 1.0 once ``span`` away from it."""
+    if not math.isfinite(value) or span <= 0:
+        return 0.5
+    return float(min(1.0, 0.5 + 0.5 * abs(value - threshold) / span))
+
+
+def _conf(coverage: float, clarity: float, max_conf: float) -> float:
+    return round(float(coverage * clarity * max_conf), 2)
+
+
+def _tag(
+    group: str,
+    tag: str,
+    coverage: float,
+    value: float,
+    threshold: float,
+    span: float,
+    max_conf: Any,
+    medidas: dict[str, float],
+) -> Trait:
+    """A tag whose confidence grows with coverage and distance to its threshold."""
+    conf = _conf(coverage, _clarity(value, threshold, span), float(max_conf))
+    return Trait(group, tag, conf, medidas=medidas)
+
+
+def _not_eval(group: str, why: str) -> Trait:
+    return Trait(group, NO_EVALUABLE, 0.0, why)
+
+
+def _sides(ctx: TraitContext) -> tuple[str, str] | None:
+    """(front side, rear side) prefixes from the stance, e.g. ("r_", "l_") for goofy."""
+    if ctx.stance == "regular":
+        return "l_", "r_"
+    if ctx.stance == "goofy":
+        return "r_", "l_"
+    return None
+
+
+def _lead_consistency(ctx: TraitContext, sl: slice, front: str, rear: str) -> float:
+    """Share of frames where the front ankle is ahead in the travel direction."""
+    fa, ra = _pt(ctx, sl, f"{front}ankle"), _pt(ctx, sl, f"{rear}ankle")
+    lead = (fa[:, 0] - ra[:, 0]) * ctx.travel_sign
+    ok = np.isfinite(lead)
+    return float(np.mean(lead[ok] > 0)) if ok.any() else 0.0
+
+
+# --------------------------------------------------------------------------- groups
+
+
+def judge_compresion(ctx: TraitContext, sl: slice) -> Trait:
+    g = ctx.cfg["traits"]["groups"]["compresion"]
+    ok = _ok(ctx, sl, ["l_shoulder", "r_shoulder", "l_hip", "r_hip", "l_ankle", "r_ankle"])
+    cov = float(ok.mean()) if ok.size else 0.0
+    if cov < float(ctx.cfg["traits"]["min_coverage"]):
+        return _not_eval("compresion", "caderas o tobillos poco visibles")
+    if not (math.isfinite(ctx.baseline_hip) and ctx.baseline_hip > 0):
+        return _not_eval("compresion", "sin referencia de deslizamiento")
+    hip = ctx.pose.signals["hip_height"][sl][ok]
+    ratio = float(np.nanmin(hip)) / ctx.baseline_hip
+    good, bad = float(g["good_ratio"]), float(g["bad_ratio"])
+    m = {"ratio_cadera": round(ratio, 3)}
+    if ratio <= good:
+        return _tag("compresion", "buena_compresion", cov, ratio, good, 0.2, g["max_conf"], m)
+    if ratio >= bad:
+        return _tag(
+            "compresion", "cadera_alta_en_compresion", cov, ratio, bad, 0.2, g["max_conf"], m
+        )
+    return Trait("compresion", "", 0.0, "intermedio", m)
+
+
+def judge_recepcion(ctx: TraitContext, sl: slice) -> Trait:
+    g = ctx.cfg["traits"]["groups"]["recepcion"]
+    ok = _ok(ctx, sl, ["l_hip", "r_hip", "l_knee", "r_knee", "l_ankle", "r_ankle"])
+    cov = float(ok.mean()) if ok.size else 0.0
+    if cov < float(ctx.cfg["traits"]["min_coverage"]):
+        return _not_eval("recepcion", "piernas poco visibles")
+    knee = float(np.nanmedian(ctx.pose.signals["knee_flex"][sl][ok]))
+    compact, straight = float(g["compact_deg"]), float(g["straight_deg"])
+    m = {"rodilla": round(knee, 1)}
+    if knee >= compact:
+        return _tag("recepcion", "recepcion_compacta", cov, knee, compact, 20, g["max_conf"], m)
+    if knee <= straight:
+        return _tag(
+            "recepcion", "piernas_rectas_en_recepcion", cov, knee, straight, 15, g["max_conf"], m
+        )
+    return Trait("recepcion", "", 0.0, "intermedio", m)
+
+
+def _line_angle(ctx: TraitContext, sl: slice, a: str, b: str, min_len: FloatArray) -> FloatArray:
+    v = _pt(ctx, sl, a) - _pt(ctx, sl, b)
+    ang = np.degrees(np.arctan2(v[:, 1], v[:, 0]))
+    ang[np.linalg.norm(v, axis=1) < min_len] = np.nan
+    return np.asarray(ang)
+
+
+def _span_change(ang: FloatArray) -> float:
+    """Signed change of an angle series from its first to its last valid value."""
+    ok = np.isfinite(ang)
+    if ok.sum() < 2:
+        return math.nan
+    u = np.degrees(np.unwrap(np.radians(ang[ok])))
+    return float(u[-1] - u[0])
+
+
+def judge_rotacion(ctx: TraitContext, sl: slice) -> Trait:
+    g = ctx.cfg["traits"]["groups"]["rotacion"]
+    names = ["l_shoulder", "r_shoulder", "l_hip", "r_hip"]
+    ok = _ok(ctx, sl, names)
+    cov = float(ok.mean()) if ok.size else 0.0
+    if cov < float(ctx.cfg["traits"]["min_coverage"]):
+        return _not_eval("rotacion", "hombros o caderas poco visibles")
+    min_len = float(g["min_line_frac"]) * _torso_len(ctx, sl)
+    sh = _line_angle(ctx, sl, "l_shoulder", "r_shoulder", min_len)
+    hp = _line_angle(ctx, sl, "l_hip", "r_hip", min_len)
+    sh[~ok], hp[~ok] = np.nan, np.nan
+    ds, dh = _span_change(sh), _span_change(hp)
+    if not (math.isfinite(ds) and math.isfinite(dh)):
+        return _not_eval("rotacion", "de perfil: no se distingue la línea de hombros o caderas")
+    thr = float(g["min_change_deg"])
+    m = {"giro_hombros": round(ds, 1), "giro_caderas": round(dh, 1)}
+    if abs(ds) >= thr and abs(dh) >= thr and np.sign(ds) != np.sign(dh):
+        weaker = min(abs(ds), abs(dh))
+        return _tag("rotacion", "contrarrotacion", cov, weaker, thr, 20, g["max_conf"], m)
+    if abs(ds) >= thr and abs(dh) >= thr and np.sign(ds) == np.sign(dh):
+        return _tag("rotacion", "rotacion_conjunta", cov, abs(ds), thr, 20, g["max_conf"], m)
+    return Trait("rotacion", "", 0.0, "sin rotación clara", m)
+
+
+def judge_brazo_delantero(ctx: TraitContext, sl: slice) -> Trait:
+    g = ctx.cfg["traits"]["groups"]["brazo_delantero"]
+    sides = _sides(ctx)
+    if sides is None:
+        return _not_eval("brazo_delantero", "postura desconocida")
+    front, rear = sides
+    names = [f"{front}shoulder", f"{front}wrist", "l_hip", "r_hip", "l_shoulder", "r_shoulder"]
+    ok = _ok(ctx, sl, names)
+    cov = float(ok.mean()) if ok.size else 0.0
+    if cov < float(ctx.cfg["traits"]["min_coverage"]):
+        return _not_eval("brazo_delantero", "brazo delantero poco visible")
+    tl = _torso_len(ctx, sl)
+    sh, wr = _pt(ctx, sl, f"{front}shoulder"), _pt(ctx, sl, f"{front}wrist")
+    height = float(np.nanmedian(((sh[:, 1] - wr[:, 1]) / tl)[ok]))
+    centre = (_mid(ctx, sl, "l_shoulder", "r_shoulder") + _mid(ctx, sl, "l_hip", "r_hip")) / 2
+    dist = float(np.nanmedian((np.linalg.norm(wr - centre, axis=1) / tl)[ok]))
+    cons = _lead_consistency(ctx, sl, front, rear)
+    m = {
+        "altura_muneca": round(height, 2),
+        "distancia_cuerpo": round(dist, 2),
+        "coherencia_pies": round(cons, 2),
+    }
+    if height >= float(g["high"]):
+        hi_thr = float(g["high"])
+        return _tag("brazo_delantero", "brazo_delantero_alto", cov * cons, height, hi_thr, 0.4,
+                    g["max_conf"], m)  # fmt: skip
+    if height <= float(g["axis"]) and dist <= float(g["axis_max_dist"]):
+        ax_thr = float(g["axis"])
+        return _tag("brazo_delantero", "brazo_delantero_eje", cov * cons, height, ax_thr, 0.4,
+                    g["max_conf"], m)  # fmt: skip
+    return Trait("brazo_delantero", "", 0.0, "intermedio", m)
+
+
+def judge_brazo_trasero(ctx: TraitContext, sl: slice) -> Trait:
+    g = ctx.cfg["traits"]["groups"]["brazo_trasero"]
+    sides = _sides(ctx)
+    if sides is None:
+        return _not_eval("brazo_trasero", "postura desconocida")
+    front, rear = sides
+    ok = _ok(ctx, sl, [f"{rear}wrist", "l_hip", "r_hip", "l_shoulder", "r_shoulder"])
+    cov = float(ok.mean()) if ok.size else 0.0
+    if cov < float(ctx.cfg["traits"]["min_coverage"]):
+        return _not_eval("brazo_trasero", "brazo trasero poco visible")
+    tl = _torso_len(ctx, sl)
+    wrist_x = _pt(ctx, sl, f"{rear}wrist")[:, 0]
+    hips_x = _mid(ctx, sl, "l_hip", "r_hip")[:, 0]
+    behind = -(wrist_x - hips_x) * ctx.travel_sign / tl
+    b = float(np.nanmedian(behind[ok]))
+    cons = _lead_consistency(ctx, sl, front, rear)
+    m = {"atras": round(b, 2), "coherencia_pies": round(cons, 2)}
+    thr = float(g["behind"])
+    if b >= thr:
+        return _tag(
+            "brazo_trasero", "brazo_trasero_atras", cov * cons, b, thr, 0.4, g["max_conf"], m
+        )
+    return Trait("brazo_trasero", "", 0.0, "acompaña", m)
+
+
+def judge_peso(ctx: TraitContext, sl: slice) -> Trait:
+    g = ctx.cfg["traits"]["groups"]["peso"]
+    ok = _ok(ctx, sl, ["l_hip", "r_hip", "l_ankle", "r_ankle", "l_shoulder", "r_shoulder"])
+    cov = float(ok.mean()) if ok.size else 0.0
+    if cov < float(ctx.cfg["traits"]["min_coverage"]):
+        return _not_eval("peso", "caderas o tobillos poco visibles")
+    tl = _torso_len(ctx, sl)
+    hx = _mid(ctx, sl, "l_hip", "r_hip")[:, 0]
+    la, ra = _pt(ctx, sl, "l_ankle")[:, 0], _pt(ctx, sl, "r_ankle")[:, 0]
+    lo, hi = np.minimum(la, ra), np.maximum(la, ra)
+    out = np.maximum(lo - hx, hx - hi) / tl  # > 0: hips outside the base between the feet
+    o = float(np.nanmedian(out[ok]))
+    m = {"fuera_de_base": round(o, 2)}
+    thr = float(g["outside"])
+    if o >= thr:
+        return _tag("peso", "peso_fuera_de_curva", cov, o, thr, 0.4, g["max_conf"], m)
+    return _tag("peso", "cadera_dentro_de_curva", cov, o, thr, 0.4, g["max_conf"], m)
+
+
+def judge_mirada(ctx: TraitContext, sl: slice) -> Trait:
+    """Head turns after the shoulders: fastest head-yaw change later than fastest shoulder turn."""
+    g = ctx.cfg["traits"]["groups"]["mirada"]
+    names = ["nose", "l_ear", "r_ear", "l_shoulder", "r_shoulder", "l_hip", "r_hip"]
+    ok = _ok(ctx, sl, names)
+    cov = float(ok.mean()) if ok.size else 0.0
+    if cov < float(ctx.cfg["traits"]["min_coverage"]) or ok.sum() < 4:
+        return _not_eval("mirada", "cabeza poco visible")
+    tl = _torso_len(ctx, sl)
+    yaw = (_pt(ctx, sl, "nose")[:, 0] - _mid(ctx, sl, "l_ear", "r_ear")[:, 0]) / tl
+    min_len = float(ctx.cfg["traits"]["groups"]["rotacion"]["min_line_frac"]) * tl
+    sh = _line_angle(ctx, sl, "l_shoulder", "r_shoulder", min_len)
+    yaw[~ok], sh[~ok] = np.nan, np.nan
+    if np.isfinite(sh).sum() < 3 or np.isfinite(yaw).sum() < 3:
+        return _not_eval("mirada", "de perfil: no se distingue el giro de hombros")
+    dy = np.abs(np.gradient(np.nan_to_num(yaw, nan=float(np.nanmedian(yaw)))))
+    sh_filled = np.nan_to_num(sh, nan=float(np.nanmedian(sh)))
+    ds = np.abs(np.gradient(np.degrees(np.unwrap(np.radians(sh_filled)))))
+    lag = (int(np.argmax(dy)) - int(np.argmax(ds))) / ctx.fps
+    m = {"retraso_cabeza_s": round(lag, 3)}
+    thr = float(g["lag_s"])
+    if lag >= thr:
+        return _tag("mirada", "mirada_tarde", cov, lag, thr, 0.2, g["max_conf"], m)
+    return Trait("mirada", "", 0.0, "cabeza a tiempo", m)
+
+
+def judge_bombeo(ctx: TraitContext, sl: slice) -> Trait:
+    g = ctx.cfg["traits"]["groups"]["bombeo"]
+    m = {"bombeos": ctx.n_pumps}
+    if ctx.n_pumps >= float(g["many"]):
+        return _tag(
+            "bombeo", "bombeo_largo", 1.0, ctx.n_pumps, float(g["many"]), 2, g["max_conf"], m
+        )
+    return Trait("bombeo", "", 0.0, "pocos bombeos", m)
+
+
+def judge_giro(ctx: TraitContext, turn_sl: slice) -> Trait:
+    """Heading change over the whole turn (wave frame): from the previous phase's keyframe
+    (the climb) to the next one's (the landing). Too small = turn cut short."""
+    g = ctx.cfg["traits"]["groups"]["giro"]
+    if ctx.sig is None:
+        return _not_eval("giro", "sin trayectoria")
+    up, along = ctx.sig.up[turn_sl], ctx.sig.along[turn_sl]
+    ok = np.isfinite(up) & np.isfinite(along)
+    if ok.sum() < 3:
+        return _not_eval("giro", "sin trayectoria")
+    head = np.unwrap(np.arctan2(up[ok], along[ok]))
+    change = float(np.degrees(abs(head[-1] - head[0])))
+    cov = float(ok.mean())
+    m = {"cambio_rumbo": round(change, 1)}
+    thr = float(g["short_deg"])
+    if change < thr:
+        return _tag("giro", "giro_cortado", cov, change, thr, 45, g["max_conf"], m)
+    return Trait("giro", "", 0.0, "giro completo", m)
+
+
+JUDGES = {
+    "compresion": judge_compresion,
+    "recepcion": judge_recepcion,
+    "rotacion": judge_rotacion,
+    "brazo_delantero": judge_brazo_delantero,
+    "brazo_trasero": judge_brazo_trasero,
+    "peso": judge_peso,
+    "mirada": judge_mirada,
+    "bombeo": judge_bombeo,
+}
+
+
+def judge_phase(
+    ctx: TraitContext, phase: Phase, prev: Phase | None = None, nxt: Phase | None = None
+) -> list[Trait]:
+    """All trait groups configured for this phase; tags only (empty verdicts dropped).
+
+    ``prev`` / ``nxt`` are the neighbouring phases (the turn is measured between their
+    keyframes)."""
+    tc = ctx.cfg["traits"]
+    groups: list[str] = list(tc["phase_groups"].get(phase.nombre, []))
+    half = max(1, round(float(tc["window_s"]) * ctx.fps))
+    k = phase.keyframe - ctx.start
+    lo = max(phase.start - ctx.start, k - half)
+    hi = min(phase.end - ctx.start, k + half)
+    sl = slice(max(0, lo), max(lo, hi) + 1)
+    turn_lo = (prev.keyframe if prev is not None else phase.start) - ctx.start
+    turn_hi = (nxt.keyframe if nxt is not None else phase.end) - ctx.start
+    turn_sl = slice(max(0, turn_lo), turn_hi + 1)
+    out: list[Trait] = []
+    for grp in groups:
+        if grp == "giro":
+            t = judge_giro(ctx, turn_sl)
+        elif grp == "bombeo":
+            ctx.n_pumps = float(phase.extra.get("bombeos", 0.0))
+            t = judge_bombeo(ctx, sl)
+        else:
+            t = JUDGES[grp](ctx, sl)
+        if t.etiqueta:
+            out.append(t)
+    return out
+
+
+# --------------------------------------------------------------------------- run
+
+
+@dataclass
+class TraitsResult:
+    """Traits per sequence and phase (C2 output)."""
+
+    by_phase: dict[tuple[int, int], list[Trait]]  # (sequence index, phase number) → traits
+    json_path: Path | None = None
+
+
+def run_traits(
+    out_dir: Path,
+    cfg: dict[str, Any],
+    phases: PhaseResult,
+    pose: PoseResult | None,
+    sig: PhaseSignals | None,
+    baseline_hip: float,
+    travel_sign: float,
+    fps: float,
+) -> TraitsResult:
+    """Judge every phase of every sequence and write ``traits.json``."""
+    by_phase: dict[tuple[int, int], list[Trait]] = {}
+    if pose is None:
+        for s in phases.sequences:
+            for p in s.phases:
+                groups = cfg["traits"]["phase_groups"].get(p.nombre, [])
+                by_phase[(s.index, p.numero)] = [_not_eval(gname, "sin pose") for gname in groups]
+    else:
+        ctx = TraitContext(pose, sig, baseline_hip, pose.stance.label, travel_sign, fps, cfg)
+        for s in phases.sequences:
+            for i, p in enumerate(s.phases):
+                prev = s.phases[i - 1] if i > 0 else None
+                nxt = s.phases[i + 1] if i + 1 < len(s.phases) else None
+                by_phase[(s.index, p.numero)] = judge_phase(ctx, p, prev, nxt)
+    res = TraitsResult(by_phase)
+    res.json_path = out_dir / "traits.json"
+    payload = json.dumps(traits_dict(res, phases), indent=2, ensure_ascii=False)
+    res.json_path.write_text(payload, encoding="utf-8")
+    return res
+
+
+def traits_dict(res: TraitsResult, phases: PhaseResult) -> dict[str, Any]:
+    """JSON view: per sequence, per phase, the tags with confidence (+ internal notes)."""
+    return {
+        "sequences": [
+            {
+                "index": s.index,
+                "maniobra": s.maniobra,
+                "phases": [
+                    {
+                        "numero": p.numero,
+                        "nombre": p.nombre,
+                        "keyframe": p.keyframe,
+                        "etiquetas": [
+                            {
+                                "grupo": t.grupo,
+                                "etiqueta": t.etiqueta,
+                                "confianza": t.confianza,
+                                **({"motivo": t.motivo} if t.motivo else {}),
+                                **({"medidas": t.medidas} if t.medidas else {}),
+                            }
+                            for t in res.by_phase.get((s.index, p.numero), [])
+                        ],
+                    }
+                    for p in s.phases
+                ],
+            }
+            for s in phases.sequences
+        ]
+    }

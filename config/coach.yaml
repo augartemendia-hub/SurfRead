@@ -42,3 +42,63 @@ signals:
 debug:
   tile_px: 220
   context_scale: 3.5
+
+# C2 – qualitative traits per phase. All values internal; the user only ever sees the tag.
+traits:
+  window_s: 0.15            # frames within this of the phase keyframe are evaluated
+  min_keypoint_conf: 0.35   # a keypoint counts only above this raw RTMPose confidence
+  min_conf_overrides:       # RTMPose scores feet systematically lower even when placed well
+    l_ankle: 0.3
+    r_ankle: 0.3
+  min_coverage: 0.5         # share of window frames with every needed keypoint; below → no_evaluable
+  # Which trait groups are judged in which phase.
+  phase_groups:
+    bombeo: [bombeo]
+    compresion: [compresion, brazo_delantero]
+    bottom_turn: [peso, brazo_delantero]
+    arco_en_la_base: [peso, brazo_delantero]
+    subida_al_labio: [brazo_delantero]
+    orientacion_al_labio: [brazo_delantero]
+    salida_del_bottom: [peso]
+    giro: [rotacion, brazo_trasero, mirada, giro, peso]
+    rotacion: [rotacion, brazo_trasero, mirada, peso]
+    finalizacion: [recepcion]
+    transicion: [recepcion]
+    recepcion: [recepcion]
+    despegue: [compresion]
+    vuelo: []
+    aproximacion: [compresion]
+    maniobra: [peso]
+  groups:
+    compresion:             # hip height at its lowest vs. the rider's trimming hip height
+      good_ratio: 0.75      # ≤ → buena_compresion
+      bad_ratio: 0.9        # ≥ → cadera_alta_en_compresion
+      max_conf: 0.9
+    recepcion:              # median knee flexion around the landing
+      compact_deg: 35       # ≥ → recepcion_compacta
+      straight_deg: 20      # ≤ → piernas_rectas_en_recepcion
+      max_conf: 0.85
+    rotacion:               # change of the shoulder line vs. the hip line across the window
+      min_change_deg: 8
+      min_line_frac: 0.2    # line shorter than this (torso lengths) = side-on, angle undefined
+      max_conf: 0.6         # 2-D proxy of a 3-D rotation
+    brazo_delantero:        # front wrist height above the front shoulder (torso lengths)
+      high: 0.3             # ≥ → brazo_delantero_alto
+      axis: 0.0             # ≤ and close to the body → brazo_delantero_eje
+      axis_max_dist: 0.9    # wrist within this of the torso (torso lengths)
+      max_conf: 0.75
+    brazo_trasero:          # rear wrist behind the hips along the travel direction
+      behind: 0.6           # torso lengths → brazo_trasero_atras
+      max_conf: 0.7
+    peso:                   # hip midpoint vs. the base between the ankles (image x)
+      outside: 0.15         # torso lengths outside the base → peso_fuera_de_curva
+      max_conf: 0.55        # image-plane approximation of the centre of mass
+    mirada:                 # head turns after the shoulders (frames of fastest change)
+      lag_s: 0.1
+      max_conf: 0.45
+    bombeo:
+      many: 2               # ≥ pumps before the bottom turn → bombeo_largo
+      max_conf: 0.7
+    giro:                   # heading change from the previous to the next phase keyframe
+      short_deg: 90         # < → giro_cortado
+      max_conf: 0.6

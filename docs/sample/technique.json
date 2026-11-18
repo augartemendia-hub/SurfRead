@@ -2,9 +2,9 @@
   "language": "en",
   "rewritten": false,
   "baseline": {
-    "knee_flex": 45.98,
-    "hip_height": 1.45,
-    "torso_angle": 20.04,
+    "knee_flex": 63.28,
+    "hip_height": 1.32,
+    "torso_angle": 20.3,
     "stance_width": 1.38
   },
   "items": [
@@ -13,26 +13,26 @@
       "label": "bottom_turn",
       "coverage": 1.0,
       "metrics": {
-        "knee_flex": 66.46,
-        "com_drop_pct": 10.67,
-        "extension_pct": -7.04,
-        "torso_lean": 23.99,
-        "rotation": 3.65,
+        "knee_flex": 87.08,
+        "com_drop_pct": 17.88,
+        "extension_pct": -12.68,
+        "torso_lean": 24.0,
+        "rotation": 2.92,
         "stance_width": 1.38
       },
       "tips": [
         {
-          "text": "Deep knee bend (about 66\u00b0) - you are driving the turn from your legs.",
+          "text": "Deep knee bend (about 87\u00b0) - you are driving the turn from your legs.",
           "kind": "strength",
           "metric": "knee_flex",
-          "value": 66.46,
+          "value": 87.08,
           "source": "rules"
         },
         {
-          "text": "Your hips only dropped 11% below trimming height - sink lower into the turn (aim for 25%+) to load the rail.",
-          "kind": "fix",
+          "text": "Your hips dropped 18% below trimming height; sinking a bit lower (aim for 25%) would load the rail even more.",
+          "kind": "ok",
           "metric": "com_drop_pct",
-          "value": 10.67,
+          "value": 17.88,
           "source": "rules"
         },
         {
@@ -50,33 +50,33 @@
       "label": "top_turn",
       "coverage": 1.0,
       "metrics": {
-        "knee_flex": 4.04,
-        "com_drop_pct": -8.24,
-        "extension_pct": 13.77,
-        "torso_lean": 16.05,
-        "rotation": 11.65,
+        "knee_flex": 14.18,
+        "com_drop_pct": -16.43,
+        "extension_pct": 24.62,
+        "torso_lean": 15.75,
+        "rotation": 10.77,
         "stance_width": 1.38
       },
       "tips": [
         {
-          "text": "Little upper-body rotation (12\u00b0) - lead with your shoulders and look back down the wave to whip the board around.",
+          "text": "Good extension at the lip: your hips rose 25% above trimming height, pushing the board through the turn.",
+          "kind": "strength",
+          "metric": "extension_pct",
+          "value": 24.62,
+          "source": "rules"
+        },
+        {
+          "text": "Little upper-body rotation (11\u00b0) - lead with your shoulders and look back down the wave to whip the board around.",
           "kind": "fix",
           "metric": "rotation",
-          "value": 11.65,
+          "value": 10.77,
           "source": "rules"
         },
         {
           "text": "You stayed quite upright (16\u00b0) at the lip - lean further into the turn to commit the rail.",
           "kind": "fix",
           "metric": "torso_lean",
-          "value": 16.05,
-          "source": "rules"
-        },
-        {
-          "text": "Hips rose 14% above trimming height; extend your legs more as you hit the lip to throw more spray.",
-          "kind": "ok",
-          "metric": "extension_pct",
-          "value": 13.77,
+          "value": 15.75,
           "source": "rules"
         }
       ],
@@ -87,26 +87,26 @@
       "label": "bottom_turn",
       "coverage": 1.0,
       "metrics": {
-        "knee_flex": 66.47,
-        "com_drop_pct": 10.67,
-        "extension_pct": -7.04,
-        "torso_lean": 23.99,
-        "rotation": 3.65,
+        "knee_flex": 87.07,
+        "com_drop_pct": 17.88,
+        "extension_pct": -12.63,
+        "torso_lean": 24.0,
+        "rotation": 2.95,
         "stance_width": 1.38
       },
       "tips": [
         {
-          "text": "Deep knee bend (about 66\u00b0) - you are driving the turn from your legs.",
+          "text": "Deep knee bend (about 87\u00b0) - you are driving the turn from your legs.",
           "kind": "strength",
           "metric": "knee_flex",
-          "value": 66.47,
+          "value": 87.07,
           "source": "rules"
         },
         {
-          "text": "Your hips only dropped 11% below trimming height - sink lower into the turn (aim for 25%+) to load the rail.",
-          "kind": "fix",
+          "text": "Your hips dropped 18% below trimming height; sinking a bit lower (aim for 25%) would load the rail even more.",
+          "kind": "ok",
           "metric": "com_drop_pct",
-          "value": 10.67,
+          "value": 17.88,
           "source": "rules"
         },
         {

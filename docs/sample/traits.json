@@ -1,0 +1,109 @@
+{
+  "sequences": [
+    {
+      "index": 1,
+      "maniobra": "reentry",
+      "phases": [
+        {
+          "numero": 1,
+          "nombre": "compresion",
+          "keyframe": 14,
+          "etiquetas": []
+        },
+        {
+          "numero": 2,
+          "nombre": "bottom_turn",
+          "keyframe": 16,
+          "etiquetas": [
+            {
+              "grupo": "peso",
+              "etiqueta": "cadera_dentro_de_curva",
+              "confianza": 0.55,
+              "medidas": {
+                "fuera_de_base": -0.69
+              }
+            }
+          ]
+        },
+        {
+          "numero": 3,
+          "nombre": "subida_al_labio",
+          "keyframe": 30,
+          "etiquetas": []
+        },
+        {
+          "numero": 4,
+          "nombre": "giro",
+          "keyframe": 36,
+          "etiquetas": [
+            {
+              "grupo": "brazo_trasero",
+              "etiqueta": "brazo_trasero_atras",
+              "confianza": 0.42,
+              "medidas": {
+                "atras": 0.68,
+                "coherencia_pies": 1.0
+              }
+            },
+            {
+              "grupo": "peso",
+              "etiqueta": "cadera_dentro_de_curva",
+              "confianza": 0.55,
+              "medidas": {
+                "fuera_de_base": -0.69
+              }
+            }
+          ]
+        },
+        {
+          "numero": 5,
+          "nombre": "recepcion",
+          "keyframe": 65,
+          "etiquetas": [
+            {
+              "grupo": "recepcion",
+              "etiqueta": "recepcion_compacta",
+              "confianza": 0.7,
+              "medidas": {
+                "rodilla": 47.9
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "maniobra": "bottom_turn",
+      "phases": [
+        {
+          "numero": 1,
+          "nombre": "compresion",
+          "keyframe": 77,
+          "etiquetas": []
+        },
+        {
+          "numero": 2,
+          "nombre": "arco_en_la_base",
+          "keyframe": 79,
+          "etiquetas": [
+            {
+              "grupo": "peso",
+              "etiqueta": "cadera_dentro_de_curva",
+              "confianza": 0.55,
+              "medidas": {
+                "fuera_de_base": -0.69
+              }
+            }
+          ]
+        },
+        {
+          "numero": 3,
+          "nombre": "orientacion_al_labio",
+          "keyframe": 95,
+          "etiquetas": []
+        }
+      ]
+    }
+  ]
+}

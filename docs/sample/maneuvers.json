@@ -9,34 +9,34 @@
       "note": "no VLM label",
       "rule_label": "bottom_turn",
       "rule_reasons": [
-        "lowest point 3.59 body heights below the lip (\u2265 1.2), heading turns from down to up"
+        "lowest point 3.81 body heights below the lip (\u2265 1.2), heading turns from down to up"
       ],
       "vlm": null,
-      "start_frame": 8,
+      "start_frame": 9,
       "peak_frame": 16,
       "end_frame": 23,
       "features": {
-        "t_start": 0.333,
+        "t_start": 0.375,
         "t_peak": 0.667,
         "t_end": 0.958,
-        "duration_s": 0.667,
-        "core_s": 0.667,
-        "lip_at_peak": 3.588,
-        "lip_min": 3.101,
-        "heading_in_deg": -56.531,
-        "heading_out_deg": 57.614,
-        "turn_angle_deg": 114.145,
-        "peak_rate_deg_s": 254.224,
+        "duration_s": 0.625,
+        "core_s": 0.625,
+        "lip_at_peak": 3.815,
+        "lip_min": 3.331,
+        "heading_in_deg": -56.777,
+        "heading_out_deg": 59.266,
+        "turn_angle_deg": 116.043,
+        "peak_rate_deg_s": 288.221,
         "reverse_s": 0.0,
         "foam": 0.0,
-        "along_speed": 2.158,
-        "torso_max_deg": 23.999
+        "along_speed": 2.225,
+        "torso_max_deg": 24.0
       },
       "key_frames": [
-        "maneuvers/m01_00008.jpg",
+        "maneuvers/m01_00009.jpg",
         "maneuvers/m01_00012.jpg",
         "maneuvers/m01_00016.jpg",
-        "maneuvers/m01_00019.jpg",
+        "maneuvers/m01_00020.jpg",
         "maneuvers/m01_00023.jpg"
       ]
     },
@@ -46,33 +46,33 @@
       "note": "no VLM label",
       "rule_label": "top_turn",
       "rule_reasons": [
-        "turns back down at the lip (0.38 below it, \u2264 0.8) by 112\u00b0 (\u2265 90\u00b0)",
-        "peak turn rate 201\u00b0/s, core 0.75 s \u2192 wider arc: top turn"
+        "turns back down at the lip (0.37 below it, \u2264 0.8) by 108\u00b0 (\u2265 90\u00b0)",
+        "peak turn rate 199\u00b0/s, core 0.67 s \u2192 wider arc: top turn"
       ],
       "vlm": null,
-      "start_frame": 34,
+      "start_frame": 35,
       "peak_frame": 47,
       "end_frame": 61,
       "features": {
-        "t_start": 1.417,
+        "t_start": 1.458,
         "t_peak": 1.958,
         "t_end": 2.542,
-        "duration_s": 1.167,
-        "core_s": 0.75,
-        "lip_at_peak": 0.377,
-        "lip_min": 0.377,
-        "heading_in_deg": 56.653,
-        "heading_out_deg": -55.168,
-        "turn_angle_deg": 111.822,
-        "peak_rate_deg_s": 201.329,
+        "duration_s": 1.125,
+        "core_s": 0.667,
+        "lip_at_peak": 0.367,
+        "lip_min": 0.367,
+        "heading_in_deg": 54.823,
+        "heading_out_deg": -53.615,
+        "turn_angle_deg": 108.438,
+        "peak_rate_deg_s": 198.855,
         "reverse_s": 0.0,
         "foam": 0.0,
-        "along_speed": 2.279,
-        "torso_max_deg": 16.655
+        "along_speed": 2.367,
+        "torso_max_deg": 16.688
       },
       "key_frames": [
-        "maneuvers/m02_00034.jpg",
-        "maneuvers/m02_00041.jpg",
+        "maneuvers/m02_00035.jpg",
+        "maneuvers/m02_00042.jpg",
         "maneuvers/m02_00047.jpg",
         "maneuvers/m02_00054.jpg",
         "maneuvers/m02_00061.jpg"
@@ -84,35 +84,35 @@
       "note": "no VLM label",
       "rule_label": "bottom_turn",
       "rule_reasons": [
-        "lowest point 3.60 body heights below the lip (\u2265 1.2), heading turns from down to up"
+        "lowest point 3.80 body heights below the lip (\u2265 1.2), heading turns from down to up"
       ],
       "vlm": null,
       "start_frame": 72,
       "peak_frame": 79,
-      "end_frame": 87,
+      "end_frame": 86,
       "features": {
         "t_start": 3.0,
         "t_peak": 3.292,
-        "t_end": 3.625,
-        "duration_s": 0.667,
-        "core_s": 0.667,
-        "lip_at_peak": 3.597,
-        "lip_min": 3.109,
-        "heading_in_deg": -55.884,
-        "heading_out_deg": 57.077,
-        "turn_angle_deg": 112.961,
-        "peak_rate_deg_s": 250.687,
+        "t_end": 3.583,
+        "duration_s": 0.625,
+        "core_s": 0.625,
+        "lip_at_peak": 3.798,
+        "lip_min": 3.31,
+        "heading_in_deg": -57.051,
+        "heading_out_deg": 56.849,
+        "turn_angle_deg": 113.9,
+        "peak_rate_deg_s": 279.801,
         "reverse_s": 0.0,
         "foam": 0.0,
-        "along_speed": 2.235,
-        "torso_max_deg": 23.999
+        "along_speed": 2.317,
+        "torso_max_deg": 24.0
       },
       "key_frames": [
         "maneuvers/m03_00072.jpg",
         "maneuvers/m03_00076.jpg",
         "maneuvers/m03_00079.jpg",
-        "maneuvers/m03_00083.jpg",
-        "maneuvers/m03_00087.jpg"
+        "maneuvers/m03_00082.jpg",
+        "maneuvers/m03_00086.jpg"
       ]
     }
   ]

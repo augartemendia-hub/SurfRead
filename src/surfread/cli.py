@@ -11,14 +11,15 @@ from typing import cast
 from dotenv import load_dotenv
 
 from surfread import __version__
+from surfread.coach.traits import run_traits
 from surfread.config import load_config, resolve_repo_path
-from surfread.maneuvers import ManeuverResult, describe_context, run_maneuvers
+from surfread.maneuvers import ManeuverResult, describe_context, ride_signals, run_maneuvers
 from surfread.maneuvers.vlm import make_vlm
 from surfread.phases import run_phases
 from surfread.pose import PoseResult, make_pose_backend, run_pose
 from surfread.report import render_report
 from surfread.report.gif import write_peak_overlays, write_ride_gif
-from surfread.technique import TechniqueResult, TipWriter, run_technique
+from surfread.technique import TechniqueResult, TipWriter, baseline_metrics, run_technique
 from surfread.track import make_backend, run_tracking
 from surfread.video import probe
 from surfread.wave import WaveResult, run_wave
@@ -103,9 +104,20 @@ def cmd_analyze(
         if man_result.n_review:
             print(f"{man_result.n_review} manoeuvre(s) need review: {queue}", file=sys.stderr)
         if man_result.items:
-            run_phases(
+            phase_result = run_phases(
                 info, out, coach_cfg, rules_cfg, tracking.main, wave_result, pose_result, man_result
             )
+            segments = [(it.rule.start, it.rule.end) for it in man_result.items]
+            base_hip = (
+                baseline_metrics(pose_result, segments)["hip_height"]
+                if pose_result is not None
+                else float("nan")
+            )
+            run_traits(
+                out, coach_cfg, phase_result, pose_result, phase_result.signals, base_hip,
+                ride_signals(info, tracking.main, wave_result, pose_result).travel_sign,
+                info.fps or 25.0,
+            )  # fmt: skip
         if pose_result is not None:
             writer = (
                 cast(TipWriter, vlm_labeller) if hasattr(vlm_labeller, "rewrite_tips") else None

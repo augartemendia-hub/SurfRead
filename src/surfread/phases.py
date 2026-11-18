@@ -94,6 +94,7 @@ class PhaseResult:
     sequences: list[Sequence]
     json_path: Path | None = None
     debug: list[Path] = field(default_factory=list)
+    signals: PhaseSignals | None = None
 
 
 # --------------------------------------------------------------------------- signals
@@ -479,7 +480,7 @@ def run_phases(
     widen_windows(seqs, main.start, main.end, fps, cfg)
     for s in seqs:
         detect_phases(s, man, sig, cfg)
-    res = PhaseResult(seqs)
+    res = PhaseResult(seqs, signals=sig)
     res.json_path = out_dir / "phases.json"
     res.json_path.write_text(
         json.dumps(phases_dict(res), indent=2, ensure_ascii=False), encoding="utf-8"

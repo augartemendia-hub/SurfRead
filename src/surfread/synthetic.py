@@ -51,7 +51,7 @@ def stick_figure(cx: float, cy: float, body_h: float, depth: float) -> npt.NDArr
     from surfread.pose import KP
 
     h = body_h
-    knee = math.radians(25 + 55 * depth)  # knee flexion
+    knee = math.radians(25 + 75 * depth)  # knee flexion
     lean = math.radians(12 + 12 * depth)  # torso lean towards the travel direction
     rot = math.radians(35 * (1 - depth))  # shoulder line rotated against the hips
     leg = 0.27 * h

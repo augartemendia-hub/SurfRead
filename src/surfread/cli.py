@@ -14,6 +14,7 @@ from surfread import __version__
 from surfread.config import load_config, resolve_repo_path
 from surfread.maneuvers import ManeuverResult, describe_context, run_maneuvers
 from surfread.maneuvers.vlm import make_vlm
+from surfread.phases import run_phases
 from surfread.pose import PoseResult, make_pose_backend, run_pose
 from surfread.report import render_report
 from surfread.report.gif import write_peak_overlays, write_ride_gif
@@ -72,6 +73,7 @@ def cmd_analyze(
         vlm_cfg = load_config("vlm")
         tech_cfg = load_config("technique")
         report_cfg = load_config("report")
+        coach_cfg = load_config("coach")
         vlm_labeller = make_vlm(vlm_cfg, vlm)
         # The blob detector only exists for the synthetic clip: use its ground-truth pose.
         pose_choice = pose or ("synthetic" if backend.name == "blob" else None)
@@ -100,6 +102,10 @@ def cmd_analyze(
         )  # fmt: skip
         if man_result.n_review:
             print(f"{man_result.n_review} manoeuvre(s) need review: {queue}", file=sys.stderr)
+        if man_result.items:
+            run_phases(
+                info, out, coach_cfg, rules_cfg, tracking.main, wave_result, pose_result, man_result
+            )
         if pose_result is not None:
             writer = (
                 cast(TipWriter, vlm_labeller) if hasattr(vlm_labeller, "rewrite_tips") else None

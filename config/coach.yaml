@@ -1,0 +1,44 @@
+# SurfRead Coach – internal thresholds and tables. Nothing here is ever shown to the user.
+
+language: es
+
+# M4 label → coach manoeuvre (enum of config/schemas/analisis.schema.json).
+label_map:
+  bottom_turn: bottom_turn
+  snap: snap
+  top_turn: reentry
+  cutback: cutback
+  aerial: aereo
+  tube: tubo
+  floater: otra
+  take_off: otra
+  turn: otra
+
+# Phases per coach manoeuvre, in order (C1). "otra"/"tubo" get one generic phase.
+phases:
+  bottom_turn: [bombeo, compresion, arco_en_la_base, orientacion_al_labio]
+  snap: [compresion, bottom_turn, subida_al_labio, giro, recepcion]
+  reentry: [compresion, bottom_turn, subida_al_labio, giro, recepcion]
+  cutback: [salida_del_bottom, rotacion, finalizacion, transicion]
+  carving: [salida_del_bottom, rotacion, finalizacion, transicion]
+  aereo: [aproximacion, despegue, vuelo, recepcion]
+  tubo: [maniobra]
+  otra: [maniobra]
+
+grouping:
+  # A bottom turn followed by one of these within max_gap_s becomes that manoeuvre's
+  # "bottom_turn" phase (one sequence, analysed once).
+  absorb_into: [snap, top_turn, cutback, aerial]
+  max_gap_s: 1.6
+  pre_s: 0.8          # look this far before the first segment (bombeo, compresion)
+  post_s: 0.6         # and this far after the last one (recepcion, transicion)
+
+signals:
+  smooth_sigma_frames: 2.0
+  pump_swing: 0.25    # body heights; small up/down swings before a bottom turn = pumps
+  min_phase_frames: 2 # keyframes are kept at least this far apart
+  giro_lip_band: 1.0  # body heights below the manoeuvre's highest point where the turn may be
+
+debug:
+  tile_px: 220
+  context_scale: 3.5

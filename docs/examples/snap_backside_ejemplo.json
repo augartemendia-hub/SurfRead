@@ -1,0 +1,62 @@
+{
+  "clip": { "maniobra": "snap", "lado": "backside", "referencia": "pro_snap_backside_01" },
+  "fases": [
+    {
+      "numero": 1,
+      "nombre": "compresion",
+      "fotograma_clave": 42,
+      "titulo": "BRAZO ALTO",
+      "veredicto": "mejorable",
+      "explicacion": "El brazo delantero sube por encima del hombro y la cadera se queda alta, así que pivotas sobre la tabla en vez de hundir el canto.",
+      "como_mejorar": "Baja la cadera y lleva el brazo delantero pegado al cuerpo, como si fuera el eje del giro.",
+      "comparacion_referencia": "En la referencia la cadera está mucho más baja y el brazo delantero marca el centro de la rotación.",
+      "dibujar": [
+        { "tipo": "circulo", "parte": "brazo_delantero", "color": "rojo" },
+        { "tipo": "circulo", "parte": "cadera", "color": "rojo" },
+        { "tipo": "texto", "etiqueta": "Pivota en vez de hundir el canto", "color": "blanco" }
+      ]
+    },
+    {
+      "numero": 2,
+      "nombre": "bottom_turn",
+      "fotograma_clave": 71,
+      "titulo": "BUEN ARCO",
+      "veredicto": "bien",
+      "explicacion": "Haces un arco largo en la base de la ola y llegas con velocidad a la pared.",
+      "dibujar": [
+        { "tipo": "resaltar_tabla", "parte": "rail", "color": "verde" }
+      ]
+    },
+    {
+      "numero": 3,
+      "nombre": "subida_al_labio",
+      "fotograma_clave": 96,
+      "titulo": "MIRADA TARDE",
+      "veredicto": "mejorable",
+      "explicacion": "La mirada y el pecho siguen hacia arriba cuando ya estás en el labio, y el giro empieza tarde.",
+      "como_mejorar": "Antes de llegar arriba, gira la cabeza y el pecho hacia la base: el resto del cuerpo los sigue.",
+      "dibujar": [
+        { "tipo": "circulo", "parte": "mirada", "color": "rojo" },
+        { "tipo": "flecha_rotacion", "parte": "tronco", "sentido": "hacia_base", "color": "amarillo" }
+      ]
+    },
+    {
+      "numero": 4,
+      "nombre": "recepcion",
+      "fotograma_clave": 128,
+      "titulo": "PIERNAS RECTAS",
+      "veredicto": "error",
+      "explicacion": "Bajas con las piernas casi estiradas: el impacto no se absorbe y el peso se va hacia atrás.",
+      "como_mejorar": "Al bajar, flexiona tobillos, rodillas y cadera a la vez para que las piernas hagan de muelle.",
+      "dibujar": [
+        { "tipo": "linea_gravedad", "parte": "cuerpo_completo", "color": "rojo" },
+        { "tipo": "circulo", "parte": "rodilla_delantera", "color": "rojo" }
+      ]
+    }
+  ],
+  "resumen": {
+    "lo_que_haces_bien": ["Generas buena velocidad en el bottom turn 🚀"],
+    "clave_para_mejorar": "Comprime más antes del bottom turn, con la cadera baja y el brazo delantero como eje, y empieza el giro con la mirada hacia la base.",
+    "ejercicio_proxima_sesion": "En cada ola, toca el agua con la mano delantera en el bottom turn para obligarte a bajar la cadera."
+  }
+}

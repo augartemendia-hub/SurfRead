@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "surfread/analisis.schema.json",
+  "title": "Análisis de una ola (SurfRead)",
+  "type": "object",
+  "required": ["clip", "fases", "resumen"],
+  "additionalProperties": false,
+  "properties": {
+    "clip": {
+      "type": "object",
+      "required": ["maniobra", "lado"],
+      "additionalProperties": false,
+      "properties": {
+        "maniobra": {
+          "type": "string",
+          "enum": ["bottom_turn", "snap", "reentry", "cutback", "carving", "aereo", "tubo", "otra"]
+        },
+        "lado": { "type": "string", "enum": ["frontside", "backside", "desconocido"] },
+        "referencia": {
+          "type": "string",
+          "description": "Nombre o id del clip de referencia usado en la comparación, si lo hay."
+        }
+      }
+    },
+    "fases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["numero", "nombre", "fotograma_clave", "titulo", "veredicto", "explicacion", "dibujar"],
+        "additionalProperties": false,
+        "properties": {
+          "numero": { "type": "integer", "minimum": 1 },
+          "nombre": {
+            "type": "string",
+            "description": "Fase: bombeo, compresion, bottom_turn, subida_al_labio, giro, rotacion, finalizacion, transicion, recepcion..."
+          },
+          "fotograma_clave": { "type": "integer", "minimum": 0 },
+          "titulo": {
+            "type": "string",
+            "maxLength": 30,
+            "description": "Titular corto en mayúsculas, p. ej. 'CADERA BAJA'."
+          },
+          "veredicto": { "type": "string", "enum": ["bien", "mejorable", "error", "no_evaluable"] },
+          "explicacion": { "type": "string", "maxLength": 300 },
+          "como_mejorar": { "type": "string", "maxLength": 200 },
+          "comparacion_referencia": {
+            "type": "string",
+            "maxLength": 250,
+            "description": "Qué hace distinto el surfista de referencia en esta misma fase."
+          },
+          "dibujar": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": ["tipo"],
+              "additionalProperties": false,
+              "properties": {
+                "tipo": {
+                  "type": "string",
+                  "enum": ["circulo", "flecha_rotacion", "linea_gravedad", "esqueleto", "resaltar_tabla", "texto"]
+                },
+                "parte": {
+                  "type": "string",
+                  "enum": [
+                    "cabeza", "mirada", "hombros", "tronco",
+                    "brazo_delantero", "brazo_trasero",
+                    "cadera", "rodilla_delantera", "rodilla_trasera",
+                    "tobillos", "pie_delantero", "pie_trasero",
+                    "tabla", "rail", "cola", "cuerpo_completo"
+                  ]
+                },
+                "sentido": {
+                  "type": "string",
+                  "enum": ["horario", "antihorario", "hacia_labio", "hacia_base", "hacia_playa"],
+                  "description": "Solo para flecha_rotacion."
+                },
+                "color": { "type": "string", "enum": ["verde", "rojo", "amarillo", "blanco"] },
+                "etiqueta": { "type": "string", "maxLength": 40 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "resumen": {
+      "type": "object",
+      "required": ["clave_para_mejorar"],
+      "additionalProperties": false,
+      "properties": {
+        "lo_que_haces_bien": { "type": "array", "items": { "type": "string", "maxLength": 150 }, "maxItems": 3 },
+        "clave_para_mejorar": { "type": "string", "maxLength": 250 },
+        "ejercicio_proxima_sesion": { "type": "string", "maxLength": 200 }
+      }
+    }
+  }
+}

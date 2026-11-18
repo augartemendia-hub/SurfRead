@@ -69,10 +69,16 @@ def iter_frames(path: Path) -> Iterator[Frame]:
 
 
 def open_writer(path: Path, fps: float, size: tuple[int, int]) -> cv2.VideoWriter:
-    """Open an mp4 writer for frames of ``size`` = (width, height)."""
+    """Open an mp4 writer for frames of ``size`` = (width, height).
+
+    Prefers H.264 (``avc1``, plays in browsers and QuickTime) and falls back to
+    MPEG-4 Part 2 (``mp4v``) if this OpenCV build cannot encode H.264.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    fourcc = cv2.VideoWriter.fourcc(*"mp4v")
-    writer = cv2.VideoWriter(str(path), fourcc, float(fps if fps > 0 else 25.0), size)
-    if not writer.isOpened():
-        raise RuntimeError(f"Cannot open video writer for {path}")
-    return writer
+    for codec in ("avc1", "mp4v"):
+        fourcc = cv2.VideoWriter.fourcc(*codec)
+        writer = cv2.VideoWriter(str(path), fourcc, float(fps if fps > 0 else 25.0), size)
+        if writer.isOpened():
+            return writer
+        writer.release()
+    raise RuntimeError(f"Cannot open video writer for {path}")

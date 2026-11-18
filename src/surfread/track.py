@@ -568,8 +568,18 @@ def crop_frame(frame: Frame, cx: float, cy: float, side: float, out_size: int) -
     return np.asarray(out, dtype=np.uint8)
 
 
-def draw_overlay(frame: Frame, idx: int, boxes: list[Box], main: MainTrack | None) -> Frame:
-    """Draw all tracks (grey), the main surfer (green), crop window (yellow), path (cyan)."""
+def draw_overlay(
+    frame: Frame,
+    idx: int,
+    boxes: list[Box],
+    main: MainTrack | None,
+    trail: int | None = None,
+    label: str = "",
+) -> Frame:
+    """Draw all tracks (grey), the main surfer (green), crop window (yellow), path (cyan).
+
+    ``trail`` limits the drawn path to the last N frames (None = whole path so far).
+    """
     img = frame.copy()
     thick = max(1, round(min(img.shape[:2]) / 360))
     for b in boxes:
@@ -582,7 +592,8 @@ def draw_overlay(frame: Frame, idx: int, boxes: list[Box], main: MainTrack | Non
         )
     if main is not None and main.start <= idx <= main.end:
         k = idx - main.start
-        pts = main.center[: k + 1].round().astype(np.int32).reshape(-1, 1, 2)
+        first = 0 if trail is None else max(0, k + 1 - trail)
+        pts = main.center[first : k + 1].round().astype(np.int32).reshape(-1, 1, 2)
         cv2.polylines(img, [pts], False, (255, 255, 0), thick)
         cx, cy, side = main.crop[k]
         half = side / 2
@@ -596,9 +607,14 @@ def draw_overlay(frame: Frame, idx: int, boxes: list[Box], main: MainTrack | Non
         if main.detected[k]:
             x1, y1, x2, y2 = main.raw[k]
             cv2.rectangle(img, (int(x1), int(y1)), (int(x2), int(y2)), (0, 255, 0), thick)
+            cv2.putText(
+                img, "surfer", (int(x1), int(y1) - 4 * thick), cv2.FONT_HERSHEY_SIMPLEX,
+                0.35 * thick, (0, 255, 0), thick,
+            )  # fmt: skip
     cv2.putText(
-        img, f"#{idx}", (4, 12 * thick), cv2.FONT_HERSHEY_SIMPLEX, 0.4 * thick, (0, 0, 255), thick
-    )
+        img, f"#{idx} {label}".rstrip(), (4, 12 * thick), cv2.FONT_HERSHEY_SIMPLEX,
+        0.4 * thick, (0, 0, 255), thick,
+    )  # fmt: skip
     return img
 
 
@@ -643,6 +659,7 @@ class TrackingResult:
     main: MainTrack | None
     shots: list[int] = field(default_factory=lambda: [0])
     crop_video: Path | None = None
+    overlay_video: Path | None = None
     track_csv: Path | None = None
     overview: Path | None = None
     crop_overview: Path | None = None
@@ -756,17 +773,28 @@ def finish_tracking(
         result.track_csv = out_dir / "track.csv"
         write_track_csv(result.track_csv, main)
 
+    overlay_writer = None
+    if bool(cfg["debug"]["overlay_video"]):
+        result.overlay_video = out_dir / "overlay.mp4"
+        overlay_writer = open_writer(result.overlay_video, info.fps, (width, height))
+    trail = int(cfg["debug"]["trail_frames"])
+
     overlays: list[Frame] = []
     crops: list[Frame] = []
     try:
         for idx, frame in enumerate(iter_frames(info.path)):
+            boxes = per_frame[idx] if idx < len(per_frame) else []
+            if overlay_writer is not None:
+                shot = int(np.searchsorted(shots, idx, side="right"))
+                analysed = main is not None and shot - 1 == main.shot
+                label = f"shot {shot}/{len(shots)}" + ("" if analysed else " (not analysed)")
+                overlay_writer.write(draw_overlay(frame, idx, boxes, main, trail, label))
             crop = None
             if main is not None and writer is not None and main.start <= idx <= main.end:
                 cx, cy, side = main.crop[idx - main.start]
                 crop = crop_frame(frame, cx, cy, side, out_size)
                 writer.write(crop)
             if idx in wanted:
-                boxes = per_frame[idx] if idx < len(per_frame) else []
                 ov = draw_overlay(frame, idx, boxes, main)
                 path = debug_dir / f"track_{idx:05d}.png"
                 cv2.imwrite(str(path), ov)
@@ -777,6 +805,8 @@ def finish_tracking(
     finally:
         if writer is not None:
             writer.release()
+        if overlay_writer is not None:
+            overlay_writer.release()
 
     result.overview = debug_dir / "track_overview.png"
     cv2.imwrite(str(result.overview), montage(overlays))

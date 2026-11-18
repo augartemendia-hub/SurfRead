@@ -35,6 +35,7 @@ def render_report(info: VideoInfo, out_dir: Path, tracking: TrackingResult | Non
             links=(
                 {
                     "crop": _rel(tracking.crop_video, out_dir),
+                    "overlay": _rel(tracking.overlay_video, out_dir),
                     "csv": _rel(tracking.track_csv, out_dir),
                     "overview": _rel(tracking.overview, out_dir),
                     "crop_overview": _rel(tracking.crop_overview, out_dir),

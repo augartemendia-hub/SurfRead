@@ -164,6 +164,9 @@ def test_tracking_on_fixture(sample_video: Path, tmp_path: Path, cfg: dict[str, 
     assert crop.frame_count == info.frame_count
     assert (crop.width, crop.height) == (256, 256)
     assert (tmp_path / "debug" / "track_overview.png").is_file()
+    overlay = probe(tmp_path / "overlay.mp4")
+    assert overlay.frame_count == info.frame_count
+    assert (overlay.width, overlay.height) == (info.width, info.height)
     # Smoothed centre stays close to the synthetic surfer.
     raw = res.main.raw[res.main.detected]
     raw_c = np.column_stack([(raw[:, 0] + raw[:, 2]) / 2, (raw[:, 1] + raw[:, 3]) / 2])

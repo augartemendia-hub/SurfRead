@@ -38,8 +38,12 @@
     <tr><th>Surfer track</th><td>ids {% for s in m.segments %}#{{ s[0] }}{% if not loop.last %} → {% endif %}{% endfor %}, frames {{ m.start }}–{{ m.end }}
       ({{ "%.2f"|format((m.end - m.start + 1) / info.fps if info.fps else 0) }} s)</td></tr>
     <tr><th>Detection coverage</th><td>{{ "%.0f"|format(100 * m.coverage) }} %</td></tr>
-    <tr><th>Files</th><td><a href="{{ links.crop }}">crop.mp4</a> · <a href="{{ links.csv }}">track.csv</a></td></tr>
+    <tr><th>Files</th><td>{% if links.overlay %}<a href="{{ links.overlay }}">overlay.mp4</a> · {% endif %}<a href="{{ links.crop }}">crop.mp4</a> · <a href="{{ links.csv }}">track.csv</a></td></tr>
   </table>
+  <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start;margin-top:1rem">
+    {% if links.overlay %}<video src="{{ links.overlay }}" controls muted loop playsinline style="max-width:100%;max-height:70vh"></video>{% endif %}
+    <video src="{{ links.crop }}" controls muted loop playsinline style="max-width:256px"></video>
+  </div>
   {% if links.overview %}<p><img src="{{ links.overview }}" alt="Tracking overlay key frames" style="max-width:100%"></p>{% endif %}
   {% if links.crop_overview %}<p><img src="{{ links.crop_overview }}" alt="Stabilised crop key frames" style="max-width:100%"></p>{% endif %}
   <p class="muted">Green: detected surfer · yellow: stabilised crop window · cyan: smoothed path · grey: other people.</p>

@@ -56,3 +56,5 @@ crop:
 
 debug:
   n_frames: 6                  # key frames rendered with overlays
+  overlay_video: true          # full-length video with all boxes drawn (<out>/overlay.mp4)
+  trail_frames: 30             # length of the cyan path drawn in the overlay video

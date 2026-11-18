@@ -91,6 +91,35 @@
   {% endif %}
 
   <h2>Manoeuvres</h2>
-  <p class="muted">Not analysed yet – manoeuvre recognition arrives in later milestones.</p>
+  {% if timeline is none %}
+  <p class="muted">Manoeuvres not analysed (no surfer ride found).</p>
+  {% elif not timeline.maneuvers %}
+  <p class="muted">No manoeuvre detected in this ride.</p>
+  {% else %}
+  {% set t0 = timeline.t_start %}{% set span = (timeline.t_end - timeline.t_start) or 1 %}
+  <div style="position:relative;height:34px;background:#eef3f6;border-radius:4px;margin:1rem 0 .3rem">
+    {% for m in timeline.maneuvers %}
+    {% set a = (m.features.t_start or t0) %}{% set b = (m.features.t_end or a) %}
+    <div title="{{ m.label }} {{ '%.2f'|format(a) }}–{{ '%.2f'|format(b) }} s ({{ m.status }})"
+         style="position:absolute;top:3px;bottom:3px;left:{{ 100 * (a - t0) / span }}%;width:{{ [100 * (b - a) / span, 0.8]|max }}%;background:{{ label_colors.get(m.label, '#999') }};border-radius:3px;{% if m.status == 'needs_review' %}outline:2px dashed #c0392b;{% endif %}color:#fff;font-size:.7rem;overflow:hidden;white-space:nowrap;padding:2px">{{ loop.index }}</div>
+    {% endfor %}
+  </div>
+  <p class="muted">{{ '%.2f'|format(t0) }} s → {{ '%.2f'|format(timeline.t_end) }} s · dashed = needs review{% if not timeline.vlm_used %} · VLM not used: labels are rule-only{% endif %}</p>
+  <table>
+    <tr><th>#</th><th>Time</th><th>Manoeuvre</th><th>Rules</th><th>VLM</th><th>Status</th></tr>
+    {% for m in timeline.maneuvers %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ '%.2f'|format(m.features.t_start or 0) }}–{{ '%.2f'|format(m.features.t_end or 0) }} s</td>
+      <td><span style="display:inline-block;width:.7em;height:.7em;background:{{ label_colors.get(m.label, '#999') }};border-radius:2px"></span> <strong>{{ m.label|replace('_', ' ') }}</strong></td>
+      <td>{{ m.rule_label|replace('_', ' ') }}<br><span class="muted">{{ m.rule_reasons|join('; ') }}</span></td>
+      <td>{% if m.vlm %}{{ m.vlm.label|replace('_', ' ') }} ({{ '%.0f'|format(100 * m.vlm.confidence) }} %)<br><span class="muted">{{ m.vlm.reason }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+      <td>{{ m.status|replace('_', ' ') }}</td>
+    </tr>
+    <tr><td></td><td colspan="5">{% for k in m.key_frames %}<img src="{{ k }}" alt="key frame" style="width:96px;height:96px;object-fit:cover;margin-right:3px;border-radius:3px">{% endfor %}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted">Files: <a href="maneuvers.json">maneuvers.json</a>{% if man.review_queue and man.n_review %} · {{ man.n_review }} segment(s) added to the review queue <code>{{ man.review_queue.name }}</code>{% endif %}</p>
+  {% endif %}
 </body>
 </html>

@@ -1,0 +1,57 @@
+# M4 – geometric manoeuvre rules (README table). Distances are in surfer box heights,
+# "lip" is the M3 distance below the lip (0 = at the lip, negative = above it).
+
+signals:
+  smooth_sigma_frames: 3.0      # smoothing of the wave-frame velocities
+  min_speed: 0.8                # box heights/s; slower → heading undefined
+
+segmentation:
+  # Turns = reversals of the vertical heading on the face (down→up at the bottom,
+  # up→down at the top), found with a zig-zag filter on the lip distance.
+  min_vertical_swing: 0.8       # box heights between a bottom and the next top
+  core_band: 0.5                # turn core = frames within this of the extreme value; entry
+                                # and exit headings are measured just outside the core
+  top_band: 1.2                 # top segments extend further: spray from the turn covers the
+                                # lip and flattens the lip distance, so the extreme alone lags
+  max_half_duration_s: 0.8
+  heading_window_s: 0.3         # window before/after a turn for entry/exit heading
+
+takeoff:
+  window_s: 1.5                 # look at the start of the ride
+  lying_torso_deg: 60           # torso this far from vertical = lying on the board
+  standing_torso_deg: 35
+
+bottom_turn:
+  min_lip: 1.2                  # must happen at least this far below the lip
+
+top_turn:
+  max_lip: 0.8                  # must reach at least this close to the lip
+  min_angle_deg: 90             # README: sharp turn > 90° back down
+  snap_min_rate_deg_s: 600      # peak heading rate for a snap (short radius) …
+  snap_max_duration_s: 0.4      # … or a very short turn core
+
+cutback:
+  min_reverse_s: 0.5            # travelling back towards the breaking section this long
+  min_reverse_speed: 0.5        # box heights/s against the ride direction
+  max_foam: 0.1                 # on the open shoulder, away from whitewater
+
+floater:
+  max_lip: 0.0                  # on top of the lip / whitewater
+  min_foam: 0.25
+  min_along_speed: 0.8
+  min_duration_s: 0.4
+
+aerial:
+  max_lip: -1.0                 # feet a full body height above the lip
+  min_duration_s: 0.15
+
+tube:                           # needs pose: surfer partly hidden by the wave
+  min_lip: 0.3
+  min_foam: 0.25
+  max_pose_valid: 0.5
+  min_duration_s: 0.5
+
+key_frames:
+  per_segment: 5                # frames sent to the VLM / shown in the report (3-5)
+  context_scale: 4.0            # crop side = this × box height (show the wave around)
+  size_px: 384

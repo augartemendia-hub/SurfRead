@@ -10,7 +10,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from surfread import __version__
-from surfread.config import load_config
+from surfread.config import load_config, resolve_repo_path
+from surfread.maneuvers import ManeuverResult, run_maneuvers
+from surfread.maneuvers.vlm import make_vlm
 from surfread.pose import PoseResult, make_pose_backend, run_pose
 from surfread.report import render_report
 from surfread.track import make_backend, run_tracking
@@ -39,11 +41,22 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Pose backend (default: from config/pose.yaml).",
     )
+    analyze.add_argument(
+        "--vlm",
+        choices=["auto", "on", "off"],
+        default=None,
+        help="Vision-language manoeuvre labelling via the Anthropic API "
+        "(default: config/vlm.yaml; auto = only if ANTHROPIC_API_KEY is set).",
+    )
     return parser
 
 
 def cmd_analyze(
-    video: Path, out: Path, detector: str | None = None, pose: str | None = None
+    video: Path,
+    out: Path,
+    detector: str | None = None,
+    pose: str | None = None,
+    vlm: str | None = None,
 ) -> int:
     """Run the analysis pipeline on ``video`` and write the report to ``out``."""
     try:
@@ -52,6 +65,9 @@ def cmd_analyze(
         backend = make_backend(cfg, detector)
         pose_cfg = load_config("pose")
         wave_cfg = load_config("wave")
+        rules_cfg = load_config("rules")
+        vlm_cfg = load_config("vlm")
+        vlm_labeller = make_vlm(vlm_cfg, vlm)
         # The blob detector only exists for the synthetic fixture: no real body to pose.
         pose_choice = pose or ("none" if backend.name == "blob" else None)
         pose_backend = make_pose_backend(pose_cfg, pose_choice)
@@ -63,12 +79,20 @@ def cmd_analyze(
     if tracking.main is None:
         print("warning: no surfer track found", file=sys.stderr)
     wave_result: WaveResult | None = None
+    man_result: ManeuverResult | None = None
     if tracking.main is not None:
         if pose_backend is not None:
             pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
         stance = pose_result.stance.label if pose_result is not None else None
         wave_result = run_wave(info, out, wave_cfg, tracking.main, stance)
-    report = render_report(info, out, tracking, pose_result, wave_result)
+        queue = resolve_repo_path(str(vlm_cfg["merge"]["review_queue"]))
+        man_result = run_maneuvers(
+            info, out, rules_cfg, vlm_cfg, tracking.main, wave_result, pose_result,
+            vlm_labeller, queue,
+        )  # fmt: skip
+        if man_result.n_review:
+            print(f"{man_result.n_review} manoeuvre(s) need review: {queue}", file=sys.stderr)
+    report = render_report(info, out, tracking, pose_result, wave_result, man_result)
     print(f"Report written to {report}")
     return 0
 
@@ -78,7 +102,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     load_dotenv()
     args = build_parser().parse_args(argv)
     if args.command == "analyze":
-        return cmd_analyze(args.video, args.out, args.detector, args.pose)
+        return cmd_analyze(args.video, args.out, args.detector, args.pose, args.vlm)
     return 1  # pragma: no cover
 
 

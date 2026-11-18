@@ -1,0 +1,18 @@
+# M4 – vision-language labeller (Anthropic API) and label merging.
+
+# auto: run only if ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN) is set in the environment/.env
+# on:   always run (the SDK may also use an `ant auth login` profile)
+# off:  never send frames
+enabled: auto
+
+default_model: claude-opus-5-5     # used when SURFREAD_VLM_MODEL is not set
+effort: medium                     # output_config.effort
+max_tokens: 4096
+refusal_fallbacks: default         # server-side fallback on refusal ("default" or "off")
+jpeg_quality: 85
+
+merge:
+  min_vlm_confidence: 0.6          # a VLM label below this never confirms a rule label
+  families:                        # labels that count as agreement with each other
+    top_turn: [top_turn, snap]
+  review_queue: data/review_queue.jsonl   # repo-relative; disagreements are appended here

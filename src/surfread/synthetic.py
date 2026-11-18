@@ -23,7 +23,8 @@ def surfer_world_position(i: int, n_frames: int, width: int, height: int) -> tup
     """Ground-truth surfer centre in scene (un-panned) pixels."""
     t = i / max(n_frames - 1, 1)
     sx = int(width * (0.8 - 0.6 * t))
-    sy = int(height * (0.62 + 0.14 * math.sin(2 * math.pi * 1.5 * t)))
+    # Up and down the face: from the bottom (~0.77 h) up to the lip (~0.37 h).
+    sy = int(height * (0.57 + 0.20 * math.sin(2 * math.pi * 1.5 * t)))
     return sx, sy
 
 

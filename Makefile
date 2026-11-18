@@ -20,4 +20,4 @@ fixture:
 	uv run python scripts/make_fixture.py
 
 sample: fixture
-	uv run surfread analyze tests/fixtures/sample.mp4 --out out/sample
+	uv run surfread analyze tests/fixtures/sample.mp4 --out out/sample --detector blob

@@ -34,7 +34,8 @@
   <table>
     <tr><th>Detector</th><td><code>{{ tracking.backend }}</code></td></tr>
     <tr><th>Candidate tracks</th><td>{{ tracking.n_tracks }}</td></tr>
-    <tr><th>Surfer track</th><td>#{{ m.track_id }}, frames {{ m.start }}–{{ m.end }}
+    <tr><th>Shots</th><td>{{ tracking.shots|length }}{% if tracking.shots|length > 1 %} (cuts at frames {{ tracking.shots[1:]|join(", ") }}) – analysed shot {{ m.shot + 1 }}{% endif %}</td></tr>
+    <tr><th>Surfer track</th><td>ids {% for s in m.segments %}#{{ s[0] }}{% if not loop.last %} → {% endif %}{% endfor %}, frames {{ m.start }}–{{ m.end }}
       ({{ "%.2f"|format((m.end - m.start + 1) / info.fps if info.fps else 0) }} s)</td></tr>
     <tr><th>Detection coverage</th><td>{{ "%.0f"|format(100 * m.coverage) }} %</td></tr>
     <tr><th>Files</th><td><a href="{{ links.crop }}">crop.mp4</a> · <a href="{{ links.csv }}">track.csv</a></td></tr>

@@ -21,6 +21,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import math
+import os
 import sys
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
@@ -230,11 +231,13 @@ class YoloBackend:
 
     def track(self, frames: Iterable[Frame]) -> Iterator[list[Box]]:
         """Run ``model.track(persist=True)`` on each frame."""
-        from ultralytics import YOLO
+        configure_ultralytics()
+        from ultralytics import YOLO  # type: ignore[attr-defined,unused-ignore]
 
         weights = resolve_repo_path(str(self.cfg["weights"]))
         weights.parent.mkdir(parents=True, exist_ok=True)
-        model = YOLO(str(weights))
+        # Typed as Any: ultralytics is optional, so its stubs differ between envs.
+        model: Any = YOLO(str(weights))
         for frame in frames:
             res = model.track(
                 frame,
@@ -245,7 +248,7 @@ class YoloBackend:
                 imgsz=int(self.cfg["imgsz"]),
                 verbose=False,
             )[0]
-            boxes = res.boxes
+            boxes: Any = res.boxes
             if boxes is None or boxes.id is None:
                 yield []
                 continue
@@ -256,6 +259,13 @@ class YoloBackend:
                 Box(int(t), float(xy[0]), float(xy[1]), float(xy[2]), float(xy[3]), float(c))
                 for t, xy, c in zip(ids, xyxy, conf, strict=True)
             ]
+
+
+def configure_ultralytics() -> None:
+    """Keep ultralytics' settings/cache inside the repo (``models/.ultralytics``)."""
+    cfg_dir = resolve_repo_path("models/.ultralytics")
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("YOLO_CONFIG_DIR", str(cfg_dir))
 
 
 def ultralytics_available() -> bool:
@@ -285,7 +295,179 @@ def make_backend(cfg: dict[str, Any], name: str | None = None) -> TrackerBackend
     raise ValueError(f"Unknown detector: {choice!r}")
 
 
+# --------------------------------------------------------------------------- shots
+
+
+def frame_hist(frame: Frame, shots_cfg: dict[str, Any]) -> npt.NDArray[np.float32]:
+    """Normalised hue/saturation histogram of a downscaled frame (for cut detection)."""
+    width = int(shots_cfg["resize_width"])
+    small = cv2.resize(frame, (width, max(1, round(frame.shape[0] * width / frame.shape[1]))))
+    hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+    bins = int(shots_cfg["hist_bins"])
+    hist = cv2.calcHist([hsv], [0, 1], None, [bins, bins], [0, 180, 0, 256])
+    cv2.normalize(hist, hist)
+    return np.asarray(hist, dtype=np.float32)
+
+
+def shot_starts(cut_dist: list[float], threshold: float) -> list[int]:
+    """First frame of every shot, given the histogram distance of each frame to the previous."""
+    return [0] + [i for i, d in enumerate(cut_dist) if i > 0 and d >= threshold]
+
+
 # --------------------------------------------------------------------------- selection
+
+
+@dataclass
+class Tracklet:
+    """The boxes of one tracker id within one shot."""
+
+    shot: int
+    track_id: int
+    boxes: dict[int, Box]
+
+    @property
+    def start(self) -> int:
+        """First frame."""
+        return min(self.boxes)
+
+    @property
+    def end(self) -> int:
+        """Last frame."""
+        return max(self.boxes)
+
+    @property
+    def water(self) -> float:
+        """Median water fraction around the boxes."""
+        return float(np.median([b.water for b in self.boxes.values()]))
+
+
+def build_tracklets(per_frame: list[list[Box]], shots: list[int]) -> list[Tracklet]:
+    """Group boxes by (shot, track id): a tracker id that survives a scene cut is split."""
+    groups: dict[tuple[int, int], dict[int, Box]] = defaultdict(dict)
+    for i, boxes in enumerate(per_frame):
+        shot = int(np.searchsorted(shots, i, side="right")) - 1
+        for b in boxes:
+            groups[(shot, b.track_id)][i] = b
+    return [Tracklet(s, t, bx) for (s, t), bx in groups.items()]
+
+
+def _box_dist(a: Box, b: Box) -> float:
+    """Centre distance normalised by the mean box height."""
+    (ax, ay), (bx, by) = a.center, b.center
+    scale = max((a.size[1] + b.size[1]) / 2, 1e-6)
+    return math.hypot(ax - bx, ay - by) / scale
+
+
+def _extrapolate(t: Tracklet, frame: int, n_last: int) -> Box:
+    """Box of ``t`` moved to ``frame`` with the mean velocity of its last ``n_last`` frames."""
+    last = sorted(t.boxes)[-max(2, n_last) :]
+    b = t.boxes[last[-1]]
+    if len(last) < 2:
+        return b
+    (x0, y0), (x1, y1) = t.boxes[last[0]].center, b.center
+    dt = last[-1] - last[0]
+    vx, vy = (x1 - x0) / dt, (y1 - y0) / dt
+    k = frame - last[-1]
+    return Box(b.track_id, b.x1 + vx * k, b.y1 + vy * k, b.x2 + vx * k, b.y2 + vy * k, b.score)
+
+
+def _size_ok(a: Box, b: Box, max_ratio: float) -> bool:
+    ratio = max(a.size[1], 1e-6) / max(b.size[1], 1e-6)
+    return 1 / max_ratio <= ratio <= max_ratio
+
+
+def link_frame(a: Tracklet, b: Tracklet, cfg: dict[str, Any]) -> int | None:
+    """Hand-off frame if ``b`` plausibly continues ``a`` (same person, new id), else None.
+
+    Overlapping tracklets hand off where their boxes are closest (this also cuts an
+    id switch out of ``b``); otherwise ``b`` must reappear close to where ``a`` ended,
+    within a short gap, and the hand-off is b's first frame after ``a.end``.
+    """
+    st = cfg["stitching"]
+    if b.shot != a.shot or b.end <= a.end or b.start <= a.start:
+        return None
+    max_ratio = float(st["max_size_ratio"])
+    common = sorted(set(a.boxes) & set(b.boxes))
+    if common:
+        d, f = min((_box_dist(a.boxes[f], b.boxes[f]), f) for f in common)
+        if d <= float(st["max_overlap_dist"]) and _size_ok(a.boxes[f], b.boxes[f], max_ratio):
+            return f
+    # Gap (or id switch onto the surfer after ``a`` ended): continue from a's last box
+    # to b's first box after it.
+    later = [f for f in b.boxes if f > a.end]
+    if not later:
+        return None
+    first_b = min(later)
+    gap = first_b - a.end
+    if gap > int(st["max_gap_frames"]):
+        return None
+    limit = float(st["max_gap_dist"]) + float(st["gap_dist_per_frame"]) * (gap - 1)
+    predicted = _extrapolate(a, first_b, int(st["velocity_frames"]))
+    ok = _box_dist(predicted, b.boxes[first_b]) <= limit and _size_ok(
+        predicted, b.boxes[first_b], max_ratio
+    )
+    return first_b if ok else None
+
+
+@dataclass
+class Selection:
+    """The chosen surfer: tracklet segments ``(track_id, first, last)`` and their boxes."""
+
+    shot: int
+    segments: list[tuple[int, int, int]]
+    boxes: dict[int, Box]
+
+
+def select_main_track(
+    per_frame: list[list[Box]], cfg: dict[str, Any], shots: list[int] | None = None
+) -> Selection | None:
+    """Stitch tracklets into chains and pick the longest chain surrounded by water.
+
+    Chains never cross a scene cut. Dynamic programming over tracklets sorted by end
+    frame maximises the number of detected frames in the chain.
+    """
+    sel = cfg["selection"]
+    min_water = float(sel["min_water_fraction"])
+    tracklets = [t for t in build_tracklets(per_frame, shots or [0]) if t.water >= min_water]
+    tracklets.sort(key=lambda t: (t.end, t.start, t.track_id))
+    # best[i] = (value, predecessor index or -1, hand-off frame into i)
+    best: list[tuple[int, int, int]] = []
+    for i, b in enumerate(tracklets):
+        cand = (len(b.boxes), -1, b.start)
+        for j in range(i):
+            a = tracklets[j]
+            h = link_frame(a, b, cfg)
+            if h is None:
+                continue
+            value = (
+                best[j][0] - sum(1 for f in a.boxes if f >= h) + sum(1 for f in b.boxes if f >= h)
+            )
+            if value > cand[0]:
+                cand = (value, j, h)
+        best.append(cand)
+    if not best:
+        return None
+    end_i = max(range(len(best)), key=lambda i: (best[i][0], -tracklets[i].track_id))
+    if best[end_i][0] < int(sel["min_track_frames"]):
+        return None
+
+    chain: list[tuple[int, int]] = []  # (tracklet index, hand-off frame)
+    i = end_i
+    while i >= 0:
+        chain.append((i, best[i][2]))
+        i = best[i][1]
+    chain.reverse()
+    segments: list[tuple[int, int, int]] = []
+    boxes: dict[int, Box] = {}
+    for k, (ti, h_in) in enumerate(chain):
+        t = tracklets[ti]
+        h_out = chain[k + 1][1] if k + 1 < len(chain) else t.end + 1
+        lo = t.start if k == 0 else h_in
+        mine = {f: bx for f, bx in t.boxes.items() if lo <= f < h_out}
+        if mine:
+            boxes.update(mine)
+            segments.append((t.track_id, min(mine), max(mine)))
+    return Selection(tracklets[end_i].shot, segments, boxes)
 
 
 @dataclass
@@ -294,9 +476,11 @@ class MainTrack:
 
     Arrays cover every frame from ``start`` to ``end`` inclusive. ``raw`` holds
     ``(x1, y1, x2, y2)`` with NaN where the detector missed the surfer.
+    ``segments`` lists the tracker ids stitched together, as ``(id, first, last)``.
     """
 
-    track_id: int
+    shot: int
+    segments: list[tuple[int, int, int]]
     start: int
     end: int
     raw: FloatArray
@@ -304,6 +488,18 @@ class MainTrack:
     center: FloatArray  # (N, 2) smoothed cx, cy
     size: FloatArray  # (N, 2) smoothed w, h
     crop: FloatArray  # (N, 3) crop window cx, cy, side
+
+    @property
+    def track_ids(self) -> list[int]:
+        """Tracker ids stitched into this track, in order."""
+        return [s[0] for s in self.segments]
+
+    def id_at(self, frame: int) -> int | None:
+        """Tracker id used for the surfer at ``frame`` (None in a gap)."""
+        for tid, lo, hi in self.segments:
+            if lo <= frame <= hi:
+                return tid
+        return None
 
     @property
     def frames(self) -> npt.NDArray[np.int64]:
@@ -321,36 +517,17 @@ class MainTrack:
         return float(self.detected.mean()) if len(self.raw) else 0.0
 
 
-def select_main_track(per_frame: list[list[Box]], cfg: dict[str, Any]) -> int | None:
-    """Pick the longest track whose surroundings are mostly water."""
-    sel = cfg["selection"]
-    by_id: dict[int, list[Box]] = defaultdict(list)
-    for boxes in per_frame:
-        for b in boxes:
-            by_id[b.track_id].append(b)
-    best: tuple[int, float, int] | None = None
-    for tid, boxes in by_id.items():
-        if len(boxes) < int(sel["min_track_frames"]):
-            continue
-        if float(np.median([b.water for b in boxes])) < float(sel["min_water_fraction"]):
-            continue
-        key = (len(boxes), float(np.mean([b.score for b in boxes])), -tid)
-        if best is None or key > best:
-            best = key
-    return None if best is None else -best[2]
-
-
 def build_main_track(
-    per_frame: list[list[Box]], track_id: int, frame_size: tuple[int, int], cfg: dict[str, Any]
+    selection: Selection, frame_size: tuple[int, int], cfg: dict[str, Any]
 ) -> MainTrack:
-    """Interpolate gaps, smooth, and compute the crop window of ``track_id``."""
-    frames = [i for i, boxes in enumerate(per_frame) if any(b.track_id == track_id for b in boxes)]
+    """Interpolate gaps, smooth, and compute the crop window of the selected surfer."""
+    frames = sorted(selection.boxes)
     start, end = frames[0], frames[-1]
     n = end - start + 1
     raw = np.full((n, 4), np.nan)
     scores = np.zeros(n)
     for i in frames:
-        b = next(b for b in per_frame[i] if b.track_id == track_id)
+        b = selection.boxes[i]
         raw[i - start] = (b.x1, b.y1, b.x2, b.y2)
         scores[i - start] = b.score
 
@@ -369,8 +546,13 @@ def build_main_track(
     width, height = frame_size
     side = np.maximum(float(crop_cfg["scale"]) * size.max(axis=1), float(crop_cfg["min_side_px"]))
     side = np.minimum(side, float(min(width, height)))
-    crop = np.column_stack([center, side])
-    return MainTrack(track_id, start, end, raw, scores, center, size, crop)
+    # Keep the window inside the frame (shift rather than pad with smeared edges).
+    ccx = np.clip(center[:, 0], side / 2, width - side / 2)
+    ccy = np.clip(center[:, 1], side / 2, height - side / 2)
+    crop = np.column_stack([ccx, ccy, side])
+    return MainTrack(
+        selection.shot, selection.segments, start, end, raw, scores, center, size, crop
+    )
 
 
 # --------------------------------------------------------------------------- output
@@ -391,7 +573,7 @@ def draw_overlay(frame: Frame, idx: int, boxes: list[Box], main: MainTrack | Non
     img = frame.copy()
     thick = max(1, round(min(img.shape[:2]) / 360))
     for b in boxes:
-        if main is not None and b.track_id == main.track_id:
+        if main is not None and b.track_id == main.id_at(idx):
             continue
         p1, p2 = (int(b.x1), int(b.y1)), (int(b.x2), int(b.y2))
         cv2.rectangle(img, p1, p2, (160, 160, 160), thick)
@@ -459,6 +641,7 @@ class TrackingResult:
     n_frames: int
     n_tracks: int
     main: MainTrack | None
+    shots: list[int] = field(default_factory=lambda: [0])
     crop_video: Path | None = None
     track_csv: Path | None = None
     overview: Path | None = None
@@ -474,15 +657,25 @@ def debug_indices(info_frames: int, main: MainTrack | None, n: int) -> list[int]
     return sorted({round(v) for v in np.linspace(lo, hi, n)})
 
 
-def run_tracking(
-    info: VideoInfo, out_dir: Path, cfg: dict[str, Any], backend: TrackerBackend
-) -> TrackingResult:
-    """Run M1 on ``info.path`` and write ``crop.mp4``, ``track.csv`` and ``debug/``."""
+def detect_tracks(
+    info: VideoInfo, cfg: dict[str, Any], backend: TrackerBackend
+) -> tuple[list[list[Box]], list[float]]:
+    """Pass 1: run the backend on every frame, attach each box's water fraction, and
+    measure the histogram distance of each frame to the previous one (scene cuts)."""
     sel = cfg["selection"]
     per_frame: list[list[Box]] = []
+    cut_dist: list[float] = []
+    prev_hist: npt.NDArray[np.float32] | None = None
     for frame, boxes in zip(
         iter_frames(info.path), backend.track(iter_frames(info.path)), strict=True
     ):
+        hist = frame_hist(frame, cfg["shots"])
+        cut_dist.append(
+            0.0
+            if prev_hist is None
+            else float(cv2.compareHist(prev_hist, hist, cv2.HISTCMP_BHATTACHARYYA))
+        )
+        prev_hist = hist
         per_frame.append(
             [
                 Box(b.track_id, b.x1, b.y1, b.x2, b.y2, b.score,
@@ -490,12 +683,67 @@ def run_tracking(
                 for b in boxes
             ]
         )  # fmt: skip
+    return per_frame, cut_dist
+
+
+ALL_TRACKS_HEADER = ["frame", "track_id", "x1", "y1", "x2", "y2", "score", "water"]
+
+
+def write_all_tracks(path: Path, per_frame: list[list[Box]]) -> None:
+    """Save every tracked box (all people) so selection can be re-run without the detector."""
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(ALL_TRACKS_HEADER)
+        for i, boxes in enumerate(per_frame):
+            for b in boxes:
+                w.writerow(
+                    [i, b.track_id, *(f"{v:.2f}" for v in (b.x1, b.y1, b.x2, b.y2)),
+                     f"{b.score:.3f}", f"{b.water:.3f}"]
+                )  # fmt: skip
+
+
+def read_all_tracks(path: Path, n_frames: int) -> list[list[Box]]:
+    """Load a file written by :func:`write_all_tracks`."""
+    per_frame: list[list[Box]] = [[] for _ in range(n_frames)]
+    with path.open(newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            i = int(row["frame"])
+            if i < n_frames:
+                per_frame[i].append(
+                    Box(int(row["track_id"]), float(row["x1"]), float(row["y1"]),
+                        float(row["x2"]), float(row["y2"]), float(row["score"]),
+                        float(row["water"]))
+                )  # fmt: skip
+    return per_frame
+
+
+def run_tracking(
+    info: VideoInfo, out_dir: Path, cfg: dict[str, Any], backend: TrackerBackend
+) -> TrackingResult:
+    """Run M1 on ``info.path``: detect + track, then select, smooth and crop."""
+    per_frame, cut_dist = detect_tracks(info, cfg, backend)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    write_all_tracks(out_dir / "tracks_all.csv", per_frame)
+    shots = shot_starts(cut_dist, float(cfg["shots"]["cut_threshold"]))
+    return finish_tracking(info, out_dir, cfg, per_frame, backend.name, shots)
+
+
+def finish_tracking(
+    info: VideoInfo,
+    out_dir: Path,
+    cfg: dict[str, Any],
+    per_frame: list[list[Box]],
+    backend_name: str,
+    shots: list[int] | None = None,
+) -> TrackingResult:
+    """Select the surfer, smooth, and write ``crop.mp4``, ``track.csv`` and ``debug/``."""
     n_tracks = len({b.track_id for boxes in per_frame for b in boxes})
     width, height = info.width, info.height
 
-    tid = select_main_track(per_frame, cfg)
-    main = build_main_track(per_frame, tid, (width, height), cfg) if tid is not None else None
-    result = TrackingResult(backend.name, len(per_frame), n_tracks, main)
+    shots = shots or [0]
+    chosen = select_main_track(per_frame, cfg, shots)
+    main = build_main_track(chosen, (width, height), cfg) if chosen is not None else None
+    result = TrackingResult(backend_name, len(per_frame), n_tracks, main, shots=shots)
 
     debug_dir = out_dir / "debug"
     debug_dir.mkdir(parents=True, exist_ok=True)

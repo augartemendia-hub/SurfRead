@@ -26,7 +26,7 @@ def test_probe_sample(sample_video: Path) -> None:
 
 def test_analyze_writes_report(sample_video: Path, tmp_path: Path) -> None:
     out = tmp_path / "report"
-    assert main(["analyze", str(sample_video), "--out", str(out)]) == 0
+    assert main(["analyze", str(sample_video), "--out", str(out), "--detector", "blob"]) == 0
     html = (out / "index.html").read_text(encoding="utf-8")
     assert "SurfRead report" in html
     assert "320 \u00d7 180" in html

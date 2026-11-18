@@ -10,6 +10,7 @@ from surfread.config import load_config
 from surfread.track import (
     BlobBackend,
     Box,
+    Selection,
     SimpleTracker,
     build_main_track,
     crop_frame,
@@ -18,6 +19,7 @@ from surfread.track import (
     make_backend,
     run_tracking,
     select_main_track,
+    shot_starts,
     water_fraction,
 )
 from surfread.video import probe
@@ -74,15 +76,55 @@ def test_select_main_track_prefers_long_water_track(cfg: dict[str, object]) -> N
     surfer = [Box(2, 0, 0, 5, 5, 0.5, water=0.8) for _ in range(20)]
     short = [Box(3, 0, 0, 5, 5, 0.9, water=0.9) for _ in range(3)]
     per_frame = [beach[i : i + 1] + surfer[i : i + 1] + short[i : i + 1] for i in range(30)]
-    assert select_main_track(per_frame, cfg) == 2
+    chosen = select_main_track(per_frame, cfg)
+    assert chosen is not None
+    assert [s[0] for s in chosen.segments] == [2]
     assert select_main_track([[b] for b in beach], cfg) is None
+
+
+def _walker(tid: int, x0: float, frames: range, dx: float = 5.0) -> dict[int, Box]:
+    return {f: Box(tid, x0 + dx * f, 50, x0 + dx * f + 10, 70, 0.8, 1.0) for f in frames}
+
+
+def test_stitching_joins_fragments_and_cuts_id_switch(cfg: dict[str, object]) -> None:
+    n = 60
+    per_frame: list[list[Box]] = [[] for _ in range(n)]
+    surfer_a = _walker(1, 0, range(0, 20))  # surfer, id 1
+    surfer_b = _walker(2, 0, range(23, 40))  # same surfer after a 3-frame dropout, id 2
+    # id 3 starts on someone far away, then switches onto the surfer at frame 40.
+    other = {f: Box(3, 250, 50, 260, 70, 0.8, 1.0) for f in range(30, 40)}
+    surfer_c = _walker(3, 0, range(40, n))
+    for d in (surfer_a, surfer_b, other, surfer_c):
+        for f, b in d.items():
+            per_frame[f].append(b)
+    chosen = select_main_track(per_frame, cfg)
+    assert chosen is not None
+    assert [s[0] for s in chosen.segments] == [1, 2, 3]
+    assert chosen.segments[-1][1] >= 39  # the far-away part of id 3 is not used
+    assert all(abs(b.x1 - 5.0 * f) < 1e-6 for f, b in chosen.boxes.items())
+
+
+def test_stitching_never_crosses_a_cut(cfg: dict[str, object]) -> None:
+    per_frame: list[list[Box]] = [[] for _ in range(40)]
+    for d in (_walker(1, 0, range(0, 20)), _walker(2, 0, range(21, 30))):
+        for f, b in d.items():
+            per_frame[f].append(b)
+    joined = select_main_track(per_frame, cfg, shots=[0])
+    split = select_main_track(per_frame, cfg, shots=[0, 21])
+    assert joined is not None and len(joined.segments) == 2
+    assert split is not None and split.segments == [(1, 0, 19)]
+
+
+def test_shot_starts() -> None:
+    assert shot_starts([0.0, 0.05, 0.6, 0.1, 0.3], 0.25) == [0, 2, 4]
 
 
 def test_build_main_track_interpolates_gaps(cfg: dict[str, object]) -> None:
     per_frame: list[list[Box]] = [[] for _ in range(12)]
     for i in (2, 3, 4, 8, 9, 10):
         per_frame[i] = [Box(7, 10.0 * i, 50, 10.0 * i + 8, 66, 1.0, 1.0)]
-    m = build_main_track(per_frame, 7, (320, 180), cfg)
+    boxes = {i: b for i, bx in enumerate(per_frame) for b in bx}
+    m = build_main_track(Selection(0, [(7, 2, 10)], boxes), (320, 180), cfg)
     assert (m.start, m.end) == (2, 10)
     assert m.detected.tolist() == [True] * 3 + [False] * 3 + [True] * 3
     assert m.coverage == pytest.approx(6 / 9)
@@ -90,6 +132,10 @@ def test_build_main_track_interpolates_gaps(cfg: dict[str, object]) -> None:
     # Linear motion stays linear after interpolation + smoothing (away from edges).
     np.testing.assert_allclose(np.diff(m.center[:, 0]), 10.0, atol=1e-6)
     assert (m.crop[:, 2] >= 64).all()
+    # The crop window always stays inside the frame.
+    half = m.crop[:, 2] / 2
+    assert (m.crop[:, 0] - half >= 0).all() and (m.crop[:, 0] + half <= 320).all()
+    assert (m.crop[:, 1] - half >= 0).all() and (m.crop[:, 1] + half <= 180).all()
 
 
 def test_crop_frame_centres_point() -> None:

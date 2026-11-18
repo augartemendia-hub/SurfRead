@@ -65,6 +65,28 @@ def font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(FONT_DIR / name), max(8, int(size)))
 
 
+_EMOJI_MAP = {"✅": "✓", "✔️": "✓", "✔": "✓", "☑️": "✓", "❌": "✗", "✖️": "✗", "✖": "✗", "❎": "✗"}
+_KEEP = set("✓✗✘·→←↑↓")
+
+
+def clean_text(text: str) -> str:
+    """Make analysis text drawable with DejaVu Sans: ✅→✓, ❌→✗, other emojis removed."""
+    for k, v in _EMOJI_MAP.items():
+        text = text.replace(k, v)
+    out = []
+    for ch in text:
+        cp = ord(ch)
+        is_emoji = (
+            0x1F000 <= cp <= 0x1FAFF
+            or (0x2600 <= cp <= 0x27BF and ch not in _KEEP)
+            or cp in (0xFE0F, 0x200D, 0x20E3)
+            or 0x1F1E6 <= cp <= 0x1F1FF
+        )
+        if not is_emoji:
+            out.append(ch)
+    return " ".join("".join(out).split())
+
+
 def wrap(text: str, fnt: ImageFont.FreeTypeFont, width: float, max_lines: int) -> list[str]:
     """Greedy word wrap to ``width`` px (last line ellipsised if it overflows)."""
     words, lines, cur = text.split(), [], ""
@@ -380,7 +402,7 @@ def freeze_layers(
     # Headline + badge.
     verdict = str(fase.get("veredicto", "bien"))
     vcol = VERDICT_RGB.get(verdict, RGB["blanco"])
-    title = str(fase.get("titulo", ""))
+    title = clean_text(str(fase.get("titulo", ""))).replace("✓", "").replace("✗", "").strip()
     size = int(0.075 * w)
     tf = font(size)
     while size > 14 and tf.getlength(title) + 2 * int(size * 0.62) + 18 + 28 > 0.94 * w:
@@ -403,12 +425,16 @@ def freeze_layers(
         anchor="mm",
     )
     # Explanation + tip.
-    ef, tipf = font(int(0.036 * w), bold=False), font(int(0.036 * w))
     width = w * 0.9
-    lines = wrap(str(fase.get("explicacion", "")), ef, width, 4)
-    tip = str(fase.get("como_mejorar", ""))
-    tip_lines = wrap("→ " + tip, tipf, width, 3) if tip else []
-    lh = int(0.036 * w * 1.35)
+    explanation = clean_text(str(fase.get("explicacion", "")))
+    tip = clean_text(str(fase.get("como_mejorar", "")))
+    for rel in (0.036, 0.032, 0.029):  # shrink the text until it fits in a few lines
+        ef, tipf = font(int(rel * w), bold=False), font(int(rel * w))
+        lines = wrap(explanation, ef, width, 7)
+        tip_lines = wrap("→ " + tip, tipf, width, 3) if tip else []
+        if len(lines) + len(tip_lines) <= 8 and "…" not in "".join(lines):
+            break
+    lh = int(rel * w * 1.35)
     panel = (len(lines) + len(tip_lines)) * lh + int(0.05 * w)
     d.rectangle((0, h - panel, w, h), fill=(0, 0, 0, 175))
     y = h - panel + int(0.025 * w)
@@ -418,7 +444,8 @@ def freeze_layers(
     for ln in tip_lines:
         d.text((w * 0.05, y), ln, font=tipf, fill=(*RGB["amarillo"], 255))
         y += lh
-    for text, (lx, ly), col in labels:
+    for raw, (lx, ly), col in labels:
+        text = clean_text(raw)
         if not text:
             continue
         lf = font(int(0.032 * w))
@@ -445,7 +472,7 @@ def end_card(img: Frame, title: str, analysis: dict[str, Any]) -> Frame:
     head = font(int(0.045 * w))
     lh = int(0.04 * w * 1.4)
     blocks: list[tuple[str, tuple[int, int, int], list[str]]] = []
-    good = [f"✓ {s}" for s in r.get("lo_que_haces_bien", [])]
+    good = [f"✓ {clean_text(str(x))}" for x in r.get("lo_que_haces_bien", [])]
     if good:
         blocks.append(
             (
@@ -459,7 +486,7 @@ def end_card(img: Frame, title: str, analysis: dict[str, Any]) -> Frame:
             (
                 "CLAVE PARA MEJORAR",
                 RGB["amarillo"],
-                wrap(str(r["clave_para_mejorar"]), body, width, 5),
+                wrap(clean_text(str(r["clave_para_mejorar"])), body, width, 5),
             )
         )
     if r.get("ejercicio_proxima_sesion"):
@@ -467,7 +494,7 @@ def end_card(img: Frame, title: str, analysis: dict[str, Any]) -> Frame:
             (
                 "PRÓXIMA SESIÓN",
                 (120, 190, 255),
-                wrap(str(r["ejercicio_proxima_sesion"]), body, width, 4),
+                wrap(clean_text(str(r["ejercicio_proxima_sesion"])), body, width, 4),
             )
         )
     tf = font(int(0.07 * w))

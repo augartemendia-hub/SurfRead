@@ -187,3 +187,12 @@ def test_coach_video_on_synthetic_clip(
     pngs = list((out / "debug").glob("coach_*.png"))
     assert len(pngs) == n_phases + len(coach["analisis"])
     assert len(KEYPOINTS) == 26
+
+
+def test_clean_text_maps_and_drops_emojis() -> None:
+    from surfread.report.coach_video import clean_text
+
+    assert clean_text("BIEN ✅") == "BIEN ✓"
+    assert clean_text("Fallo ❌ aquí") == "Fallo ✗ aquí"
+    assert clean_text("Genial 💪🌊 sigue así 👀") == "Genial sigue así"
+    assert clean_text("Recepción → compacta ✓") == "Recepción → compacta ✓"

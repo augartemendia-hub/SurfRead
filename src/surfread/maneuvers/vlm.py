@@ -110,6 +110,7 @@ class AnthropicVlm:
         self.model = os.environ.get("SURFREAD_VLM_MODEL") or str(cfg["default_model"])
         # Typed as Any: request fields such as fallbacks differ across SDK versions.
         self.client: Any = anthropic.Anthropic()
+        self.usage: dict[str, int] = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
 
     def _request(
         self,
@@ -150,10 +151,25 @@ class AnthropicVlm:
                 f"warning: VLM request failed ({exc.status_code}: {exc.message})", file=sys.stderr
             )
             return None, self.model, False
+        usage = getattr(resp, "usage", None)
+        self.usage["calls"] += 1
+        for k in ("input_tokens", "output_tokens"):
+            self.usage[k] += int(getattr(usage, k, 0) or 0)
         if resp.stop_reason == "refusal":
             return None, str(resp.model), True
         text = next((b.text for b in resp.content if b.type == "text"), None)
         return text, str(resp.model), False
+
+    def request_json(
+        self,
+        system: str,
+        content: list[dict[str, Any]],
+        schema: dict[str, Any],
+        effort: str,
+        max_tokens: int,
+    ) -> tuple[str | None, str, bool]:
+        """Public structured-output request (used by the coach analyst)."""
+        return self._request(system, content, schema, effort, max_tokens)
 
     def label(self, images: list[bytes], context: str) -> VlmLabel | None:
         """Send the key frames and return the parsed label (None on API errors)."""

@@ -84,29 +84,41 @@ def review_entry(video: Path, m: MergedManeuver) -> dict[str, Any]:
     }
 
 
-def update_review_queue(path: Path, video: Path, merged: list[MergedManeuver]) -> int:
-    """Replace this video's entries in the JSONL queue with its current disagreements.
+def replace_queue_entries(
+    path: Path,
+    video: Path,
+    tipo: str,
+    new: list[dict[str, Any]],
+    key: tuple[str, ...],
+) -> int:
+    """Replace this video's entries of one ``tipo`` in the JSONL queue with ``new``.
 
-    Entries of other videos (and any human labels already filled in for segments
-    that are still queued with the same frames) are preserved. Returns the number
-    of entries written for ``video``.
+    Entries of other videos or other types are kept; a ``human_label`` already filled
+    in for an entry with the same ``key`` fields is carried over. Entries written
+    before the ``tipo`` field existed count as ``"maniobra"``.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     keep: list[dict[str, Any]] = []
-    previous: dict[tuple[int, int], Any] = {}
+    previous: dict[tuple[Any, ...], Any] = {}
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
             e = json.loads(line)
-            if e.get("video") == str(video):
-                previous[(e.get("start_frame"), e.get("end_frame"))] = e.get("human_label")
+            if e.get("video") == str(video) and e.get("tipo", "maniobra") == tipo:
+                previous[tuple(e.get(k) for k in key)] = e.get("human_label")
             else:
                 keep.append(e)
-    new = [review_entry(video, m) for m in merged if m.status == "needs_review"]
     for e in new:
-        e["human_label"] = previous.get((e["start_frame"], e["end_frame"]))
+        e["tipo"] = tipo
+        e["human_label"] = previous.get(tuple(e.get(k) for k in key))
     with path.open("w", encoding="utf-8") as f:
         for e in keep + new:
             f.write(json.dumps(e, ensure_ascii=False) + "\n")
     return len(new)
+
+
+def update_review_queue(path: Path, video: Path, merged: list[MergedManeuver]) -> int:
+    """Replace this video's manoeuvre-label disagreements in the review queue."""
+    new = [review_entry(video, m) for m in merged if m.status == "needs_review"]
+    return replace_queue_entries(path, video, "maniobra", new, ("start_frame", "end_frame"))

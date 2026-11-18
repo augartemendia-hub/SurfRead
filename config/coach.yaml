@@ -253,3 +253,13 @@ render:
   end_card_s: 3.5           # summary card after each sequence
   gif_width_px: 360
   gif_fps: 10
+
+# C3 – VLM analyst (model from SURFREAD_VLM_MODEL, credentials and on/off as for M4: --vlm).
+analyst:
+  effort: medium
+  max_tokens: 8000
+  retries: 1                # one retry with the list of problems, then template mode
+  image_px: 512             # keyframe crop sent per phase
+  context_scale: 3.2        # crop side = this × surfer box height
+  coherence_min_conf: 0.7   # a C2 tag this confident must not be contradicted
+  cache_dir: data/cache/coach   # repo-relative, git-ignored; empty to disable

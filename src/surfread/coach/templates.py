@@ -187,14 +187,24 @@ def template_analyses(
 
 
 def write_coach_json(
-    path: Path, phases: PhaseResult, analyses: list[dict[str, Any]], source: str
+    path: Path,
+    phases: PhaseResult,
+    analyses: list[dict[str, Any]],
+    sources: list[str] | str,
+    usage: dict[str, int] | None = None,
+    notes: list[str] | None = None,
 ) -> Path:
-    """``coach.json``: one entry per sequence with its source (plantillas | vlm) and analysis."""
-    data = {
+    """``coach.json``: per sequence its source (plantillas | vlm | vlm_cache) and analysis."""
+    srcs = [sources] * len(analyses) if isinstance(sources, str) else sources
+    data: dict[str, Any] = {
         "analisis": [
-            {"secuencia": s.index, "fuente": source, "analisis": a}
-            for s, a in zip(phases.sequences, analyses, strict=True)
+            {"secuencia": s.index, "fuente": src, "analisis": a}
+            for s, a, src in zip(phases.sequences, analyses, srcs, strict=True)
         ]
     }
+    if usage:
+        data["uso"] = usage
+    if notes:
+        data["notas"] = notes
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     return path

@@ -11,6 +11,7 @@ from typing import cast
 from dotenv import load_dotenv
 
 from surfread import __version__
+from surfread.coach.analyst import JsonRequester, run_analyst
 from surfread.coach.templates import template_analyses, write_coach_json
 from surfread.coach.traits import run_traits
 from surfread.config import load_config, resolve_repo_path
@@ -120,10 +121,24 @@ def cmd_analyze(
                 ride_signals(info, tracking.main, wave_result, pose_result).travel_sign,
                 info.fps or 25.0,
             )  # fmt: skip
-            analyses = template_analyses(phase_result, traits_result, wave_result.side, coach_cfg)
-            write_coach_json(out / "coach.json", phase_result, analyses, "plantillas")
+            templates = template_analyses(phase_result, traits_result, wave_result.side, coach_cfg)
+            client = (
+                cast(JsonRequester, vlm_labeller) if hasattr(vlm_labeller, "request_json") else None
+            )
+            analyst = run_analyst(
+                info, coach_cfg, tracking.main, phase_result, traits_result, templates, client,
+                str(getattr(vlm_labeller, "model", "")), queue,
+            )  # fmt: skip
+            for note in analyst.notes:
+                print(f"coach: {note}", file=sys.stderr)
+            if analyst.n_review:
+                print(f"{analyst.n_review} coach phase(s) need review: {queue}", file=sys.stderr)
+            write_coach_json(
+                out / "coach.json", phase_result, analyst.analyses, analyst.sources,
+                analyst.usage, analyst.notes,
+            )  # fmt: skip
             render_coach_video(
-                info, out, coach_cfg, tracking.main, pose_result, phase_result, analyses
+                info, out, coach_cfg, tracking.main, pose_result, phase_result, analyst.analyses
             )
         if pose_result is not None:
             writer = (

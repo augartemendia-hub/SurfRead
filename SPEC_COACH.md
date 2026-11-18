@@ -80,6 +80,13 @@ como `--coach off` / modo métricas.
 - Rechazar un `fotograma_clave` que no esté entre los enviados, y cualquier dígito en los textos al usuario
   (reintento → plantillas). Caché de respuestas por hash de la entrada para no pagar dos veces al reprocesar.
 - Salida `coach.json` (lista de análisis, uno por maniobra). `make check` usa un mock que devuelve el ejemplo.
+- Implementado (`coach/analyst.py`): se envía un recorte por fase con su fotograma, la lista exacta de fases a
+  devolver y las etiquetas de C2 con confianza (nunca sus medidas). Se valida esquema completo, ausencia de
+  dígitos y que las fases coincidan; el esquema enviado a la API se simplifica (sin `maxLength`, `minimum`...)
+  y el completo se aplica en local. Un reintento con la lista de problemas; después, plantillas.
+- Caché en `data/cache/coach/` por hash de la petición; `coach.json` guarda fuente por maniobra y uso de tokens.
+- El render limpia emojis (✅→✓, ❌→✗, el resto se quita): DejaVu no tiene emojis en color.
+- Medido en el clip real con Opus 5.5: 2 llamadas, ~12k tokens de entrada y ~5k de salida (~0,15 $).
 
 ## C4 – Render anotado estilo videoanálisis
 - `src/surfread/report/coach_video.py` → `coach.mp4` (y versión corta GIF):

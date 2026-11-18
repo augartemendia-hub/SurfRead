@@ -1,0 +1,123 @@
+{
+  "language": "en",
+  "rewritten": false,
+  "baseline": {
+    "knee_flex": 45.98,
+    "hip_height": 1.45,
+    "torso_angle": 20.04,
+    "stance_width": 1.38
+  },
+  "items": [
+    {
+      "index": 1,
+      "label": "bottom_turn",
+      "coverage": 1.0,
+      "metrics": {
+        "knee_flex": 66.46,
+        "com_drop_pct": 10.67,
+        "extension_pct": -7.04,
+        "torso_lean": 23.99,
+        "rotation": 3.65,
+        "stance_width": 1.38
+      },
+      "tips": [
+        {
+          "text": "Deep knee bend (about 66\u00b0) - you are driving the turn from your legs.",
+          "kind": "strength",
+          "metric": "knee_flex",
+          "value": 66.46,
+          "source": "rules"
+        },
+        {
+          "text": "Your hips only dropped 11% below trimming height - sink lower into the turn (aim for 25%+) to load the rail.",
+          "kind": "fix",
+          "metric": "com_drop_pct",
+          "value": 10.67,
+          "source": "rules"
+        },
+        {
+          "text": "Wide, stable stance (1.4 torso lengths between your ankles) through the bottom.",
+          "kind": "strength",
+          "metric": "stance_width",
+          "value": 1.38,
+          "source": "rules"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "index": 2,
+      "label": "top_turn",
+      "coverage": 1.0,
+      "metrics": {
+        "knee_flex": 4.04,
+        "com_drop_pct": -8.24,
+        "extension_pct": 13.77,
+        "torso_lean": 16.05,
+        "rotation": 11.65,
+        "stance_width": 1.38
+      },
+      "tips": [
+        {
+          "text": "Little upper-body rotation (12\u00b0) - lead with your shoulders and look back down the wave to whip the board around.",
+          "kind": "fix",
+          "metric": "rotation",
+          "value": 11.65,
+          "source": "rules"
+        },
+        {
+          "text": "You stayed quite upright (16\u00b0) at the lip - lean further into the turn to commit the rail.",
+          "kind": "fix",
+          "metric": "torso_lean",
+          "value": 16.05,
+          "source": "rules"
+        },
+        {
+          "text": "Hips rose 14% above trimming height; extend your legs more as you hit the lip to throw more spray.",
+          "kind": "ok",
+          "metric": "extension_pct",
+          "value": 13.77,
+          "source": "rules"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "index": 3,
+      "label": "bottom_turn",
+      "coverage": 1.0,
+      "metrics": {
+        "knee_flex": 66.47,
+        "com_drop_pct": 10.67,
+        "extension_pct": -7.04,
+        "torso_lean": 23.99,
+        "rotation": 3.65,
+        "stance_width": 1.38
+      },
+      "tips": [
+        {
+          "text": "Deep knee bend (about 66\u00b0) - you are driving the turn from your legs.",
+          "kind": "strength",
+          "metric": "knee_flex",
+          "value": 66.47,
+          "source": "rules"
+        },
+        {
+          "text": "Your hips only dropped 11% below trimming height - sink lower into the turn (aim for 25%+) to load the rail.",
+          "kind": "fix",
+          "metric": "com_drop_pct",
+          "value": 10.67,
+          "source": "rules"
+        },
+        {
+          "text": "Wide, stable stance (1.4 torso lengths between your ankles) through the bottom.",
+          "kind": "strength",
+          "metric": "stance_width",
+          "value": 1.38,
+          "source": "rules"
+        }
+      ],
+      "note": ""
+    }
+  ]
+}

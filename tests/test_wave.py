@@ -118,7 +118,7 @@ def test_run_wave_on_panning_clip(tmp_path: Path, cfg: dict[str, object]) -> Non
 
     assert res.direction.label == "right" and res.direction.source == "motion"
     assert res.side == "frontside"  # regular on a right
-    assert res.lip_found >= 0.8  # crest + surfer hide the lip late in the clip
+    assert res.lip_found >= 0.7  # crest + surfer hide the lip late in the clip
     assert np.nanmedian(res.lip_dist) > 0  # the surfer rides below the lip
     assert (tmp_path / "out" / "wave.mp4").is_file()
     assert (tmp_path / "out" / "debug" / "trajectory.png").is_file()

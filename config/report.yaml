@@ -1,0 +1,13 @@
+# M6 – report and animated GIF of the analysed ride.
+
+gif:
+  enabled: true
+  width_px: 360            # output width (frames are scaled up or down to this)
+  fps: 12                  # frames are sub-sampled from the video to this rate
+  max_seconds: 12          # longer rides are cut to the part with the most manoeuvres
+  colors: 128              # GIF palette size (smaller file, more banding)
+  trail_s: 1.0             # length of the camera-compensated path trail
+
+peak_overlay:              # annotated crop of each manoeuvre's key moment
+  size_px: 320
+  context_scale: 3.5       # crop side = this × surfer box height

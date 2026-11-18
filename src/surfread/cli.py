@@ -16,6 +16,7 @@ from surfread.maneuvers import ManeuverResult, describe_context, run_maneuvers
 from surfread.maneuvers.vlm import make_vlm
 from surfread.pose import PoseResult, make_pose_backend, run_pose
 from surfread.report import render_report
+from surfread.report.gif import write_peak_overlays, write_ride_gif
 from surfread.technique import TechniqueResult, TipWriter, run_technique
 from surfread.track import make_backend, run_tracking
 from surfread.video import probe
@@ -39,7 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     analyze.add_argument(
         "--pose",
-        choices=["auto", "rtmpose", "none"],
+        choices=["auto", "rtmpose", "synthetic", "none"],
         default=None,
         help="Pose backend (default: from config/pose.yaml).",
     )
@@ -70,9 +71,10 @@ def cmd_analyze(
         rules_cfg = load_config("rules")
         vlm_cfg = load_config("vlm")
         tech_cfg = load_config("technique")
+        report_cfg = load_config("report")
         vlm_labeller = make_vlm(vlm_cfg, vlm)
-        # The blob detector only exists for the synthetic fixture: no real body to pose.
-        pose_choice = pose or ("none" if backend.name == "blob" else None)
+        # The blob detector only exists for the synthetic clip: use its ground-truth pose.
+        pose_choice = pose or ("synthetic" if backend.name == "blob" else None)
         pose_backend = make_pose_backend(pose_cfg, pose_choice)
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -84,6 +86,8 @@ def cmd_analyze(
     wave_result: WaveResult | None = None
     man_result: ManeuverResult | None = None
     tech_result: TechniqueResult | None = None
+    gif: Path | None = None
+    peaks: dict[int, Path] = {}
     if tracking.main is not None:
         if pose_backend is not None:
             pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
@@ -104,7 +108,17 @@ def cmd_analyze(
                 out, tech_cfg, pose_result, man_result, writer,
                 describe_context(wave_result, pose_result),
             )  # fmt: skip
-    report = render_report(info, out, tracking, pose_result, wave_result, man_result, tech_result)
+    if tracking.main is not None and bool(report_cfg["gif"]["enabled"]):
+        gif = write_ride_gif(
+            info, out / "ride.gif", tracking.main, pose_result, wave_result, man_result, report_cfg
+        )
+    if tracking.main is not None and man_result is not None and man_result.items:
+        peaks = write_peak_overlays(
+            info, out, tracking.main, pose_result, wave_result, man_result, report_cfg
+        )
+    report = render_report(
+        info, out, tracking, pose_result, wave_result, man_result, tech_result, gif, peaks
+    )
     print(f"Report written to {report}")
     return 0
 

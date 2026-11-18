@@ -113,11 +113,36 @@ class RtmPoseBackend:
         return np.asarray(kps[0], dtype=np.float64), np.asarray(scores[0], dtype=np.float64)
 
 
+class SyntheticPoseBackend:
+    """Ground-truth pose of the synthetic stick-figure surfer (demo / tests, no ML).
+
+    The keypoints are regenerated from the box: centre, height and position on the
+    face, exactly as :mod:`surfread.synthetic` draws the figure.
+    """
+
+    name = "synthetic"
+
+    def estimate(
+        self, frame: Frame, box: tuple[float, float, float, float]
+    ) -> tuple[FloatArray, FloatArray]:
+        """Stick-figure keypoints fitted to ``box``."""
+        from surfread.synthetic import SURFER_HEIGHT_FRAC, depth_on_face, stick_figure
+
+        x1, y1, x2, y2 = box
+        h = frame.shape[0]
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        body_h = SURFER_HEIGHT_FRAC * h
+        kps = stick_figure(cx, cy, body_h, depth_on_face(cy, h))
+        return kps, np.full(len(KEYPOINTS), 0.9)
+
+
 def make_pose_backend(cfg: dict[str, Any], name: str | None = None) -> PoseBackend | None:
     """Build the pose backend; ``auto`` returns None (skip pose) if RTMPose is unavailable."""
     choice = name or str(cfg.get("backend", "auto"))
     if choice == "none":
         return None
+    if choice == "synthetic":
+        return SyntheticPoseBackend()
     onnx = resolve_repo_path(str(cfg["rtmpose"]["onnx"]))
     have_lib = importlib.util.find_spec("rtmlib") is not None
     if choice == "auto":

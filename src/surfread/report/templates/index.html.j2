@@ -1,3 +1,5 @@
+{%- macro num(v, fmt='%.0f', unit='') -%}{% if v is none %}–{% else %}{{ fmt|format(v) }}{{ unit }}{% endif %}{%- endmacro -%}
+{%- set tip_icons = {'strength': '👍', 'fix': '🎯', 'ok': '👌'} -%}
 <!doctype html>
 <html lang="en">
 <head>
@@ -5,138 +7,218 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SurfRead report – {{ info.path.name }}</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1a2a33; }
-    h1 { color: #0b6e99; }
-    table { border-collapse: collapse; }
-    td, th { padding: .3rem .8rem; border-bottom: 1px solid #dde; text-align: left; }
-    .muted { color: #6b7b85; font-size: .9rem; }
+    :root { --bg: #f7fafc; --card: #ffffff; --ink: #14232c; --muted: #61737e; --line: #dbe5ec;
+            --accent: #0b6e99; --chip: #eef3f6; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f1a20; --card: #16252d; --ink: #e3edf2; --muted: #8fa3ae; --line: #2a3d47;
+              --accent: #4fb3dd; --chip: #1f3340; }
+    }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink);
+           max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem 3rem; line-height: 1.45; }
+    h1 { color: var(--accent); margin: 0 0 .2rem; }
+    h2 { margin-top: 2.2rem; border-bottom: 2px solid var(--line); padding-bottom: .3rem; }
+    a { color: var(--accent); }
+    .muted { color: var(--muted); font-size: .88rem; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .hero img { width: 100%; border-radius: 8px; display: block; }
+    .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+    .stat { background: var(--chip); border-radius: 8px; padding: .5rem .7rem; }
+    .stat b { display: block; font-size: 1.15rem; }
+    .chip { display: inline-block; border-radius: 999px; padding: .05rem .55rem; font-size: .78rem;
+            background: var(--chip); color: var(--muted); }
+    .chip.review { background: #fdecea; color: #b03a2e; }
+    .chip.ok { background: #e7f6ec; color: #1e7a3e; }
+    .swatch { display: inline-block; width: .8em; height: .8em; border-radius: 3px; vertical-align: -1px; }
+    .timeline { position: relative; height: 34px; background: var(--chip); border-radius: 6px; margin: 1rem 0 .3rem; }
+    .timeline div { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; color: #fff;
+                    font-size: .72rem; overflow: hidden; white-space: nowrap; padding: 3px 4px; }
+    .man { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; margin: 1rem 0; }
+    .man img.peak { width: 100%; border-radius: 8px; display: block; }
+    .man ul { margin: .4rem 0; padding-left: 0; list-style: none; }
+    .man li { margin: .35rem 0; }
+    .frames img { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; margin: 2px 2px 0 0; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { padding: .35rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { font-weight: 600; }
+    .scroll { overflow-x: auto; }
+    details { margin: .8rem 0; }
+    details > summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; padding: .4rem 0; }
+    details img, details video { max-width: 100%; }
+    .row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-start; margin-top: .8rem; }
+    @media (max-width: 700px) { .hero, .man { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <h1>SurfRead report</h1>
-  <p class="muted">Video: <strong>{{ info.path.name }}</strong> · SurfRead {{ version }} · {{ generated }}</p>
+  <p class="muted">Video <strong>{{ info.path.name }}</strong> · {{ "%.1f"|format(info.duration_s) }} s · SurfRead {{ version }} · {{ generated }}</p>
 
-  <h2>Video</h2>
-  <table>
-    <tr><th>Resolution</th><td>{{ info.width }} × {{ info.height }}</td></tr>
-    <tr><th>Frame rate</th><td>{{ "%.2f"|format(info.fps) }} fps</td></tr>
-    <tr><th>Frames</th><td>{{ info.frame_count }}</td></tr>
-    <tr><th>Duration</th><td>{{ "%.2f"|format(info.duration_s) }} s</td></tr>
-  </table>
-
-  <h2>Surfer tracking</h2>
-  {% if tracking is none %}
-  <p class="muted">Tracking not run.</p>
-  {% elif tracking.main is none %}
-  <p>No surfer found ({{ tracking.n_tracks }} candidate tracks, detector <code>{{ tracking.backend }}</code>).</p>
+  {# ------------------------------------------------------------------ summary #}
+  {% if tracking is none or tracking.main is none %}
+  <div class="card"><p>No surfer ride was found in this video{% if tracking %} ({{ tracking.n_tracks }} candidate tracks, detector <code>{{ tracking.backend }}</code>){% endif %}.</p></div>
   {% else %}
   {% set m = tracking.main %}
-  <table>
-    <tr><th>Detector</th><td><code>{{ tracking.backend }}</code></td></tr>
-    <tr><th>Candidate tracks</th><td>{{ tracking.n_tracks }}</td></tr>
-    <tr><th>Shots</th><td>{{ tracking.shots|length }}{% if tracking.shots|length > 1 %} (cuts at frames {{ tracking.shots[1:]|join(", ") }}) – analysed shot {{ m.shot + 1 }}{% endif %}</td></tr>
-    <tr><th>Surfer track</th><td>ids {% for s in m.segments %}#{{ s[0] }}{% if not loop.last %} → {% endif %}{% endfor %}, frames {{ m.start }}–{{ m.end }}
-      ({{ "%.2f"|format((m.end - m.start + 1) / info.fps if info.fps else 0) }} s)</td></tr>
-    <tr><th>Detection coverage</th><td>{{ "%.0f"|format(100 * m.coverage) }} %</td></tr>
-    <tr><th>Files</th><td>{% if links.overlay %}<a href="{{ links.overlay }}">overlay.mp4</a> · {% endif %}<a href="{{ links.crop }}">crop.mp4</a> · <a href="{{ links.csv }}">track.csv</a></td></tr>
-  </table>
-  <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start;margin-top:1rem">
-    {% if links.overlay %}<video src="{{ links.overlay }}" controls muted loop playsinline style="max-width:100%;max-height:70vh"></video>{% endif %}
-    <video src="{{ links.crop }}" controls muted loop playsinline style="max-width:256px"></video>
+  <div class="hero">
+    <div class="card">
+      {% if gif %}<img src="{{ gif }}" alt="Animated analysis of the ride">{% endif %}
+      <p class="muted" style="margin:.5rem 0 0">Red: lip line · white: surfer · cyan: camera-compensated path · banner: current manoeuvre.</p>
+    </div>
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><span class="muted">Ride</span><b>{{ "%.1f"|format((m.end - m.start + 1) / (info.fps or 1)) }} s</b><span class="muted">{{ "%.1f"|format(m.start / (info.fps or 1)) }}–{{ "%.1f"|format(m.end / (info.fps or 1)) }} s of the video</span></div>
+        <div class="stat"><span class="muted">Wave</span><b>{{ wave.direction.label if wave else '–' }}</b><span class="muted">{% if wave %}{{ wave.side }}{% endif %}</span></div>
+        <div class="stat"><span class="muted">Stance</span><b>{{ pose.stance.label if pose else '–' }}</b><span class="muted">{% if pose and pose.stance.votes %}{{ "%.0f"|format(100 * pose.stance.confidence) }}% of {{ pose.stance.votes }} votes{% endif %}</span></div>
+        <div class="stat"><span class="muted">Manoeuvres</span><b>{{ timeline.maneuvers|length if timeline else 0 }}</b><span class="muted">{% if man and man.n_review %}{{ man.n_review }} to review{% elif timeline and timeline.vlm_used %}all confirmed{% elif timeline %}rule labels{% endif %}</span></div>
+      </div>
+      {% if timeline and timeline.maneuvers %}
+      <p style="margin:.8rem 0 0">
+        {% for x in timeline.maneuvers %}<span class="swatch" style="background:{{ label_colors.get(x.label, '#999') }}"></span> {{ x.label|replace('_', ' ') }}{% if not loop.last %} → {% endif %}{% endfor %}
+      </p>
+      {% endif %}
+    </div>
   </div>
-  {% if links.overview %}<p><img src="{{ links.overview }}" alt="Tracking overlay key frames" style="max-width:100%"></p>{% endif %}
-  {% if links.crop_overview %}<p><img src="{{ links.crop_overview }}" alt="Stabilised crop key frames" style="max-width:100%"></p>{% endif %}
-  <p class="muted">Green: detected surfer · yellow: stabilised crop window · cyan: smoothed path · grey: other people.</p>
   {% endif %}
 
-  <h2>Body pose</h2>
-  {% if pose is none %}
-  <p class="muted">Pose not estimated (needs <code>uv sync --extra ml</code> and the RTMPose model in <code>models/</code>).</p>
-  {% else %}
-  <table>
-    <tr><th>Model</th><td><code>{{ pose.backend }}</code> (Halpe26)</td></tr>
-    <tr><th>Usable pose</th><td>{{ "%.0f"|format(100 * pose.valid_fraction) }} % of ride frames</td></tr>
-    <tr><th>Stance</th><td><strong>{{ pose.stance.label }}</strong>{% if pose.stance.votes %} ({{ "%.0f"|format(100 * pose.stance.confidence) }} % of {{ pose.stance.votes }} frame votes){% endif %}</td></tr>
-    <tr><th>Median torso angle</th><td>{{ "%.0f"|format(pose_summary.torso_angle) }}° from vertical</td></tr>
-    <tr><th>Median knee flexion</th><td>L {{ "%.0f"|format(pose_summary.knee_flex_l) }}° · R {{ "%.0f"|format(pose_summary.knee_flex_r) }}°</td></tr>
-    <tr><th>Median stance width</th><td>{{ "%.2f"|format(pose_summary.stance_width) }} torso lengths</td></tr>
-    <tr><th>Files</th><td><a href="{{ pose_links.video }}">pose.mp4</a> · <a href="{{ pose_links.pose_csv }}">pose.csv</a> · <a href="{{ pose_links.signals_csv }}">signals.csv</a></td></tr>
-  </table>
-  <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start;margin-top:1rem">
-    <video src="{{ pose_links.video }}" controls muted loop playsinline style="max-width:360px;width:100%"></video>
-    {% if pose_links.overview %}<img src="{{ pose_links.overview }}" alt="Skeleton key frames" style="max-width:100%">{% endif %}
-  </div>
-  <p><img src="{{ pose_links.signals }}" alt="Body signals over time" style="max-width:100%"></p>
-  {% endif %}
-
-  <h2>Wave</h2>
-  {% if wave is none %}
-  <p class="muted">Wave analysis not run.</p>
-  {% else %}
-  <table>
-    <tr><th>Wave direction</th><td><strong>{{ wave.direction.label }}</strong> (from {{ wave.direction.source }}{% if wave.direction.source == "motion" %}, net travel {{ "%.1f"|format(wave.direction.travel_box_heights|abs) }} body heights{% endif %})</td></tr>
-    <tr><th>Surfing</th><td><strong>{{ wave.side }}</strong></td></tr>
-    <tr><th>Lip found</th><td>{{ "%.0f"|format(100 * wave.lip_found) }} % of ride frames</td></tr>
-    <tr><th>Horizon visible</th><td>{{ "%.0f"|format(100 * wave.horizon_found) }} % of ride frames</td></tr>
-    <tr><th>Camera pan</th><td>{{ "%.0f"|format(wave.camera_pan_px) }} px over the ride (compensated)</td></tr>
-    <tr><th>Files</th><td><a href="{{ wave_links.video }}">wave.mp4</a> · <a href="{{ wave_links.csv }}">wave.csv</a></td></tr>
-  </table>
-  <p class="muted">Assumes the camera is on the shore looking out to sea (image-left travel = right-hander).</p>
-  <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start;margin-top:1rem">
-    <video src="{{ wave_links.video }}" controls muted loop playsinline style="max-width:100%;max-height:70vh"></video>
-    {% if wave_links.overview %}<img src="{{ wave_links.overview }}" alt="Wave key frames" style="max-width:100%">{% endif %}
-  </div>
-  <p class="muted">Magenta: whitewater · green: wave face · red: lip line · yellow: horizon · cyan: camera-compensated path.</p>
-  <p><img src="{{ wave_links.trajectory }}" alt="Surfer path and position on the wave" style="max-width:100%"></p>
-  {% endif %}
-
-  <h2>Manoeuvres</h2>
+  {# ------------------------------------------------------------------ manoeuvres #}
+  <h2>Manoeuvres &amp; tips</h2>
   {% if timeline is none %}
   <p class="muted">Manoeuvres not analysed (no surfer ride found).</p>
   {% elif not timeline.maneuvers %}
   <p class="muted">No manoeuvre detected in this ride.</p>
   {% else %}
   {% set t0 = timeline.t_start %}{% set span = (timeline.t_end - timeline.t_start) or 1 %}
-  <div style="position:relative;height:34px;background:#eef3f6;border-radius:4px;margin:1rem 0 .3rem">
-    {% for m in timeline.maneuvers %}
-    {% set a = (m.features.t_start or t0) %}{% set b = (m.features.t_end or a) %}
-    <div title="{{ m.label }} {{ '%.2f'|format(a) }}–{{ '%.2f'|format(b) }} s ({{ m.status }})"
-         style="position:absolute;top:3px;bottom:3px;left:{{ 100 * (a - t0) / span }}%;width:{{ [100 * (b - a) / span, 0.8]|max }}%;background:{{ label_colors.get(m.label, '#999') }};border-radius:3px;{% if m.status == 'needs_review' %}outline:2px dashed #c0392b;{% endif %}color:#fff;font-size:.7rem;overflow:hidden;white-space:nowrap;padding:2px">{{ loop.index }}</div>
+  <div class="timeline">
+    {% for x in timeline.maneuvers %}
+    {% set a = (x.features.t_start or t0) %}{% set b = (x.features.t_end or a) %}
+    <div title="{{ x.label }} {{ '%.2f'|format(a) }}–{{ '%.2f'|format(b) }} s ({{ x.status }})"
+         style="left:{{ 100 * (a - t0) / span }}%;width:{{ [100 * (b - a) / span, 1]|max }}%;background:{{ label_colors.get(x.label, '#999') }};{% if x.status == 'needs_review' %}outline:2px dashed #c0392b;{% endif %}">{{ loop.index }} {{ x.label|replace('_', ' ') }}</div>
     {% endfor %}
   </div>
-  <p class="muted">{{ '%.2f'|format(t0) }} s → {{ '%.2f'|format(timeline.t_end) }} s · dashed = needs review{% if not timeline.vlm_used %} · VLM not used: labels are rule-only{% endif %}</p>
+  <p class="muted">{{ '%.2f'|format(t0) }} s → {{ '%.2f'|format(timeline.t_end) }} s · dashed = needs review{% if not timeline.vlm_used %} · VLM not used: labels come from the geometric rules only{% endif %}</p>
+
+  {% for x in timeline.maneuvers %}
+  {% set t = tech.get(loop.index) %}
+  <div class="card man">
+    <div>
+      {% if peaks.get(loop.index) %}<img class="peak" src="{{ peaks.get(loop.index) }}" alt="Key moment of {{ x.label }}">{% endif %}
+      <div class="frames">{% for k in x.key_frames %}<img src="{{ k }}" alt="key frame">{% endfor %}</div>
+    </div>
+    <div>
+      <h3 style="margin:0">{{ loop.index }}. <span class="swatch" style="background:{{ label_colors.get(x.label, '#999') }}"></span> {{ x.label|replace('_', ' ')|capitalize }}
+        <span class="chip {{ 'review' if x.status == 'needs_review' else ('ok' if x.status == 'accepted' else '') }}">{{ x.status|replace('_', ' ') }}</span></h3>
+      <p class="muted" style="margin:.2rem 0">{{ '%.2f'|format(x.features.t_start or 0) }}–{{ '%.2f'|format(x.features.t_end or 0) }} s</p>
+      {% if t and t.tips %}
+      <ul>{% for tip in t.tips %}<li>{{ tip_icons.get(tip.kind, '•') }} {{ tip.text }}</li>{% endfor %}</ul>
+      {% elif t and t.note %}<p class="muted">{{ t.note }}</p>{% endif %}
+      <p class="muted" style="margin:.4rem 0 0"><b>Rules:</b> {{ x.rule_label|replace('_', ' ') }} – {{ x.rule_reasons|join('; ') }}</p>
+      {% if x.vlm %}<p class="muted" style="margin:.2rem 0 0"><b>VLM:</b> {{ x.vlm.label|replace('_', ' ') }} ({{ '%.0f'|format(100 * x.vlm.confidence) }}%) – {{ x.vlm.reason }}</p>{% endif %}
+      {% if x.status == 'needs_review' %}<p class="muted" style="margin:.2rem 0 0"><b>Review:</b> {{ x.note }}</p>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% if tech_meta %}<p class="muted">👍 strength · 🎯 to work on · 👌 fine, room to improve. Measurements compare each manoeuvre with how you trim between manoeuvres; body angles are 2-D estimates from a single camera.{% if tech_meta.rewritten %} Tip wording by the VLM; every number comes from the measurements.{% endif %}</p>{% endif %}
+
+  {% if tech_meta %}
+  <h2>Metrics</h2>
+  <div class="scroll">
   <table>
-    <tr><th>#</th><th>Time</th><th>Manoeuvre</th><th>Rules</th><th>VLM</th><th>Status</th></tr>
-    {% for m in timeline.maneuvers %}
-    <tr>
-      <td>{{ loop.index }}</td>
-      <td>{{ '%.2f'|format(m.features.t_start or 0) }}–{{ '%.2f'|format(m.features.t_end or 0) }} s</td>
-      <td><span style="display:inline-block;width:.7em;height:.7em;background:{{ label_colors.get(m.label, '#999') }};border-radius:2px"></span> <strong>{{ m.label|replace('_', ' ') }}</strong></td>
-      <td>{{ m.rule_label|replace('_', ' ') }}<br><span class="muted">{{ m.rule_reasons|join('; ') }}</span></td>
-      <td>{% if m.vlm %}{{ m.vlm.label|replace('_', ' ') }} ({{ '%.0f'|format(100 * m.vlm.confidence) }} %)<br><span class="muted">{{ m.vlm.reason }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
-      <td>{{ m.status|replace('_', ' ') }}</td>
-    </tr>
-    <tr><td></td><td colspan="5">{% for k in m.key_frames %}<img src="{{ k }}" alt="key frame" style="width:96px;height:96px;object-fit:cover;margin-right:3px;border-radius:3px">{% endfor %}</td></tr>
-    {% set t = tech.get(loop.index) %}
-    {% if t %}
-    <tr><td></td><td colspan="5" style="border-bottom:2px solid #cfdde6">
-      {% if t.tips %}
-      <ul style="margin:.2rem 0 .4rem 1rem;padding:0">
-        {% for tip in t.tips %}<li style="margin:.2rem 0">{{ {'strength': '👍', 'fix': '🎯', 'ok': '👌'}.get(tip.kind, '•') }} {{ tip.text }}</li>{% endfor %}
-      </ul>
-      {% endif %}
-      <span class="muted">Measured: knees {{ '%.0f'|format(t.metrics.knee_flex) if t.metrics.knee_flex is not none else '?' }}° ·
-        hips {{ '%.0f'|format(t.metrics.com_drop_pct) if t.metrics.com_drop_pct is not none else '?' }}% lower /
-        {{ '%.0f'|format(t.metrics.extension_pct) if t.metrics.extension_pct is not none else '?' }}% higher than trimming ·
-        torso lean {{ '%.0f'|format(t.metrics.torso_lean) if t.metrics.torso_lean is not none else '?' }}° ·
-        rotation {{ '%.0f'|format(t.metrics.rotation) if t.metrics.rotation is not none else '?' }}° ·
-        body visible {{ '%.0f'|format(100 * t.coverage) }}%{% if t.note %} · {{ t.note }}{% endif %}</span>
-    </td></tr>
-    {% endif %}
+    <tr><th>#</th><th>Manoeuvre</th><th>Knee bend</th><th>Hips lower</th><th>Hips higher</th><th>Torso lean</th><th>Shoulder rotation</th><th>Stance width</th><th>Body visible</th></tr>
+    <tr class="muted"><td></td><td>Trimming (baseline)</td><td>{{ num(tech_meta.baseline.knee_flex, unit='°') }}</td><td>0%</td><td>0%</td><td>{{ num(tech_meta.baseline.torso_angle, unit='°') }}</td><td>–</td><td>{{ num(tech_meta.baseline.stance_width, '%.1f') }}</td><td></td></tr>
+    {% for x in timeline.maneuvers %}{% set t = tech.get(loop.index) %}
+    {% if t %}<tr><td>{{ loop.index }}</td><td><span class="swatch" style="background:{{ label_colors.get(x.label, '#999') }}"></span> {{ x.label|replace('_', ' ') }}</td>
+      <td>{{ num(t.metrics.knee_flex, unit='°') }}</td><td>{{ num(t.metrics.com_drop_pct, unit='%') }}</td><td>{{ num(t.metrics.extension_pct, unit='%') }}</td>
+      <td>{{ num(t.metrics.torso_lean, unit='°') }}</td><td>{{ num(t.metrics.rotation, unit='°') }}</td><td>{{ num(t.metrics.stance_width, '%.1f') }}</td><td>{{ '%.0f'|format(100 * t.coverage) }}%</td></tr>{% endif %}
     {% endfor %}
   </table>
-  {% if tech_meta %}<p class="muted">Tips: 👍 strength · 🎯 to work on · 👌 fine, room to improve. Compared with how you trim between manoeuvres; all body angles are 2-D estimates from one camera.{% if tech_meta.rewritten %} Wording by the VLM, values from the measurements.{% endif %}</p>{% endif %}
-  <p class="muted">Files: <a href="maneuvers.json">maneuvers.json</a>{% if tech_meta %} · <a href="technique.json">technique.json</a>{% endif %}{% if man.review_queue and man.n_review %} · {{ man.n_review }} segment(s) added to the review queue <code>{{ man.review_queue.name }}</code>{% endif %}</p>
+  </div>
+  <p class="muted">Knee bend: 75th percentile of knee flexion (0° = straight). Hips lower/higher: lowest / highest hip position vs trimming. Torso lean: 90th percentile from vertical. Shoulder rotation: spread of the shoulder-vs-hip angle. Stance width in torso lengths.</p>
   {% endif %}
+  <p class="muted">Files: <a href="maneuvers.json">maneuvers.json</a>{% if tech_meta %} · <a href="technique.json">technique.json</a>{% endif %}{% if man and man.review_queue and man.n_review %} · {{ man.n_review }} segment(s) in the review queue <code>{{ man.review_queue.name }}</code>{% endif %}</p>
+  {% endif %}
+
+  {# ------------------------------------------------------------------ details #}
+  <h2>Analysis details</h2>
+
+  <details>
+    <summary>Video</summary>
+    <table>
+      <tr><th>Resolution</th><td>{{ info.width }} × {{ info.height }}</td></tr>
+      <tr><th>Frame rate</th><td>{{ "%.2f"|format(info.fps) }} fps</td></tr>
+      <tr><th>Frames</th><td>{{ info.frame_count }}</td></tr>
+      <tr><th>Duration</th><td>{{ "%.2f"|format(info.duration_s) }} s</td></tr>
+    </table>
+  </details>
+
+  <details>
+    <summary>Surfer tracking</summary>
+    {% if tracking is none %}
+    <p class="muted">Tracking not run.</p>
+    {% elif tracking.main is none %}
+    <p>No surfer found ({{ tracking.n_tracks }} candidate tracks, detector <code>{{ tracking.backend }}</code>).</p>
+    {% else %}
+    {% set m = tracking.main %}
+    <table>
+      <tr><th>Detector</th><td><code>{{ tracking.backend }}</code></td></tr>
+      <tr><th>Candidate tracks</th><td>{{ tracking.n_tracks }}</td></tr>
+      <tr><th>Shots</th><td>{{ tracking.shots|length }}{% if tracking.shots|length > 1 %} (cuts at frames {{ tracking.shots[1:]|join(", ") }}) – analysed shot {{ m.shot + 1 }}{% endif %}</td></tr>
+      <tr><th>Surfer track</th><td>ids {% for s in m.segments %}#{{ s[0] }}{% if not loop.last %} → {% endif %}{% endfor %}, frames {{ m.start }}–{{ m.end }}</td></tr>
+      <tr><th>Detection coverage</th><td>{{ "%.0f"|format(100 * m.coverage) }} %</td></tr>
+      <tr><th>Files</th><td>{% if links.overlay %}<a href="{{ links.overlay }}">overlay.mp4</a> · {% endif %}<a href="{{ links.crop }}">crop.mp4</a> · <a href="{{ links.csv }}">track.csv</a></td></tr>
+    </table>
+    <div class="row">
+      {% if links.overlay %}<video src="{{ links.overlay }}" controls muted loop playsinline style="max-height:60vh"></video>{% endif %}
+      <video src="{{ links.crop }}" controls muted loop playsinline style="max-width:256px"></video>
+    </div>
+    {% if links.overview %}<p><img src="{{ links.overview }}" alt="Tracking overlay key frames"></p>{% endif %}
+    {% if links.crop_overview %}<p><img src="{{ links.crop_overview }}" alt="Stabilised crop key frames"></p>{% endif %}
+    <p class="muted">Green: detected surfer · yellow: stabilised crop window · cyan: smoothed path · grey: other people.</p>
+    {% endif %}
+  </details>
+
+  <details>
+    <summary>Body pose</summary>
+    {% if pose is none %}
+    <p class="muted">Pose not estimated (needs <code>uv sync --extra ml</code> and the RTMPose model in <code>models/</code>).</p>
+    {% else %}
+    <table>
+      <tr><th>Model</th><td><code>{{ pose.backend }}</code> (Halpe26){% if pose.backend == 'synthetic' %} – ground truth of the synthetic demo clip{% endif %}</td></tr>
+      <tr><th>Usable pose</th><td>{{ "%.0f"|format(100 * pose.valid_fraction) }} % of ride frames</td></tr>
+      <tr><th>Stance</th><td><strong>{{ pose.stance.label }}</strong>{% if pose.stance.votes %} ({{ "%.0f"|format(100 * pose.stance.confidence) }} % of {{ pose.stance.votes }} frame votes){% endif %}</td></tr>
+      <tr><th>Median torso angle</th><td>{{ num(pose_summary.torso_angle, unit='°') }} from vertical</td></tr>
+      <tr><th>Median knee flexion</th><td>L {{ num(pose_summary.knee_flex_l, unit='°') }} · R {{ num(pose_summary.knee_flex_r, unit='°') }}</td></tr>
+      <tr><th>Median stance width</th><td>{{ num(pose_summary.stance_width, '%.2f') }} torso lengths</td></tr>
+      <tr><th>Files</th><td><a href="{{ pose_links.video }}">pose.mp4</a> · <a href="{{ pose_links.pose_csv }}">pose.csv</a> · <a href="{{ pose_links.signals_csv }}">signals.csv</a></td></tr>
+    </table>
+    <div class="row">
+      <video src="{{ pose_links.video }}" controls muted loop playsinline style="max-width:320px;width:100%"></video>
+      {% if pose_links.overview %}<img src="{{ pose_links.overview }}" alt="Skeleton key frames">{% endif %}
+    </div>
+    <p><img src="{{ pose_links.signals }}" alt="Body signals over time"></p>
+    {% endif %}
+  </details>
+
+  <details>
+    <summary>Wave</summary>
+    {% if wave is none %}
+    <p class="muted">Wave analysis not run.</p>
+    {% else %}
+    <table>
+      <tr><th>Wave direction</th><td><strong>{{ wave.direction.label }}</strong> (from {{ wave.direction.source }}{% if wave.direction.source == "motion" %}, net travel {{ "%.1f"|format(wave.direction.travel_box_heights|abs) }} body heights{% endif %})</td></tr>
+      <tr><th>Surfing</th><td><strong>{{ wave.side }}</strong></td></tr>
+      <tr><th>Lip found</th><td>{{ "%.0f"|format(100 * wave.lip_found) }} % of ride frames</td></tr>
+      <tr><th>Horizon visible</th><td>{{ "%.0f"|format(100 * wave.horizon_found) }} % of ride frames</td></tr>
+      <tr><th>Camera pan</th><td>{{ "%.0f"|format(wave.camera_pan_px) }} px over the ride (compensated)</td></tr>
+      <tr><th>Files</th><td><a href="{{ wave_links.video }}">wave.mp4</a> · <a href="{{ wave_links.csv }}">wave.csv</a></td></tr>
+    </table>
+    <p class="muted">Assumes the camera is on the shore looking out to sea (image-left travel = right-hander).</p>
+    <div class="row">
+      <video src="{{ wave_links.video }}" controls muted loop playsinline style="max-height:60vh"></video>
+      {% if wave_links.overview %}<img src="{{ wave_links.overview }}" alt="Wave key frames">{% endif %}
+    </div>
+    <p class="muted">Magenta: whitewater · green: wave face · red: lip line · yellow: horizon · cyan: camera-compensated path.</p>
+    <p><img src="{{ wave_links.trajectory }}" alt="Surfer path and position on the wave"></p>
+    {% endif %}
+  </details>
 </body>
 </html>

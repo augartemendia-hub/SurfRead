@@ -8,18 +8,12 @@ from pathlib import Path
 from jinja2 import Environment, PackageLoader, select_autoescape
 
 from surfread import __version__
-from surfread.maneuvers import ManeuverResult, timeline_dict
+from surfread.maneuvers import LABEL_COLORS, ManeuverResult, timeline_dict
 from surfread.pose import PoseResult
 from surfread.technique import TechniqueResult, technique_dict
 from surfread.track import TrackingResult
 from surfread.video import VideoInfo
 from surfread.wave import WaveResult
-
-LABEL_COLORS = {
-    "take_off": "#8e44ad", "bottom_turn": "#1f77b4", "top_turn": "#ff7f0e", "snap": "#d62728",
-    "cutback": "#2ca02c", "floater": "#17becf", "aerial": "#e377c2", "tube": "#7f7f7f",
-    "turn": "#b0b0b0", "other": "#b0b0b0",
-}  # fmt: skip
 
 
 def _env() -> Environment:
@@ -41,6 +35,8 @@ def render_report(
     wave: WaveResult | None = None,
     maneuvers: ManeuverResult | None = None,
     technique: TechniqueResult | None = None,
+    gif: Path | None = None,
+    peaks: dict[int, Path] | None = None,
 ) -> Path:
     """Render ``index.html`` for ``info`` into ``out_dir`` and return its path."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -52,6 +48,8 @@ def render_report(
             tracking=tracking,
             pose=pose,
             wave=wave,
+            gif=_rel(gif, out_dir),
+            peaks={k: _rel(v, out_dir) for k, v in (peaks or {}).items()},
             man=maneuvers,
             timeline=timeline_dict(maneuvers, out_dir) if maneuvers is not None else None,
             label_colors=LABEL_COLORS,

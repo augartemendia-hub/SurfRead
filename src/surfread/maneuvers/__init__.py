@@ -19,6 +19,13 @@ from surfread.track import MainTrack, crop_frame
 from surfread.video import VideoInfo, iter_frames
 from surfread.wave import WaveResult
 
+LABEL_COLORS = {
+    "take_off": "#8e44ad", "bottom_turn": "#1f77b4", "top_turn": "#ff7f0e", "snap": "#d62728",
+    "cutback": "#2ca02c", "floater": "#17becf", "aerial": "#e377c2", "tube": "#7f7f7f",
+    "turn": "#b0b0b0", "other": "#b0b0b0",
+}  # fmt: skip
+"""Hex colour per manoeuvre label (report timeline and GIF banner)."""
+
 
 @dataclass
 class ManeuverResult:

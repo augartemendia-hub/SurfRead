@@ -4,7 +4,7 @@
 
 Upload a video of a surf session (phone, camera or drone). SurfRead finds the surfer, tracks their body pose, recognises each manoeuvre (take-off, bottom turn, top turn, cutback…) and gives you concrete, per-manoeuvre tips to improve.
 
-> Status: early prototype (phase A). Built with [Claude Code](https://claude.com/claude-code).
+> Status: phase A complete – working prototype. Built with [Claude Code](https://claude.com/claude-code).
 
 ---
 
@@ -24,7 +24,30 @@ Ocean video
 
 ## Example output
 
-_Coming soon: GIF of an analysed wave and a sample report._
+![Animated SurfRead analysis of the synthetic demo clip](docs/sample.gif)
+
+The GIF shows the lip line (red), the tracked surfer with their pose skeleton, the
+camera-compensated path (cyan) and a banner with the manoeuvre being performed.
+
+**Sample report:** [`docs/sample/index.html`](docs/sample/index.html) – a complete
+report (summary, manoeuvre timeline, annotated key frames, 2–3 technique tips per
+manoeuvre that quote the measured values, metrics table and analysis details).
+Download the folder and open `index.html` in a browser.
+
+> The example is generated from the **synthetic** demo clip (`make docs`), a stick-figure
+> surfer drawn by `scripts/make_fixture.py`, so the repository contains no real footage
+> or personal data. Run SurfRead on your own clip to get the same report for a real ride.
+
+### What the report contains
+
+| Section | From |
+|---|---|
+| Ride summary + animated GIF | all stages |
+| Manoeuvre timeline, labels, review status | geometric rules + VLM, cross-checked (M4) |
+| Annotated key moment and key frames per manoeuvre | tracking, pose, lip line (M1–M3) |
+| 2–3 tips per manoeuvre with the measured values | pose metrics vs your own trimming baseline (M5) |
+| Metrics table | knee bend, hip drop/extension, torso lean, shoulder rotation, stance width |
+| Analysis details (collapsible) | tracking, pose, wave, camera motion, debug videos |
 
 ## Why it's different
 
@@ -54,14 +77,32 @@ There is no reliable public dataset of labelled surf manoeuvres, so SurfRead bui
 ```bash
 git clone https://github.com/augartemendia-hub/surfread
 cd surfread
-uv sync --extra ml                       # YOLO + ByteTrack (ultralytics); plain `uv sync` for dev only
-surfread analyze my_wave.mp4 --out report/
+uv sync --extra ml                       # YOLO + ByteTrack, RTMPose (onnxruntime)
+uv run surfread analyze my_wave.mp4 --out report/
 open report/index.html
 ```
 
+The RTMPose model (`rtmpose-m` Halpe26 ONNX from OpenMMLab) goes in
+`models/rtmpose/rtmpose-m-halpe26-256x192.onnx`; YOLO weights are fetched into `models/`.
+
+**Optional VLM cross-check and friendlier tips.** Manoeuvre labels are confirmed by Claude
+from 3–5 key frames per manoeuvre, and tips are rewritten (keeping every measured value).
+Either put `ANTHROPIC_API_KEY=...` in `.env` (see `.env.example`), or run `ant auth login`
+and pass `--vlm on`. The model comes from `SURFREAD_VLM_MODEL`. Disagreements between the
+rules and the VLM are queued in `data/review_queue.jsonl` for a human label.
+`SURFREAD_VLM=off` (or `--vlm off`) never sends any frame.
+
+| Command | What it does |
+|---|---|
+| `make check` | ruff + mypy + pytest (never calls the VLM) |
+| `make sample` | analyse the synthetic clip into `out/sample/` |
+| `make docs` | rebuild the README example in `docs/` |
+
+All thresholds live in `config/*.yaml` (tracking, pose, wave, rules, VLM, technique, report).
+
 ## Roadmap
 
-- [ ] **Phase A** – end-to-end pipeline, rule + VLM manoeuvre labels, HTML report
+- [x] **Phase A** – end-to-end pipeline, rule + VLM manoeuvre labels, HTML report
 - [ ] **Phase B** – self-labelled dataset and trained manoeuvre classifier
 - [ ] **Phase C** – wave reading: suggest the line you could have taken (drone footage)
 - [ ] **Phase D** – competition assistant: estimated score range with explanation

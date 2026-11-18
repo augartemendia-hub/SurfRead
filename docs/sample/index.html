@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SurfRead report – sample.mp4</title>
+  <style>
+    :root { --bg: #f7fafc; --card: #ffffff; --ink: #14232c; --muted: #61737e; --line: #dbe5ec;
+            --accent: #0b6e99; --chip: #eef3f6; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0f1a20; --card: #16252d; --ink: #e3edf2; --muted: #8fa3ae; --line: #2a3d47;
+              --accent: #4fb3dd; --chip: #1f3340; }
+    }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink);
+           max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem 3rem; line-height: 1.45; }
+    h1 { color: var(--accent); margin: 0 0 .2rem; }
+    h2 { margin-top: 2.2rem; border-bottom: 2px solid var(--line); padding-bottom: .3rem; }
+    a { color: var(--accent); }
+    .muted { color: var(--muted); font-size: .88rem; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .hero img { width: 100%; border-radius: 8px; display: block; }
+    .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+    .stat { background: var(--chip); border-radius: 8px; padding: .5rem .7rem; }
+    .stat b { display: block; font-size: 1.15rem; }
+    .chip { display: inline-block; border-radius: 999px; padding: .05rem .55rem; font-size: .78rem;
+            background: var(--chip); color: var(--muted); }
+    .chip.review { background: #fdecea; color: #b03a2e; }
+    .chip.ok { background: #e7f6ec; color: #1e7a3e; }
+    .swatch { display: inline-block; width: .8em; height: .8em; border-radius: 3px; vertical-align: -1px; }
+    .timeline { position: relative; height: 34px; background: var(--chip); border-radius: 6px; margin: 1rem 0 .3rem; }
+    .timeline div { position: absolute; top: 4px; bottom: 4px; border-radius: 4px; color: #fff;
+                    font-size: .72rem; overflow: hidden; white-space: nowrap; padding: 3px 4px; }
+    .man { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; margin: 1rem 0; }
+    .man img.peak { width: 100%; border-radius: 8px; display: block; }
+    .man ul { margin: .4rem 0; padding-left: 0; list-style: none; }
+    .man li { margin: .35rem 0; }
+    .frames img { width: 64px; height: 64px; object-fit: cover; border-radius: 4px; margin: 2px 2px 0 0; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { padding: .35rem .6rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { font-weight: 600; }
+    .scroll { overflow-x: auto; }
+    details { margin: .8rem 0; }
+    details > summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; padding: .4rem 0; }
+    details img, details video { max-width: 100%; }
+    .row { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-start; margin-top: .8rem; }
+    @media (max-width: 700px) { .hero, .man { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>SurfRead report</h1>
+  <p class="muted">Video <strong>sample.mp4</strong> · 4.0 s · SurfRead 0.1.0 · 2026-11-18 17:57 UTC</p>
+
+  
+  
+  
+  <div class="hero">
+    <div class="card">
+      <img src="ride.gif" alt="Animated analysis of the ride">
+      <p class="muted" style="margin:.5rem 0 0">Red: lip line · white: surfer · cyan: camera-compensated path · banner: current manoeuvre.</p>
+    </div>
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><span class="muted">Ride</span><b>4.0 s</b><span class="muted">0.0–4.0 s of the video</span></div>
+        <div class="stat"><span class="muted">Wave</span><b>right</b><span class="muted">frontside</span></div>
+        <div class="stat"><span class="muted">Stance</span><b>regular</b><span class="muted">100% of 96 votes</span></div>
+        <div class="stat"><span class="muted">Manoeuvres</span><b>3</b><span class="muted">rule labels</span></div>
+      </div>
+      
+      <p style="margin:.8rem 0 0">
+        <span class="swatch" style="background:#1f77b4"></span> bottom turn → <span class="swatch" style="background:#ff7f0e"></span> top turn → <span class="swatch" style="background:#1f77b4"></span> bottom turn
+      </p>
+      
+    </div>
+  </div>
+  
+
+  
+  <h2>Manoeuvres &amp; tips</h2>
+  
+  
+  <div class="timeline">
+    
+    
+    <div title="bottom_turn 0.33–0.96 s (rules_only)"
+         style="left:8.41263157894737%;width:15.789473684210526%;background:#1f77b4;">1 bottom turn</div>
+    
+    
+    <div title="top_turn 1.42–2.54 s (rules_only)"
+         style="left:35.79789473684211%;width:28.421052631578938%;background:#ff7f0e;">2 top turn</div>
+    
+    
+    <div title="bottom_turn 3.00–3.62 s (rules_only)"
+         style="left:75.78947368421052%;width:15.789473684210526%;background:#1f77b4;">3 bottom turn</div>
+    
+  </div>
+  <p class="muted">0.00 s → 3.96 s · dashed = needs review · VLM not used: labels come from the geometric rules only</p>
+
+  
+  
+  <div class="card man">
+    <div>
+      <img class="peak" src="maneuvers/m01_peak.jpg" alt="Key moment of bottom_turn">
+      <div class="frames"><img src="maneuvers/m01_00008.jpg" alt="key frame"><img src="maneuvers/m01_00012.jpg" alt="key frame"><img src="maneuvers/m01_00016.jpg" alt="key frame"><img src="maneuvers/m01_00019.jpg" alt="key frame"><img src="maneuvers/m01_00023.jpg" alt="key frame"></div>
+    </div>
+    <div>
+      <h3 style="margin:0">1. <span class="swatch" style="background:#1f77b4"></span> Bottom turn
+        <span class="chip ">rules only</span></h3>
+      <p class="muted" style="margin:.2rem 0">0.33–0.96 s</p>
+      
+      <ul><li>👍 Deep knee bend (about 66°) - you are driving the turn from your legs.</li><li>🎯 Your hips only dropped 11% below trimming height - sink lower into the turn (aim for 25%+) to load the rail.</li><li>👍 Wide, stable stance (1.4 torso lengths between your ankles) through the bottom.</li></ul>
+      
+      <p class="muted" style="margin:.4rem 0 0"><b>Rules:</b> bottom turn – lowest point 3.59 body heights below the lip (≥ 1.2), heading turns from down to up</p>
+      
+      
+    </div>
+  </div>
+  
+  
+  <div class="card man">
+    <div>
+      <img class="peak" src="maneuvers/m02_peak.jpg" alt="Key moment of top_turn">
+      <div class="frames"><img src="maneuvers/m02_00034.jpg" alt="key frame"><img src="maneuvers/m02_00041.jpg" alt="key frame"><img src="maneuvers/m02_00047.jpg" alt="key frame"><img src="maneuvers/m02_00054.jpg" alt="key frame"><img src="maneuvers/m02_00061.jpg" alt="key frame"></div>
+    </div>
+    <div>
+      <h3 style="margin:0">2. <span class="swatch" style="background:#ff7f0e"></span> Top turn
+        <span class="chip ">rules only</span></h3>
+      <p class="muted" style="margin:.2rem 0">1.42–2.54 s</p>
+      
+      <ul><li>🎯 Little upper-body rotation (12°) - lead with your shoulders and look back down the wave to whip the board around.</li><li>🎯 You stayed quite upright (16°) at the lip - lean further into the turn to commit the rail.</li><li>👌 Hips rose 14% above trimming height; extend your legs more as you hit the lip to throw more spray.</li></ul>
+      
+      <p class="muted" style="margin:.4rem 0 0"><b>Rules:</b> top turn – turns back down at the lip (0.38 below it, ≤ 0.8) by 112° (≥ 90°); peak turn rate 201°/s, core 0.75 s → wider arc: top turn</p>
+      
+      
+    </div>
+  </div>
+  
+  
+  <div class="card man">
+    <div>
+      <img class="peak" src="maneuvers/m03_peak.jpg" alt="Key moment of bottom_turn">
+      <div class="frames"><img src="maneuvers/m03_00072.jpg" alt="key frame"><img src="maneuvers/m03_00076.jpg" alt="key frame"><img src="maneuvers/m03_00079.jpg" alt="key frame"><img src="maneuvers/m03_00083.jpg" alt="key frame"><img src="maneuvers/m03_00087.jpg" alt="key frame"></div>
+    </div>
+    <div>
+      <h3 style="margin:0">3. <span class="swatch" style="background:#1f77b4"></span> Bottom turn
+        <span class="chip ">rules only</span></h3>
+      <p class="muted" style="margin:.2rem 0">3.00–3.62 s</p>
+      
+      <ul><li>👍 Deep knee bend (about 66°) - you are driving the turn from your legs.</li><li>🎯 Your hips only dropped 11% below trimming height - sink lower into the turn (aim for 25%+) to load the rail.</li><li>👍 Wide, stable stance (1.4 torso lengths between your ankles) through the bottom.</li></ul>
+      
+      <p class="muted" style="margin:.4rem 0 0"><b>Rules:</b> bottom turn – lowest point 3.60 body heights below the lip (≥ 1.2), heading turns from down to up</p>
+      
+      
+    </div>
+  </div>
+  
+  <p class="muted">👍 strength · 🎯 to work on · 👌 fine, room to improve. Measurements compare each manoeuvre with how you trim between manoeuvres; body angles are 2-D estimates from a single camera.</p>
+
+  
+  <h2>Metrics</h2>
+  <div class="scroll">
+  <table>
+    <tr><th>#</th><th>Manoeuvre</th><th>Knee bend</th><th>Hips lower</th><th>Hips higher</th><th>Torso lean</th><th>Shoulder rotation</th><th>Stance width</th><th>Body visible</th></tr>
+    <tr class="muted"><td></td><td>Trimming (baseline)</td><td>46°</td><td>0%</td><td>0%</td><td>20°</td><td>–</td><td>1.4</td><td></td></tr>
+    
+    <tr><td>1</td><td><span class="swatch" style="background:#1f77b4"></span> bottom turn</td>
+      <td>66°</td><td>11%</td><td>-7%</td>
+      <td>24°</td><td>4°</td><td>1.4</td><td>100%</td></tr>
+    
+    <tr><td>2</td><td><span class="swatch" style="background:#ff7f0e"></span> top turn</td>
+      <td>4°</td><td>-8%</td><td>14%</td>
+      <td>16°</td><td>12°</td><td>1.4</td><td>100%</td></tr>
+    
+    <tr><td>3</td><td><span class="swatch" style="background:#1f77b4"></span> bottom turn</td>
+      <td>66°</td><td>11%</td><td>-7%</td>
+      <td>24°</td><td>4°</td><td>1.4</td><td>100%</td></tr>
+    
+  </table>
+  </div>
+  <p class="muted">Knee bend: 75th percentile of knee flexion (0° = straight). Hips lower/higher: lowest / highest hip position vs trimming. Torso lean: 90th percentile from vertical. Shoulder rotation: spread of the shoulder-vs-hip angle. Stance width in torso lengths.</p>
+  
+  <p class="muted">Files: <a href="maneuvers.json">maneuvers.json</a> · <a href="technique.json">technique.json</a></p>
+  
+
+  
+  <h2>Analysis details</h2>
+
+  <details>
+    <summary>Video</summary>
+    <table>
+      <tr><th>Resolution</th><td>320 × 180</td></tr>
+      <tr><th>Frame rate</th><td>24.00 fps</td></tr>
+      <tr><th>Frames</th><td>96</td></tr>
+      <tr><th>Duration</th><td>4.00 s</td></tr>
+    </table>
+  </details>
+
+  <details>
+    <summary>Surfer tracking</summary>
+    
+    
+    <table>
+      <tr><th>Detector</th><td><code>blob</code></td></tr>
+      <tr><th>Candidate tracks</th><td>1</td></tr>
+      <tr><th>Shots</th><td>1</td></tr>
+      <tr><th>Surfer track</th><td>ids #1, frames 0–95</td></tr>
+      <tr><th>Detection coverage</th><td>100 %</td></tr>
+      <tr><th>Files</th><td><a href="track.csv">track.csv</a></td></tr>
+    </table>
+    <div class="row">
+      
+      
+    </div>
+    <p><img src="debug/track_overview.png" alt="Tracking overlay key frames"></p>
+    <p><img src="debug/crop_overview.png" alt="Stabilised crop key frames"></p>
+    <p class="muted">Green: detected surfer · yellow: stabilised crop window · cyan: smoothed path · grey: other people.</p>
+    
+  </details>
+
+  <details>
+    <summary>Body pose</summary>
+    
+    <table>
+      <tr><th>Model</th><td><code>synthetic</code> (Halpe26) – ground truth of the synthetic demo clip</td></tr>
+      <tr><th>Usable pose</th><td>100 % of ride frames</td></tr>
+      <tr><th>Stance</th><td><strong>regular</strong> (100 % of 96 frame votes)</td></tr>
+      <tr><th>Median torso angle</th><td>20° from vertical</td></tr>
+      <tr><th>Median knee flexion</th><td>L 48° · R 48°</td></tr>
+      <tr><th>Median stance width</th><td>1.38 torso lengths</td></tr>
+      <tr><th>Files</th><td><a href="pose.csv">pose.csv</a> · <a href="signals.csv">signals.csv</a></td></tr>
+    </table>
+    <div class="row">
+      
+      <img src="debug/pose_overview.png" alt="Skeleton key frames">
+    </div>
+    <p><img src="debug/signals.png" alt="Body signals over time"></p>
+    
+  </details>
+
+  <details>
+    <summary>Wave</summary>
+    
+    <table>
+      <tr><th>Wave direction</th><td><strong>right</strong> (from motion, net travel 8.8 body heights)</td></tr>
+      <tr><th>Surfing</th><td><strong>frontside</strong></td></tr>
+      <tr><th>Lip found</th><td>100 % of ride frames</td></tr>
+      <tr><th>Horizon visible</th><td>100 % of ride frames</td></tr>
+      <tr><th>Camera pan</th><td>2 px over the ride (compensated)</td></tr>
+      <tr><th>Files</th><td><a href="wave.csv">wave.csv</a></td></tr>
+    </table>
+    <p class="muted">Assumes the camera is on the shore looking out to sea (image-left travel = right-hander).</p>
+    <div class="row">
+      
+      <img src="debug/wave_overview.png" alt="Wave key frames">
+    </div>
+    <p class="muted">Magenta: whitewater · green: wave face · red: lip line · yellow: horizon · cyan: camera-compensated path.</p>
+    <p><img src="debug/trajectory.png" alt="Surfer path and position on the wave"></p>
+    
+  </details>
+</body>
+</html>

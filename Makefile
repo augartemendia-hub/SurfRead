@@ -1,4 +1,4 @@
-.PHONY: check lint format typecheck test fixture sample
+.PHONY: check lint format typecheck test fixture sample docs
 
 check: lint typecheck test
 
@@ -21,3 +21,6 @@ fixture:
 
 sample: fixture
 	uv run surfread analyze tests/fixtures/sample.mp4 --out out/sample --detector blob
+
+docs:
+	uv run python scripts/build_docs.py

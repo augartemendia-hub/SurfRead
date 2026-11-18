@@ -11,6 +11,7 @@ from dotenv import load_dotenv
 
 from surfread import __version__
 from surfread.config import load_config
+from surfread.pose import PoseResult, make_pose_backend, run_pose
 from surfread.report import render_report
 from surfread.track import make_backend, run_tracking
 from surfread.video import probe
@@ -31,22 +32,37 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Surfer detector (default: from config/tracking.yaml).",
     )
+    analyze.add_argument(
+        "--pose",
+        choices=["auto", "rtmpose", "none"],
+        default=None,
+        help="Pose backend (default: from config/pose.yaml).",
+    )
     return parser
 
 
-def cmd_analyze(video: Path, out: Path, detector: str | None = None) -> int:
+def cmd_analyze(
+    video: Path, out: Path, detector: str | None = None, pose: str | None = None
+) -> int:
     """Run the analysis pipeline on ``video`` and write the report to ``out``."""
     try:
         info = probe(video)
         cfg = load_config("tracking")
         backend = make_backend(cfg, detector)
+        pose_cfg = load_config("pose")
+        # The blob detector only exists for the synthetic fixture: no real body to pose.
+        pose_choice = pose or ("none" if backend.name == "blob" else None)
+        pose_backend = make_pose_backend(pose_cfg, pose_choice)
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     tracking = run_tracking(info, out, cfg, backend)
+    pose_result: PoseResult | None = None
     if tracking.main is None:
         print("warning: no surfer track found", file=sys.stderr)
-    report = render_report(info, out, tracking)
+    elif pose_backend is not None:
+        pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
+    report = render_report(info, out, tracking, pose_result)
     print(f"Report written to {report}")
     return 0
 
@@ -56,7 +72,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     load_dotenv()
     args = build_parser().parse_args(argv)
     if args.command == "analyze":
-        return cmd_analyze(args.video, args.out, args.detector)
+        return cmd_analyze(args.video, args.out, args.detector, args.pose)
     return 1  # pragma: no cover
 
 

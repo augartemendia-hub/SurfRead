@@ -49,7 +49,27 @@
   <p class="muted">Green: detected surfer · yellow: stabilised crop window · cyan: smoothed path · grey: other people.</p>
   {% endif %}
 
+  <h2>Body pose</h2>
+  {% if pose is none %}
+  <p class="muted">Pose not estimated (needs <code>uv sync --extra ml</code> and the RTMPose model in <code>models/</code>).</p>
+  {% else %}
+  <table>
+    <tr><th>Model</th><td><code>{{ pose.backend }}</code> (Halpe26)</td></tr>
+    <tr><th>Usable pose</th><td>{{ "%.0f"|format(100 * pose.valid_fraction) }} % of ride frames</td></tr>
+    <tr><th>Stance</th><td><strong>{{ pose.stance.label }}</strong>{% if pose.stance.votes %} ({{ "%.0f"|format(100 * pose.stance.confidence) }} % of {{ pose.stance.votes }} frame votes){% endif %}</td></tr>
+    <tr><th>Median torso angle</th><td>{{ "%.0f"|format(pose_summary.torso_angle) }}° from vertical</td></tr>
+    <tr><th>Median knee flexion</th><td>L {{ "%.0f"|format(pose_summary.knee_flex_l) }}° · R {{ "%.0f"|format(pose_summary.knee_flex_r) }}°</td></tr>
+    <tr><th>Median stance width</th><td>{{ "%.2f"|format(pose_summary.stance_width) }} torso lengths</td></tr>
+    <tr><th>Files</th><td><a href="{{ pose_links.video }}">pose.mp4</a> · <a href="{{ pose_links.pose_csv }}">pose.csv</a> · <a href="{{ pose_links.signals_csv }}">signals.csv</a></td></tr>
+  </table>
+  <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start;margin-top:1rem">
+    <video src="{{ pose_links.video }}" controls muted loop playsinline style="max-width:360px;width:100%"></video>
+    {% if pose_links.overview %}<img src="{{ pose_links.overview }}" alt="Skeleton key frames" style="max-width:100%">{% endif %}
+  </div>
+  <p><img src="{{ pose_links.signals }}" alt="Body signals over time" style="max-width:100%"></p>
+  {% endif %}
+
   <h2>Manoeuvres</h2>
-  <p class="muted">Not analysed yet – pose and manoeuvre recognition arrive in later milestones.</p>
+  <p class="muted">Not analysed yet – manoeuvre recognition arrives in later milestones.</p>
 </body>
 </html>

@@ -8,6 +8,7 @@ from pathlib import Path
 from jinja2 import Environment, PackageLoader, select_autoescape
 
 from surfread import __version__
+from surfread.pose import PoseResult
 from surfread.track import TrackingResult
 from surfread.video import VideoInfo
 
@@ -23,7 +24,12 @@ def _rel(path: Path | None, base: Path) -> str | None:
     return None if path is None else path.relative_to(base).as_posix()
 
 
-def render_report(info: VideoInfo, out_dir: Path, tracking: TrackingResult | None = None) -> Path:
+def render_report(
+    info: VideoInfo,
+    out_dir: Path,
+    tracking: TrackingResult | None = None,
+    pose: PoseResult | None = None,
+) -> Path:
     """Render ``index.html`` for ``info`` into ``out_dir`` and return its path."""
     out_dir.mkdir(parents=True, exist_ok=True)
     html = (
@@ -32,6 +38,19 @@ def render_report(info: VideoInfo, out_dir: Path, tracking: TrackingResult | Non
         .render(
             info=info,
             tracking=tracking,
+            pose=pose,
+            pose_summary=pose.summary() if pose is not None else {},
+            pose_links=(
+                {
+                    "video": _rel(pose.pose_video, out_dir),
+                    "signals": _rel(pose.signals_png, out_dir),
+                    "overview": _rel(pose.overview, out_dir),
+                    "pose_csv": _rel(pose.pose_csv, out_dir),
+                    "signals_csv": _rel(pose.signals_csv, out_dir),
+                }
+                if pose is not None
+                else {}
+            ),
             links=(
                 {
                     "crop": _rel(tracking.crop_video, out_dir),

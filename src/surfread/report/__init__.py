@@ -11,6 +11,7 @@ from surfread import __version__
 from surfread.pose import PoseResult
 from surfread.track import TrackingResult
 from surfread.video import VideoInfo
+from surfread.wave import WaveResult
 
 
 def _env() -> Environment:
@@ -29,6 +30,7 @@ def render_report(
     out_dir: Path,
     tracking: TrackingResult | None = None,
     pose: PoseResult | None = None,
+    wave: WaveResult | None = None,
 ) -> Path:
     """Render ``index.html`` for ``info`` into ``out_dir`` and return its path."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -39,6 +41,17 @@ def render_report(
             info=info,
             tracking=tracking,
             pose=pose,
+            wave=wave,
+            wave_links=(
+                {
+                    "video": _rel(wave.wave_video, out_dir),
+                    "trajectory": _rel(wave.trajectory_png, out_dir),
+                    "overview": _rel(wave.overview, out_dir),
+                    "csv": _rel(wave.wave_csv, out_dir),
+                }
+                if wave is not None
+                else {}
+            ),
             pose_summary=pose.summary() if pose is not None else {},
             pose_links=(
                 {

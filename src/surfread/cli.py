@@ -15,6 +15,7 @@ from surfread.pose import PoseResult, make_pose_backend, run_pose
 from surfread.report import render_report
 from surfread.track import make_backend, run_tracking
 from surfread.video import probe
+from surfread.wave import WaveResult, run_wave
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -50,6 +51,7 @@ def cmd_analyze(
         cfg = load_config("tracking")
         backend = make_backend(cfg, detector)
         pose_cfg = load_config("pose")
+        wave_cfg = load_config("wave")
         # The blob detector only exists for the synthetic fixture: no real body to pose.
         pose_choice = pose or ("none" if backend.name == "blob" else None)
         pose_backend = make_pose_backend(pose_cfg, pose_choice)
@@ -60,9 +62,13 @@ def cmd_analyze(
     pose_result: PoseResult | None = None
     if tracking.main is None:
         print("warning: no surfer track found", file=sys.stderr)
-    elif pose_backend is not None:
-        pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
-    report = render_report(info, out, tracking, pose_result)
+    wave_result: WaveResult | None = None
+    if tracking.main is not None:
+        if pose_backend is not None:
+            pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
+        stance = pose_result.stance.label if pose_result is not None else None
+        wave_result = run_wave(info, out, wave_cfg, tracking.main, stance)
+    report = render_report(info, out, tracking, pose_result, wave_result)
     print(f"Report written to {report}")
     return 0
 

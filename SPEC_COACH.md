@@ -159,3 +159,123 @@ C1 → C2 → C4 (con modo plantillas, sin VLM) → C3 → C6 → C5.
 - La clave para mejorar del resumen es el fallo de la fase más temprana (`resumen.prioridad_fases`).
 - Pendiente: ampliar la tabla cuando C2 detecte etiquetas nuevas de `criterios.yaml` (tobillo delantero,
   pierna trasera estampada, tabla cruzada, bottom corto, llega tarde al labio…) y las maniobras de M4b.
+
+## Fase R – Robustez "nivel entrenador" (R1–R9)
+
+Objetivo: que SurfRead analice cualquier clip corto como lo haría un entrenador (p. ej. los clips de
+`data/external/hf_surf_maneuvers/`): sin necesitar la ola entera, con surfistas pequeños, invertidos o
+tapados por la espuma, mirando también la tabla y la ola. Orden de implementación: R1 → R3 → R2 → R4 → R5 →
+R6 → R7 → R9, con R8 en paralelo desde el principio (sus anotaciones alimentan R4 y R9).
+
+Reglas comunes: las de CLAUDE.md (incluida la excepción de investigación: los vídeos de Hugging Face solo se
+usan internamente, nunca en docs/README/figuras/dataset publicado). Modelos externos: comprobar licencia
+antes de añadirlos y anotarla en `models/README.md`. Todo nuevo umbral en `config/*.yaml`. Cada hito con
+tests y PNG de depuración en `out/debug/`.
+
+### R1 – Modo clip y norma de maniobra
+- CLI `surfread analyze <clip> --mode clip [--maneuver <etiqueta>]`: el clip entero es UNA maniobra; M4 solo
+  decide el tipo (o se fuerza con `--maneuver`), C1 reparte las fases dentro del clip sin buscar take-off ni
+  agrupar segmentos.
+- C2 deja de depender del "trimming" del propio surfista cuando no existe: medidas normalizadas por la
+  longitud del tronco y comparadas con una **norma por maniobra y fase** (`config/norms.yaml`), calculada a
+  partir de olas de referencia propias (y de C5 cuando exista). En modo ola completa se mantiene la
+  comparación con el trimming y se añade la norma como segunda opinión.
+- `scripts/eval_hf_dataset.py`: recorre `data/external/hf_surf_maneuvers/` en modo clip, traduce etiquetas
+  (`take-off→take_off`, `cutback-frontside→cutback`, `roller→re_entry`, `360→aerial`; hasta que exista
+  `re_entry`, cuentan como acierto `top_turn`/`snap`), y genera `out/eval_hf/`: matriz de confusión,
+  acierto por clase, cobertura de pose por clase y `revisar.html` con un fotograma por clip en desacuerdo
+  para revisión manual (botones correcto/etiqueta mal → `data/external/hf_surf_maneuvers/correcciones.csv`).
+
+### R2 – Tabla con SAM 2
+- `src/surfread/board.py`: segmentación de la tabla con **SAM 2** (variante pequeña, `sam2.1_hiera_small` o
+  `tiny`, en MPS/CPU). Prompt automático: punto(s) entre y bajo los tobillos + caja del surfista; propagación
+  en vídeo con el predictor de vídeo de SAM 2; re-prompt si la máscara se pierde (área o IoU fuera de rango).
+- Señales derivadas: eje principal de la tabla (orientación), punta/cola (cola = extremo más cercano al pie
+  trasero), ángulo tabla–trayectoria (`tabla_cruzada_final`), tabla fuera del agua (aéreos), centro de la tabla
+  vs proyección del centro de masas (`aterriza_centrado` / `aterriza_atras`), ángulo de ataque al labio.
+- Nuevas etiquetas en C2 y textos en `consejos.yaml` (tabla cruzada, aterrizaje centrado/atrás, cutback vs
+  roundhouse con contacto tabla–espuma).
+- Validación: 100–200 fotogramas con máscara de tabla revisada a mano (IoU medio y fallos típicos).
+
+### R3 – Pose robusta
+- Recorte del surfista ampliado a resolución fija antes de RTMPose (superresolución opcional si el
+  surfista mide menos de N píxeles); probar RTMPose-l / ViTPose sobre el recorte y quedarse con el mejor en
+  `out/eval_hf/`.
+- Suavizado temporal (filtro tipo One-Euro o Savitzky–Golay) y **relleno de huecos cortos** interpolando
+  entre fotogramas fiables; marcar los puntos interpolados para que C2 baje su confianza.
+- Prueba de levantamiento a 3D (p. ej. MotionBERT) para rotaciones y cuerpo invertido; usar solo si mejora la
+  cobertura medida.
+- Inferencia de resultado cuando la fase no se ve: si antes y después el surfista está de pie y controlado,
+  la recepción se marca como "completada" aunque no sea evaluable en detalle.
+
+### R4 – Clasificador de maniobras propio (entrenado con los vídeos de Hugging Face)
+- Datos: `data/external/hf_surf_maneuvers/` con las correcciones de R1 aplicadas; división por fuente/vídeo
+  de origen cuando se pueda (evitar clips casi iguales en train y test). Más adelante, olas propias.
+- Dos modelos y comparación:
+  1. **Secuencia de pose + tabla + trayectoria** (ligero y explicable): GRU/TCN pequeño sobre las señales de
+     M2/M3/R2 normalizadas. Funciona en Mac sin GPU.
+  2. **Vídeo (apariencia)**: fine-tuning de VideoMAE-base (16 fotogramas, 224 px) como referencia, igual que
+     el modelo del autor del dataset (≈ 92 % en 4 clases), para comparar.
+  Combinación final: el modelo decide en tramos dudosos; las reglas de M4 se mantienen para explicar y para
+  los casos claros. Opción `--maneuver-model rules|pose|video|ensemble` (por defecto `rules` hasta que el
+  modelo supere a las reglas en `out/eval_hf/`).
+- Pesos en `models/` (git-ignored). Al estar entrenados con vídeos de terceros, **no se publican** los pesos;
+  se publica el código de entrenamiento.
+- Métricas: acierto global y por clase, matriz de confusión, comparación reglas vs pose vs vídeo vs ensemble.
+
+### R5 – Ola con SAM 2
+- Segmentación de **pared, labio y espuma** con SAM 2: prompts automáticos desde la actual heurística de
+  `wave.py` (puntos de espuma por brillo, puntos de pared por color) y propagación en vídeo.
+- Si SAM con prompts no basta en planos cerrados: usar las máscaras de SAM revisadas como etiquetas para
+  entrenar un segmentador semántico pequeño (pared/labio/espuma/cielo) que no necesite prompts.
+- `wave.py` usa estas máscaras cuando existen; se mantiene la heurística como alternativa.
+
+### R6 – Resultado y potencia
+- Detección de **maniobra completada vs caída** (`caida` de `maniobras.yaml`): fin brusco de la pose de pie,
+  separación surfista–tabla (R2), desaparición en espuma sin reaparecer controlado.
+- **Velocidad** normalizada por tamaño corporal y **agua levantada** (área de espuma nueva alrededor de la
+  tabla durante el giro, con R2 y R5) como indicadores cualitativos de potencia. Etiquetas `giro_con_potencia`
+  / `giro_sin_agua` y textos en `consejos.yaml`.
+- El resumen del Coach empieza por el resultado ("maniobra completada" / "caída en la recepción") antes de
+  los detalles.
+
+### R7 – Ángulo de vista
+- Estimar si el surfista se ve de frente, de lado o de espaldas (anchura relativa de hombros y caderas,
+  visibilidad de cara/orejas) por fase.
+- Tabla en `config/coach.yaml`: qué grupos de rasgos son medibles desde cada vista; los no medibles pasan a
+  `no_evaluable` con motivo "ángulo de cámara" en vez de medirse mal.
+
+### R8 – Comparación con entrenadores (en paralelo)
+- 30–50 clips (propios y, solo para uso interno, de Hugging Face) analizados por 1–2 entrenadores con la
+  plantilla del esquema `analisis.schema.json` (maniobra, fases, fallos, consejo), sin ver la salida de SurfRead.
+- `scripts/eval_coaches.py`: acuerdo en maniobra, fases (distancia en fotogramas), fallos (precisión/recall
+  por etiqueta) y valoración a ciegas de los consejos (plantillas vs `--coach-vlm on`).
+- Es la métrica principal del proyecto y del artículo.
+
+### R9 – Sistema híbrido: rasgos con reglas + rasgos aprendidos
+Principio de toda la Fase R: **percepción aprendida** (YOLO, RTMPose, SAM 2, clasificador R4) + **razonamiento
+basado en conocimiento** (criterios.yaml, consejos.yaml) + **aprendizaje supervisado de los umbrales y
+rasgos** a partir de anotaciones de entrenadores. Las reglas nunca desaparecen: son la base explicable y el
+punto de partida cuando no hay datos.
+
+- **Anotación** (`scripts/annotate_traits.py`, página HTML local): para cada fotograma clave de fase, el
+  entrenador marca sí/no/no se ve en las etiquetas de esa fase (`config/coach.yaml` traits.phase_groups).
+  Salida: `data/labels/traits.csv` (clip, secuencia, fase, fotograma, etiqueta, valor, anotador). Reutiliza
+  los clips y anotaciones de R8.
+- **Características**: las mismas medidas internas que ya calcula C2 (`Trait.medidas`) más las de R2/R3/R5/R7
+  (tabla, pose suavizada, ola, vista), normalizadas por tamaño corporal.
+- **Modelos por etiqueta**, de menos a más complejo, todos explicables:
+  1. umbral aprendido (curva ROC sobre la medida que ya usa la regla) → actualiza `config/coach.yaml`;
+  2. regresión logística o árbol pequeño sobre varias medidas;
+  3. random forest / gradient boosting si hay datos suficientes, con importancia de características.
+  Validación cruzada por clip (nunca fotogramas del mismo clip en train y test).
+- **Combinación**: opción `--traits rules|learned|hybrid` (`config/coach.yaml` traits.mode, por defecto
+  `rules` hasta que `learned` o `hybrid` superen a las reglas en R8). En `hybrid`: si regla y modelo
+  coinciden → confianza alta; si discrepan → gana el modelo solo con probabilidad alta, si no la fase queda
+  marcada para revisión en `data/review_queue.jsonl` (y alimenta nuevas anotaciones).
+- **Explicabilidad**: cada etiqueta guarda qué medidas la decidieron (`Trait.medidas` + importancia), para
+  que el consejo siga siendo trazable hasta su criterio y su fuente.
+- **Métricas**: precisión/recall/F1 por etiqueta para rules vs learned vs hybrid; acuerdo con entrenadores
+  (kappa de Cohen) frente al acuerdo entre entrenadores.
+- Pesos/modelos de rasgos en `models/traits/`; los entrenados solo con material propio o consentido se pueden
+  publicar.

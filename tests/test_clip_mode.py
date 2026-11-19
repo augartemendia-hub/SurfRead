@@ -226,3 +226,34 @@ def test_build_norms_from_waves(sample_video: Path, tmp_path: Path) -> None:
         e = entry["cadera_min"]
         assert e["bueno"] < e["malo"]
         assert e["n"] == sum(len(v) for (_m, p), v in spread.items() if p == ph)
+
+
+def _box(aspect: np.ndarray) -> RideSignals:
+    """A clip seen only through the surfer's box (no pose: a small, flat, lying surfer)."""
+    n = len(aspect)
+    s = sig(np.full(n, np.nan), np.linspace(0, 1, n))
+    s.box_aspect = aspect
+    return s
+
+
+def test_takeoff_is_lying_first_then_standing(rules: dict[str, Any]) -> None:
+    """User definition: the clip STARTS lying and at some point the surfer stands up."""
+    lie, rise, stand = np.full(20, 2.2), np.linspace(2.2, 0.8, 15), np.full(20, 0.8)
+    m = detect_takeoff(_box(np.concatenate([lie, rise, stand])), rules)
+    assert m is not None and m.label == "take_off" and "starts lying" in m.reasons[0]
+    s = _box(np.concatenate([lie, rise, stand]))
+    assert clip_maneuver(label_ride(s, rules, clip=True), s, rules).label == "take_off"
+
+
+def test_standing_then_lying_then_standing_is_not_a_takeoff(rules: dict[str, Any]) -> None:
+    """Starts standing, lies down on the board, stands up again → other, not take-off."""
+    aspect = np.concatenate([np.full(20, 0.8), np.full(20, 2.2), np.full(20, 0.8)])
+    assert detect_takeoff(_box(aspect), rules) is None
+    s = _box(aspect)
+    assert clip_maneuver(label_ride(s, rules, clip=True), s, rules).label != "take_off"
+
+
+def test_takeoff_needs_to_stand_up(rules: dict[str, Any]) -> None:
+    assert detect_takeoff(_box(np.full(60, 2.2)), rules) is None  # only paddling
+    blip = np.concatenate([np.full(20, 2.2), np.full(3, 0.8), np.full(37, 2.2)])
+    assert detect_takeoff(_box(blip), rules) is None  # one-frame "stand" is a glitch

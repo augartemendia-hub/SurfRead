@@ -56,6 +56,7 @@ class RideSignals:
     face: FloatArray | None = None  # unbroken wave face share around the surfer (lip reliability)
     lean_back: FloatArray | None = None  # torso tilt against the travel direction (-1..1), pose
     hip_height: FloatArray | None = None  # hips above ankles (torso lengths), pose
+    box_aspect: FloatArray | None = None  # surfer box width / height (lying ≫ 1, standing < 1)
 
     @property
     def t(self) -> FloatArray:
@@ -464,45 +465,92 @@ def _layback(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
     return m
 
 
+def _runs(mask: npt.NDArray[np.bool_]) -> list[tuple[int, int]]:
+    """``(start, end)`` (inclusive) of every run of True."""
+    out: list[tuple[int, int]] = []
+    k = 0
+    while k < len(mask):
+        if mask[k]:
+            j = k
+            while j + 1 < len(mask) and mask[j + 1]:
+                j += 1
+            out.append((k, j))
+            k = j + 1
+        else:
+            k += 1
+    return out
+
+
+def body_states(
+    sig: RideSignals, cfg: dict[str, Any]
+) -> tuple[npt.NDArray[np.bool_], npt.NDArray[np.bool_]]:
+    """Per frame: (lying, standing) from the surfer's box and, where it exists, the pose.
+
+    A lying surfer is often too small and flat for the pose model, but their box is
+    clearly wider than tall; standing up makes it taller than wide. The pose adds
+    evidence where it is trusted (a flat torso with the hips down at the board; an
+    inverted torso or a deep crouch is not lying)."""
+    c = cfg["takeoff"]
+    n = len(sig.frames)
+    lying = np.zeros(n, dtype=bool)
+    standing = np.zeros(n, dtype=bool)
+    box_wide = np.zeros(n, dtype=bool)
+    with np.errstate(invalid="ignore"):
+        # Hips well above the feet (where the pose sees them) = crouching, never lying.
+        hips_up = (
+            sig.hip_height > float(c["max_lying_hip_height"])
+            if sig.hip_height is not None
+            else np.zeros(n, dtype=bool)
+        )
+        if sig.box_aspect is not None:
+            box_wide = sig.box_aspect >= float(c["lying_min_aspect"])
+            lying |= box_wide & ~hips_up
+            standing |= sig.box_aspect <= float(c["standing_max_aspect"])
+        if sig.torso is not None:
+            tor = sig.torso
+            flat = (tor >= float(c["lying_torso_deg"])) & (tor <= float(c["max_lying_torso_deg"]))
+            lying |= flat & ~hips_up
+            # An upright torso counts unless the box still says the surfer is lying.
+            standing |= (tor <= float(c["standing_torso_deg"])) & ~box_wide
+    standing &= ~lying
+    return lying, standing
+
+
 def detect_takeoff(sig: RideSignals, cfg: dict[str, Any]) -> Maneuver | None:
-    """Take-off at the start of the ride: torso goes from lying to standing."""
-    if sig.torso is None:
+    """Take-off: the ride (or clip) STARTS with the surfer lying and later they stand up.
+
+    Lying down again later and standing up is not a take-off (it is ``other``): only a
+    lying run that begins at the very start counts."""
+    if sig.torso is None and sig.box_aspect is None:
         return None
     c = cfg["takeoff"]
     fps = sig.fps if sig.fps > 0 else 1.0
-    n = min(len(sig.torso), max(2, round(float(c["window_s"]) * fps)))
-    tor = sig.torso[:n]
-    with np.errstate(invalid="ignore"):
-        # Lying = torso near horizontal; an inverted torso (a turn, an aerial) is not lying.
-        is_lying = (tor >= float(c["lying_torso_deg"])) & (tor <= float(c["max_lying_torso_deg"]))
-        if sig.hip_height is not None:
-            # A deep crouch also has a flat torso, but the hips stay well above the feet.
-            hh = sig.hip_height[:n]
-            is_lying &= ~(hh > float(c["max_lying_hip_height"]))
-    lying = np.nonzero(is_lying)[0]
-    if lying.size == 0:
+    n = min(len(sig.frames), max(2, round(float(c["window_s"]) * fps)))
+    lying, standing = (x[:n] for x in body_states(sig, cfg))
+    runs = _runs(lying)
+    if not runs:
         return None
-    # Paddling happens at the very start of the ride (of the posed part: a lying surfer is
-    # often too small or flat for the first pose frames) and lasts a moment.
-    posed = np.nonzero(np.isfinite(tor))[0]
-    if lying[0] - posed[0] > round(float(c["max_start_s"]) * fps):
+    lo, lie_end = runs[0]
+    if lo > round(float(c["max_start_s"]) * fps):
+        return None  # starts standing (or unseen): not a take-off
+    if lie_end - lo + 1 < max(1, round(float(c["min_lying_s"]) * fps)):
         return None
-    run = 0
-    while lying[0] + run < len(is_lying) and is_lying[lying[0] + run]:
-        run += 1
-    if run < max(1, round(float(c["min_lying_s"]) * fps)):
+    need = max(1, round(float(c["min_standing_s"]) * fps))
+    up = next(((a, b) for a, b in _runs(standing) if a > lie_end and b - a + 1 >= need), None)
+    if up is None:
         return None
-    after = np.nonzero(tor[lying[0] :] <= float(c["standing_torso_deg"]))[0]
-    if after.size == 0:
-        return None
-    lo, hi = int(lying[0]), int(lying[0] + after[0])
+    hi = up[0]
     m = Maneuver("take_off", "takeoff", int(sig.frames[lo]), int(sig.frames[(lo + hi) // 2]),
                  int(sig.frames[hi]),
                  {"t_start": float(sig.t[lo]), "t_end": float(sig.t[hi]),
-                  "duration_s": float((hi - lo + 1) / fps)})  # fmt: skip
-    m.reasons.append(f"torso from {_f(float(tor[lo]), 0)}° (lying, ≥ {c['lying_torso_deg']}°) to "
-                     f"{_f(float(tor[hi]), 0)}° (standing, ≤ {c['standing_torso_deg']}°) "
-                     f"at the start of the ride")  # fmt: skip
+                  "duration_s": float((hi - lo + 1) / fps),
+                  "lying_s": float((lie_end - lo + 1) / fps)})  # fmt: skip
+    m.reasons.append(
+        f"starts lying for {_f((lie_end - lo + 1) / fps)} s (box width/height "
+        f"≥ {c['lying_min_aspect']}, or flat torso) and stands up at "
+        f"{_f(float(sig.t[hi]) - float(sig.t[0]))} s "
+        f"(held ≥ {c['min_standing_s']} s)"
+    )
     return m
 
 

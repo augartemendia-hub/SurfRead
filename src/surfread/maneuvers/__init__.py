@@ -64,6 +64,7 @@ def ride_signals(
         pose_valid=pose.valid if pose is not None else None,
         lean_back=lean_back(pose, sign) if pose is not None else None,
         hip_height=pose.signals["hip_height"] if pose is not None else None,
+        box_aspect=main.size[:, 0] / np.maximum(main.size[:, 1], 1e-6),
     )
 
 

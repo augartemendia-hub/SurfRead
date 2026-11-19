@@ -17,13 +17,19 @@ segmentation:
   heading_window_s: 0.3         # window before/after a turn for entry/exit heading
 
 takeoff:
-  window_s: 1.5                 # look at the start of the ride
-  lying_torso_deg: 60           # torso this far from vertical = lying on the board
-  standing_torso_deg: 35
+  # The ride/clip STARTS lying and the surfer later stands up. Lying again later and
+  # standing up is not a take-off (other).
+  window_s: 3.0                 # look this far from the start for the stand-up
+  max_start_s: 0.3              # the lying run must begin this close to the start
+  min_lying_s: 0.2              # … and last at least this long
+  min_standing_s: 0.2           # standing held this long (not a one-frame glitch)
+  lying_min_aspect: 1.6         # box width/height ≥ this = lying (works without pose)
+  standing_max_aspect: 1.05     # box width/height ≤ this = standing
+  lying_torso_deg: 60           # pose: torso this far from vertical = lying on the board
   max_lying_torso_deg: 120      # beyond this the body is inverted (turn/aerial), not lying
-  max_lying_hip_height: 0.5     # hips higher than this above the ankles (torso lengths) = crouching
-  max_start_s: 0.3              # lying must start this close to the start of the ride
-  min_lying_s: 0.2              # … and last at least this long (not a one-frame pose glitch)
+  max_lying_hip_height: 0.5     # hips higher than this above the ankles (torso lengths) = crouching,
+                                # not lying, even with a wide box
+  standing_torso_deg: 35
 
 bottom_turn:
   min_lip: 1.2                  # must happen at least this far below the lip
@@ -113,9 +119,9 @@ key_frames:
 
 clip:                           # R1 clip mode: the whole clip is one manoeuvre
   # Label of the clip = first of these found by the rules (ties: widest turn).
-  # take_off goes before bottom_turn: a take-off clip often ends with the first bottom turn.
-  priority: [aerial, tube, floater, re_entry, closeout_re_entry, snap, top_turn,
-             roundhouse_cutback, cutback, carve, take_off, bottom_turn, fade, bombeo, turn, caida]
+  # take_off first: a clip that starts lying and stands up IS a take-off, whatever follows.
+  priority: [take_off, aerial, tube, floater, re_entry, closeout_re_entry, snap, top_turn,
+             roundhouse_cutback, cutback, carve, bottom_turn, fade, bombeo, turn, caida]
   fallback: other               # nothing recognised
   end_swing: 0.15               # the clip ends mid-turn: a last retrace this big closes it
   min_forward_before_s: 0.3     # horizontal-reversal cutback: with-the-wave travel needed before

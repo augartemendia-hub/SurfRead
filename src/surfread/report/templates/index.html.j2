@@ -105,7 +105,7 @@
       <div class="frames">{% for k in x.key_frames %}<img src="{{ k }}" alt="key frame">{% endfor %}</div>
     </div>
     <div>
-      <h3 style="margin:0">{{ loop.index }}. <span class="swatch" style="background:{{ label_colors.get(x.label, '#999') }}"></span> {{ x.label|replace('_', ' ')|capitalize }}
+      <h3 style="margin:0">{{ loop.index }}. <span class="swatch" style="background:{{ label_colors.get(x.label, '#999') }}"></span> {{ x.label|replace('_', ' ')|capitalize }}{% if x.attrs %} <span class="muted">({{ x.attrs|join(', ') }})</span>{% endif %}
         <span class="chip {{ 'review' if x.status == 'needs_review' else ('ok' if x.status == 'accepted' else '') }}">{{ x.status|replace('_', ' ') }}</span></h3>
       <p class="muted" style="margin:.2rem 0">{{ '%.2f'|format(x.features.t_start or 0) }}–{{ '%.2f'|format(x.features.t_end or 0) }} s</p>
       {% if t and t.tips %}

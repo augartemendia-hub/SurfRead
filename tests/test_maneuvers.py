@@ -57,7 +57,7 @@ def _turn(kind: str, **feats: float) -> Maneuver:
 
 @pytest.mark.parametrize(("kind", "feats", "label"), [
     ("bottom", {"lip_at_peak": 2.5}, "bottom_turn"),
-    ("bottom", {"lip_at_peak": 0.5}, "turn"),
+    ("bottom", {"lip_at_peak": 0.5, "peak_rate_deg_s": 700.0, "duration_s": 0.3}, "turn"),
     ("top", {"lip_at_peak": -0.2}, "top_turn"),
     ("top", {"lip_at_peak": -0.2, "peak_rate_deg_s": 900.0}, "snap"),
     ("top", {"lip_at_peak": -0.2, "core_s": 0.3}, "snap"),
@@ -67,7 +67,7 @@ def _turn(kind: str, **feats: float) -> Maneuver:
     ("top", {"lip_at_peak": -1.2, "lip_min": -1.5}, "aerial"),
     ("top", {"lip_at_peak": -1.2, "lip_min": -1.5, "face": 0.1}, "aerial"),
     ("top", {"lip_at_peak": -1.2, "lip_min": -1.5, "face": 0.0}, "turn"),  # in whitewater
-    ("top", {"lip_at_peak": 2.0}, "turn"),
+    ("top", {"lip_at_peak": 2.0, "peak_rate_deg_s": 700.0, "duration_s": 0.3}, "turn"),
     ("top", {"lip_at_peak": 0.0, "turn_angle_deg": 50.0}, "turn"),
 ])  # fmt: skip
 def test_label_turn(rules: dict[str, Any], kind: str, feats: dict[str, float], label: str) -> None:

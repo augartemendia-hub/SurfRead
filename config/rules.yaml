@@ -53,6 +53,55 @@ tube:                           # needs pose: surfer partly hidden by the wave
   max_pose_valid: 0.5
   min_duration_s: 0.5
 
+# --- M4b: manoeuvres with status `nueva` in config/knowledge/maniobras.yaml -------------
+
+re_entry:                       # vertical attack that crosses the lip line and comes back in
+  max_lip: -0.3                 # feet at least this far above the lip line (between top_turn
+                                # max_lip and aerial max_lip)
+  min_attack_deg: 50            # entry heading: mostly upwards (0 = along the wave, 90 = up)
+
+closeout:                       # last turn against a section closing out
+  end_window_s: 1.0             # the turn ends within this of the end of the ride
+  min_foam_end: 0.3             # whitewater around the surfer at the end of the turn
+
+roundhouse:                     # cutback that reaches the foam and turns back again
+  min_foam_end: 0.25            # foam around the surfer in the last third of the turn
+  max_rebound_s: 1.0            # back to travelling with the wave within this after reversing
+
+carve:                          # long, powerful turn on the open face (not base, not lip)
+  min_angle_deg: 60
+  min_duration_s: 0.6
+  max_rate_deg_s: 400           # big radius: no sharp heading change
+  min_torso_deg: 30             # leaning into the turn (ignored without pose)
+
+bombeo:                         # pumping: small up/down swings on the face
+  min_swing: 0.25               # body heights per swing (turns are min_vertical_swing)
+  max_half_period_s: 0.6        # one swing up or down at most this long
+  min_cycles: 2                 # at least this many ups and downs
+  min_along_speed: 0.5          # travelling with the wave (box heights/s)
+
+fade:                           # at the start: heads towards the breaking part, then turns back
+  window_s: 1.5                 # after the take-off (or the start of the ride)
+  min_reverse_s: 0.4
+  min_reverse_speed: 0.5
+  max_turn_s: 1.5               # then travels with the wave again within this
+
+layback:                        # attribute of a turn: torso laid back against the travel
+  min_lean_back: 0.6            # horizontal torso component pointing backwards (0-1)
+  min_torso_deg: 60
+  max_torso_deg: 120            # above this the body is inverted, not laid back
+  min_hold_s: 0.25              # held this long (one noisy pose frame is not a layback)
+
+caida:                          # wipeout at the end of the ride
+  window_s: 0.7
+  min_torso_deg: 60             # no longer standing …
+  min_share: 0.6                # … (or no pose) in this share of the last frames
+
+ambiguity:                      # rule-only doubts → `turn` with candidates → review queue
+  snap_rate_band: 0.15          # ± share of top_turn.snap_min_rate_deg_s
+  aerial_lip_band: 0.3          # ± body heights around aerial.max_lip (re_entry vs aerial)
+  cutback_min_reverse_s: 0.25   # reverse_s between this and cutback.min_reverse_s → carve/cutback
+
 key_frames:
   per_segment: 5                # frames sent to the VLM / shown in the report (3-5)
   context_scale: 4.0            # crop side = this × box height (show the wave around)

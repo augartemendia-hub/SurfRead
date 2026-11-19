@@ -13,6 +13,13 @@ label_map:
   floater: otra
   take_off: otra
   turn: otra
+  re_entry: reentry
+  closeout_re_entry: reentry
+  roundhouse_cutback: cutback
+  carve: carving
+  fade: otra
+  bombeo: otra
+  caida: otra
 
 # Phases per coach manoeuvre, in order (C1). "otra"/"tubo" get one generic phase.
 phases:
@@ -28,7 +35,7 @@ phases:
 grouping:
   # A bottom turn followed by one of these within max_gap_s becomes that manoeuvre's
   # "bottom_turn" phase (one sequence, analysed once).
-  absorb_into: [snap, top_turn, cutback, aerial]
+  absorb_into: [snap, top_turn, re_entry, closeout_re_entry, cutback, roundhouse_cutback, carve, aerial]
   max_gap_s: 1.6
   pre_s: 0.8          # look this far before the first segment (bombeo, compresion)
   post_s: 0.6         # and this far after the last one (recepcion, transicion)

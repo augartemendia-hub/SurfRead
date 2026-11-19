@@ -32,10 +32,12 @@ from surfread.track import gaussian_smooth
 FloatArray = npt.NDArray[np.float64]
 
 LABELS: tuple[str, ...] = (
-    "take_off", "bottom_turn", "top_turn", "snap", "cutback", "floater", "aerial", "tube",
-    "turn",
+    "take_off", "fade", "bombeo", "bottom_turn", "top_turn", "snap", "re_entry",
+    "closeout_re_entry", "cutback", "roundhouse_cutback", "carve", "floater", "aerial", "tube",
+    "caida", "turn",
 )  # fmt: skip
-"""Rule labels; ``turn`` = a turn the rules could not classify."""
+"""Rule labels; ``turn`` = a turn the rules could not classify (or an ambiguous one, with
+``candidates``). Definitions: ``config/knowledge/maniobras.yaml``."""
 
 
 @dataclass
@@ -52,6 +54,7 @@ class RideSignals:
     torso: FloatArray | None = None  # torso angle from vertical (deg), from pose
     pose_valid: npt.NDArray[np.bool_] | None = None
     face: FloatArray | None = None  # unbroken wave face share around the surfer (lip reliability)
+    lean_back: FloatArray | None = None  # torso tilt against the travel direction (-1..1), pose
 
     @property
     def t(self) -> FloatArray:
@@ -71,6 +74,8 @@ class Maneuver:
     features: dict[str, float] = field(default_factory=dict)
     reasons: list[str] = field(default_factory=list)
     key_frames: list[int] = field(default_factory=list)
+    attrs: list[str] = field(default_factory=list)  # modifiers, e.g. "layback"
+    candidates: list[str] = field(default_factory=list)  # ambiguous: the labels in doubt
 
 
 def _fill_nan(x: FloatArray) -> FloatArray:
@@ -200,7 +205,18 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any]) -> list[Maneuver]:
         angle = (
             abs(_wrap_deg(h_out - h_in)) if np.isfinite(h_in) and np.isfinite(h_out) else math.nan
         )
-        rev = (along[lo : hi + 1] <= -float(cfg["cutback"]["min_reverse_speed"])).sum() / fps
+        min_rev = float(cfg["cutback"]["min_reverse_speed"])
+        reversing = along[lo : hi + 1] <= -min_rev
+        rev = reversing.sum() / fps
+        # Rebound after a reversal: back to travelling with the wave (roundhouse cutback).
+        rebound = math.nan
+        if reversing.any():
+            last_rev = lo + int(np.nonzero(reversing)[0][-1])
+            limit = min(n - 1, hi + round(float(cfg["roundhouse"]["max_rebound_s"]) * fps))
+            fwd = np.nonzero(along[last_rev : limit + 1] >= min_rev)[0]
+            if fwd.size:
+                rebound = float(fwd[0] / fps)
+        third = max(1, (hi - lo + 1) // 3)
         feats = {
             "t_start": float(sig.t[lo]),
             "t_peak": float(sig.t[i]),
@@ -215,12 +231,33 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any]) -> list[Maneuver]:
             "peak_rate_deg_s": float(rate[lo : hi + 1].max()),
             "reverse_s": float(rev),
             "foam": _nanmean(sig.foam[lo : hi + 1]),
+            "foam_start": _nanmean(sig.foam[lo : lo + 2 * third]),
+            "foam_end": _nanmean(sig.foam[hi + 1 - third : hi + 1]),
+            "rebound_s": rebound,
+            "attack_deg": h_in,
+            "end_frame_rel": float(hi),
+            "ride_frames": float(n),
             "face": _nanmean(sig.face[lo : hi + 1]) if sig.face is not None else math.nan,
             "along_speed": float(np.mean(along[lo : hi + 1])),
         }  # fmt: skip
         if sig.torso is not None:
             tor = sig.torso[lo : hi + 1]
             feats["torso_max_deg"] = float(np.nanmax(tor)) if np.isfinite(tor).any() else math.nan
+            if sig.lean_back is not None:
+                lb = cfg["layback"]
+                lean = sig.lean_back[lo : hi + 1].copy()
+                with np.errstate(invalid="ignore"):
+                    upright_ok = (tor >= float(lb["min_torso_deg"])) & (
+                        tor <= float(lb["max_torso_deg"])
+                    )
+                # Against the LOCAL travel: after a turn the surfer goes the other way.
+                vx = np.gradient(sig.stab_x[lo : hi + 1]) if hi > lo else np.zeros(1)
+                lean *= sig.travel_sign * np.where(vx < 0, -1.0, 1.0)
+                lean[~upright_ok] = np.nan
+                if sig.pose_valid is not None:
+                    lean[~sig.pose_valid[lo : hi + 1]] = np.nan
+                hold = max(1, round(float(lb["min_hold_s"]) * fps))
+                feats["lean_back_max"] = _sustained_max(lean, hold)
         turns.append(
             Maneuver(
                 "turn", kind, int(sig.frames[lo]), int(sig.frames[i]), int(sig.frames[hi]), feats
@@ -233,25 +270,64 @@ def _f(x: float, nd: int = 2) -> str:
     return "?" if not np.isfinite(x) else f"{x:.{nd}f}"
 
 
+def _ambiguous(m: Maneuver, cands: list[str], why: str) -> Maneuver:
+    m.label = "turn"
+    m.candidates = cands
+    m.reasons.append(f"ambiguous between {' / '.join(cands)}: {why}")
+    return m
+
+
+def _carve_ok(f: dict[str, float], cfg: dict[str, Any]) -> bool:
+    c = cfg["carve"]
+    angle, torso = f["turn_angle_deg"], f.get("torso_max_deg", math.nan)
+    return (
+        np.isfinite(angle) and angle >= float(c["min_angle_deg"])
+        and f["duration_s"] >= float(c["min_duration_s"])
+        and f["peak_rate_deg_s"] <= float(c["max_rate_deg_s"])
+        and (not np.isfinite(torso) or torso >= float(c["min_torso_deg"]))
+    )  # fmt: skip
+
+
+def _label_carve(m: Maneuver, cfg: dict[str, Any], where: str) -> Maneuver:
+    f, c = m.features, cfg["carve"]
+    if _carve_ok(f, cfg):
+        m.label = "carve"
+        m.reasons.append(
+            f"{where}: long ({_f(f['duration_s'])} s ≥ {c['min_duration_s']}) wide turn of "
+            f"{_f(f['turn_angle_deg'], 0)}° with a gentle rate ({_f(f['peak_rate_deg_s'], 0)}°/s "
+            f"≤ {c['max_rate_deg_s']})"
+        )
+    else:
+        m.reasons.append(f"{where}: not a long, wide carve either")
+    return m
+
+
 def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
-    """Apply the README rules to one turn (in place) and record the reasons."""
+    """Apply the rules (priority of ``maniobras.yaml``) to one turn and record the reasons."""
     f = m.features
     lip, foam = f["lip_at_peak"], f["foam"]
     ae, fl, cb, tt = cfg["aerial"], cfg["floater"], cfg["cutback"], cfg["top_turn"]
+    re, rh, amb = cfg["re_entry"], cfg["roundhouse"], cfg["ambiguity"]
     r = m.reasons
     face = f.get("face", math.nan)
     lip_trusted = not np.isfinite(face) or face >= float(ae["min_face"])
-    if m.kind == "top" and f["lip_min"] <= float(ae["max_lip"]) and not lip_trusted:
+    aerial_lip = float(ae["max_lip"])
+    band = float(amb["aerial_lip_band"])
+    if m.kind == "top" and f["lip_min"] <= float(re["max_lip"]) and not lip_trusted:
         r.append(
             f"looks above the lip, but there is no unbroken wave face around the surfer "
             f"(face {_f(face)} < {ae['min_face']}): riding in whitewater, lip not reliable"
         )
         return m
-    if m.kind == "top" and f["lip_min"] <= float(ae["max_lip"]):
+    if m.kind == "top" and aerial_lip - band < f["lip_min"] <= aerial_lip + band:
+        return _ambiguous(
+            m, ["aerial", "re_entry"],
+            f"feet {_f(-f['lip_min'])} body heights above the lip, within {band} of the aerial "
+            f"threshold ({_f(-aerial_lip)}): the board may or may not leave the water",
+        )  # fmt: skip
+    if m.kind == "top" and f["lip_min"] <= aerial_lip:
         m.label = "aerial"
-        r.append(
-            f"feet {_f(-f['lip_min'])} body heights above the lip (≥ {_f(-float(ae['max_lip']))})"
-        )
+        r.append(f"feet {_f(-f['lip_min'])} body heights above the lip (≥ {_f(-aerial_lip)})")
         return m
     if (
         m.kind == "top"
@@ -271,32 +347,73 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
                 f"lowest point {_f(lip)} body heights below the lip "
                 f"(≥ {cfg['bottom_turn']['min_lip']}), heading turns from down to up"
             )
-        else:
+            return m
+        r.append(
+            f"down→up reversal but only {_f(lip)} below the lip "
+            f"(< {cfg['bottom_turn']['min_lip']}): not at the base of the wave"
+        )
+        return _label_carve(m, cfg, "mid-face")
+    # Top of the wave (or an up→down reversal on the face).
+    angle = f["turn_angle_deg"]
+    attack = f.get("attack_deg", math.nan)
+    if (
+        f["lip_min"] <= float(re["max_lip"])
+        and np.isfinite(attack) and attack >= float(re["min_attack_deg"])
+        and (not np.isfinite(angle) or angle >= float(tt["min_angle_deg"]))
+    ):  # fmt: skip
+        m.label = "re_entry"
+        r.append(
+            f"near-vertical attack ({_f(attack, 0)}° ≥ {re['min_attack_deg']}°), feet "
+            f"{_f(-f['lip_min'])} above the lip line (≥ {_f(-float(re['max_lip']))}) and back down"
+        )
+        return _layback(m, cfg)
+    foam_start = f.get("foam_start", foam)
+    if f["reverse_s"] >= float(cb["min_reverse_s"]) and (
+        not np.isfinite(foam_start) or foam_start <= float(cb["max_foam"])
+    ):
+        foam_end, rebound = f.get("foam_end", math.nan), f.get("rebound_s", math.nan)
+        if (
+            np.isfinite(foam_end) and foam_end >= float(rh["min_foam_end"])
+            and np.isfinite(rebound) and rebound <= float(rh["max_rebound_s"])
+        ):  # fmt: skip
+            m.label = "roundhouse_cutback"
             r.append(
-                f"down→up reversal but only {_f(lip)} below the lip "
-                f"(< {cfg['bottom_turn']['min_lip']}): not at the base of the wave"
+                f"cutback ({_f(f['reverse_s'])} s back towards the breaking section) that reaches "
+                f"the foam (foam {_f(foam_end)} ≥ {rh['min_foam_end']}) and turns back with the "
+                f"wave after {_f(rebound)} s"
             )
-        return m
-    # Top of the wave.
+            return _layback(m, cfg)
+        m.label = "cutback"
+        r.append(
+            f"travels back towards the breaking section for {_f(f['reverse_s'])} s "
+            f"(≥ {cb['min_reverse_s']}) on the open shoulder (foam {_f(foam_start)})"
+        )
+        return _layback(m, cfg)
+    if float(amb["cutback_min_reverse_s"]) <= f["reverse_s"] < float(cb["min_reverse_s"]) and (
+        _carve_ok(f, cfg)
+    ):
+        return _ambiguous(
+            m, ["carve", "cutback"],
+            f"wide turn that travels back only {_f(f['reverse_s'])} s "
+            f"(cutback needs {cb['min_reverse_s']} s)",
+        )  # fmt: skip
     if lip > float(tt["max_lip"]):
         r.append(f"up→down reversal {_f(lip)} below the lip (> {tt['max_lip']}): not near the lip")
-        return m
-    if (
-        f["reverse_s"] >= float(cb["min_reverse_s"])
-        and np.isfinite(foam) and foam <= float(cb["max_foam"])
-    ):  # fmt: skip
-        m.label = "cutback"
-        r.append(f"travels back towards the breaking section for {_f(f['reverse_s'])} s "
-                 f"(≥ {cb['min_reverse_s']}) on the open shoulder (foam {_f(foam)})")  # fmt: skip
-        return m
-    angle = f["turn_angle_deg"]
+        return _label_carve(m, cfg, "open face")
     if np.isfinite(angle) and angle < float(tt["min_angle_deg"]):
         r.append(f"near the lip ({_f(lip)}) but heading changes only {_f(angle, 0)}° "
                  f"(< {tt['min_angle_deg']}°)")  # fmt: skip
         return m
-    snappy = f["peak_rate_deg_s"] >= float(tt["snap_min_rate_deg_s"]) or f["core_s"] <= float(
-        tt["snap_max_duration_s"]
-    )
+    rate_thr = float(tt["snap_min_rate_deg_s"])
+    rband = float(amb["snap_rate_band"]) * rate_thr
+    short_core = f["core_s"] <= float(tt["snap_max_duration_s"])
+    if not short_core and abs(f["peak_rate_deg_s"] - rate_thr) <= rband:
+        return _ambiguous(
+            m, ["snap", "top_turn"],
+            f"peak turn rate {_f(f['peak_rate_deg_s'], 0)}°/s is within {_f(rband, 0)}°/s of the "
+            f"snap threshold ({_f(rate_thr, 0)}°/s)",
+        )  # fmt: skip
+    snappy = f["peak_rate_deg_s"] >= rate_thr or short_core
     m.label = "snap" if snappy else "top_turn"
     r.append(f"turns back down at the lip ({_f(lip)} below it, ≤ {tt['max_lip']}) by "
              f"{_f(angle, 0)}° (≥ {tt['min_angle_deg']}°)")  # fmt: skip
@@ -304,6 +421,29 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
         f"peak turn rate {_f(f['peak_rate_deg_s'], 0)}°/s, core {_f(f['core_s'])} s → "
         + ("short radius: snap" if snappy else "wider arc: top turn")
     )
+    return _layback(m, cfg)
+
+
+def _sustained_max(x: FloatArray, hold: int) -> float:
+    """Largest value held for ``hold`` consecutive finite frames (NaN if never)."""
+    best = math.nan
+    for k in range(len(x) - hold + 1):
+        w = x[k : k + hold]
+        if np.isfinite(w).all():
+            v = float(w.min())
+            best = v if not np.isfinite(best) else max(best, v)
+    return best
+
+
+def _layback(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
+    """Add the ``layback`` attribute when the torso lies back against the travel."""
+    lb = cfg["layback"]
+    lean = m.features.get("lean_back_max", math.nan)
+    if np.isfinite(lean) and lean >= float(lb["min_lean_back"]):
+        m.attrs.append("layback")
+        m.reasons.append(
+            f"layback: torso laid back against the travel ({_f(lean)} ≥ {lb['min_lean_back']})"
+        )
     return m
 
 
@@ -375,12 +515,155 @@ def key_frames(start: int, peak: int, end: int, n: int) -> list[int]:
     return sorted(set(frames))
 
 
+def detect_pumping(sig: RideSignals, turns: list[Maneuver], cfg: dict[str, Any]) -> list[Maneuver]:
+    """Pumping: several small up/down swings on the face, with the wave, outside any turn."""
+    c = cfg["bombeo"]
+    fps = sig.fps if sig.fps > 0 else 1.0
+    lip = gaussian_smooth(_fill_nan(sig.lip), float(cfg["signals"]["smooth_sigma_frames"]))
+    lip[~np.isfinite(sig.lip)] = np.nan
+    along, _up = wave_velocities(sig, cfg)
+    busy = np.zeros(len(lip), dtype=bool)
+    for m in turns:
+        busy[(sig.frames >= m.start) & (sig.frames <= m.end)] = True
+    ext = [(i, k) for i, k in zigzag(lip, float(c["min_swing"])) if not busy[i]]
+    max_gap = round(float(c["max_half_period_s"]) * fps)
+    out: list[Maneuver] = []
+    run: list[int] = []
+
+    def flush() -> None:
+        if len(run) >= 2 * int(c["min_cycles"]):
+            lo, hi = run[0], run[-1]
+            speed = float(np.mean(along[lo : hi + 1]))
+            if speed >= float(c["min_along_speed"]):
+                amp = float(np.nanmax(lip[lo : hi + 1]) - np.nanmin(lip[lo : hi + 1]))
+                m = Maneuver("bombeo", "span", int(sig.frames[lo]), int(sig.frames[(lo + hi) // 2]),
+                             int(sig.frames[hi]),
+                             {"t_start": float(sig.t[lo]), "t_end": float(sig.t[hi]),
+                              "duration_s": (hi - lo + 1) / fps, "pumps": len(run) / 2,
+                              "amplitude": amp, "along_speed": speed})  # fmt: skip
+                m.reasons.append(
+                    f"{len(run) // 2} small up/down swings (amplitude {_f(amp)} body heights, each "
+                    f"under {c['max_half_period_s']} s) while travelling with the wave"
+                )
+                out.append(m)
+
+    for i, _kind in ext:
+        if run and (i - run[-1] > max_gap or busy[run[-1] : i].any()):
+            flush()
+            run = []
+        run.append(i)
+    flush()
+    return out
+
+
+def detect_fade(sig: RideSignals, start_frame: int | None, cfg: dict[str, Any]) -> Maneuver | None:
+    """Fade: just after the take-off, travels towards the breaking part, then turns back."""
+    c = cfg["fade"]
+    fps = sig.fps if sig.fps > 0 else 1.0
+    along, _up = wave_velocities(sig, cfg)
+    i0 = 0 if start_frame is None else int(np.searchsorted(sig.frames, start_frame))
+    i1 = min(len(along), i0 + round(float(c["window_s"]) * fps))
+    rev = along <= -float(c["min_reverse_speed"])
+    i = i0
+    while i < i1 and not rev[i]:
+        i += 1
+    if i >= i1:
+        return None
+    j = i
+    while j < len(rev) and rev[j]:
+        j += 1
+    dur = (j - i) / fps
+    if dur < float(c["min_reverse_s"]):
+        return None
+    k_lim = min(len(along), j + round(float(c["max_turn_s"]) * fps))
+    fwd = np.nonzero(along[j:k_lim] >= float(c["min_reverse_speed"]))[0]
+    if fwd.size == 0:
+        return None
+    k = j + int(fwd[0])
+    feats = {
+        "t_start": float(sig.t[i]),
+        "t_end": float(sig.t[k]),
+        "duration_s": (k - i + 1) / fps,
+        "reverse_s": dur,
+    }
+    m = Maneuver(
+        "fade", "span", int(sig.frames[i]), int(sig.frames[j - 1]), int(sig.frames[k]), feats
+    )
+    m.reasons.append(
+        f"at the start of the ride, travels towards the breaking part for {_f(dur)} s "
+        f"(≥ {c['min_reverse_s']}) and then turns to ride with the wave"
+    )
+    return m
+
+
+def detect_wipeout(sig: RideSignals, cfg: dict[str, Any]) -> Maneuver | None:
+    """Caída: in the last frames the surfer is no longer standing (or not visible at all)."""
+    if sig.torso is None:
+        return None
+    c = cfg["caida"]
+    fps = sig.fps if sig.fps > 0 else 1.0
+    n = len(sig.torso)
+    w = min(n, max(2, round(float(c["window_s"]) * fps)))
+    tor = sig.torso[n - w :]
+    valid = sig.pose_valid[n - w :] if sig.pose_valid is not None else np.isfinite(tor)
+    with np.errstate(invalid="ignore"):
+        down = (~valid) | ~np.isfinite(tor) | (tor >= float(c["min_torso_deg"]))
+    share = float(down.mean())
+    if share < float(c["min_share"]):
+        return None
+    lo = n - w
+    feats = {
+        "t_start": float(sig.t[lo]),
+        "t_end": float(sig.t[n - 1]),
+        "duration_s": w / fps,
+        "down_share": share,
+    }
+    last = int(sig.frames[n - 1])
+    m = Maneuver("caida", "span", int(sig.frames[lo]), last, last, feats)
+    m.reasons.append(
+        f"ride ends with the surfer down or out of sight in {_f(100 * share, 0)}% of the last "
+        f"{_f(w / fps)} s (≥ {_f(100 * float(c['min_share']), 0)}%)"
+    )
+    return m
+
+
+def mark_closeout(turns: list[Maneuver], sig: RideSignals, cfg: dict[str, Any]) -> None:
+    """The last top turn of the ride against a closing section becomes ``closeout_re_entry``."""
+    c = cfg["closeout"]
+    fps = sig.fps if sig.fps > 0 else 1.0
+    tops = [m for m in turns if m.label in ("re_entry", "top_turn", "snap")]
+    if not tops:
+        return
+    m = tops[-1]
+    end_gap = (int(sig.frames[-1]) - m.end) / fps
+    foam_end = m.features.get("foam_end", math.nan)
+    if (
+        end_gap <= float(c["end_window_s"])
+        and np.isfinite(foam_end)
+        and foam_end >= float(c["min_foam_end"])
+    ):
+        was = m.label
+        m.label = "closeout_re_entry"
+        m.reasons.append(
+            f"{was.replace('_', ' ')} at the end of the ride ({_f(end_gap)} s before it ends) "
+            f"against a closing section (foam {_f(foam_end)} ≥ {c['min_foam_end']})"
+        )
+
+
 def label_ride(sig: RideSignals, cfg: dict[str, Any]) -> list[Maneuver]:
     """Full rule labelling of a ride, sorted by start time."""
-    out = [label_turn(m, cfg) for m in segment_turns(sig, cfg)]
+    turns = [label_turn(m, cfg) for m in segment_turns(sig, cfg)]
     to = detect_takeoff(sig, cfg)
     if to is not None:
-        out = [m for m in out if m.start > to.end] + [to]
+        turns = [m for m in turns if m.start > to.end]
+    fade = detect_fade(sig, to.end if to is not None else None, cfg)
+    if fade is not None:
+        # A "cutback" right at the start of the ride is the fade itself.
+        turns = [m for m in turns if not (m.label == "cutback" and m.start <= fade.end)]
+    mark_closeout(turns, sig, cfg)
+    out = list(turns)
+    out += [x for x in (to, fade, detect_wipeout(sig, cfg)) if x is not None]
+    out += detect_pumping(sig, turns, cfg)
     out += detect_tubes(sig, cfg)
     out.sort(key=lambda m: m.start)
     n_kf = max(1, int(cfg["key_frames"]["per_segment"]))

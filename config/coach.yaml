@@ -84,6 +84,7 @@ traits:
     compresion:             # hip height at its lowest vs. the rider's trimming hip height
       good_ratio: 0.75      # ≤ → buena_compresion
       bad_ratio: 0.9        # ≥ → cadera_alta_en_compresion
+      norm_span: 0.2        # clip mode (config/norms.yaml): confidence span, torso lengths
       max_conf: 0.9
     recepcion:              # median knee flexion around the landing
       compact_deg: 35       # ≥ → recepcion_compacta
@@ -276,3 +277,12 @@ analyst:
   context_scale: 3.2        # crop side = this × surfer box height
   coherence_min_conf: 0.7   # a C2 tag this confident must not be contradicted
   cache_dir: data/cache/coach   # repo-relative, git-ignored; empty to disable
+
+# R1: norm per manoeuvre and phase (config/norms.yaml), rebuilt with scripts/build_norms.py
+norms:
+  build:
+    phases: [compresion, aproximacion, despegue]
+    window_frames: 5      # lowest hip height within this of the phase keyframe
+    min_waves: 5          # fewer reference waves → no entry (falls back to `comun`)
+    good_pct: 30          # bueno = this percentile of the reference waves (lower = deeper)
+    bad_pct: 75           # malo = this percentile

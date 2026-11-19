@@ -1,0 +1,29 @@
+# =============================================================================
+# SurfRead – Evaluación con el dataset de Hugging Face (R1, scripts/eval_hf_dataset.py)
+# =============================================================================
+# SOLO USO INTERNO (excepción de investigación de CLAUDE.md): nada de out/eval_hf/ va a docs/,
+# README, informes publicados ni figuras.
+
+root: data/external/hf_surf_maneuvers/data-split   # <split>/<clase>/<clip>.mp4
+out: out/eval_hf
+corrections: data/external/hf_surf_maneuvers/correcciones.csv
+splits: [test]                  # por defecto solo test (train/val se reservan para R4)
+
+# Clase del dataset → etiqueta SurfRead "canónica" (la que se cuenta como acierto estricto).
+label_map:
+  take-off: take_off
+  cutback-frontside: cutback
+  roller: re_entry
+  "360": aerial
+
+# Etiquetas que también cuentan como acierto (acierto "amplio"). Un roller es un re-entry
+# vertical: top_turn / snap son la misma familia de giro arriba (hasta que se separen bien).
+accept:
+  take-off: [take_off]
+  cutback-frontside: [cutback, roundhouse_cutback]
+  roller: [re_entry, closeout_re_entry, top_turn, snap]
+  "360": [aerial]
+
+review:
+  max_clips: 200                # como mucho tantos clips en revisar.html
+  frame_width_px: 360           # ancho de la imagen de cada clip

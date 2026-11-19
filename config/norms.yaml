@@ -1,0 +1,36 @@
+# =============================================================================
+# SurfRead – Norma por maniobra y fase (R1)
+# =============================================================================
+# Para qué: juzgar C2 cuando no hay "trimming" del propio surfista con el que comparar
+# (modo clip: el clip entero es la maniobra). En modo ola completa la comparación con el
+# trimming manda y la norma queda como segunda opinión en traits.json (medidas.norma_*).
+#
+# Medidas (normalizadas por la longitud del tronco, hombros–caderas, para no depender del
+# tamaño del surfista en la imagen):
+#   cadera_min – altura mínima de las caderas sobre los tobillos en la ventana de la fase.
+#                ≤ bueno → buena_compresion · ≥ malo → cadera_alta_en_compresion.
+#
+# fuente: provisional = estimada a partir de config/coach.yaml (good_ratio 0,75 / bad_ratio 0,9)
+#   × una altura de trimming típica de ~1,4 troncos. Sustituir por la calculada con
+#   `uv run python scripts/build_norms.py out/<ola_propia> ...` sobre olas PROPIAS o con
+#   consentimiento (nunca con data/external/: ver CLAUDE.md).
+# =============================================================================
+
+version: 1
+fuente: provisional
+
+comun:                      # cualquier maniobra/fase sin entrada propia
+  compresion:
+    cadera_min: {bueno: 1.05, malo: 1.25}
+  aproximacion:
+    cadera_min: {bueno: 1.05, malo: 1.25}
+  despegue:
+    cadera_min: {bueno: 1.0, malo: 1.2}
+
+maniobras:
+  bottom_turn:
+    compresion:
+      cadera_min: {bueno: 1.0, malo: 1.2}
+  aereo:
+    aproximacion:
+      cadera_min: {bueno: 1.0, malo: 1.2}

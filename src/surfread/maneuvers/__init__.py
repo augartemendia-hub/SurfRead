@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 from surfread.maneuvers.merge import MergedManeuver, merge_labels, update_review_queue
-from surfread.maneuvers.rules import FloatArray, RideSignals, label_ride
+from surfread.maneuvers.rules import FloatArray, RideSignals, clip_maneuver, label_ride
 from surfread.maneuvers.vlm import VlmLabeller
 from surfread.pose import PoseResult
 from surfread.track import MainTrack, crop_frame
@@ -63,6 +63,7 @@ def ride_signals(
         torso=pose.signals["torso_angle"] if pose is not None else None,
         pose_valid=pose.valid if pose is not None else None,
         lean_back=lean_back(pose, sign) if pose is not None else None,
+        hip_height=pose.signals["hip_height"] if pose is not None else None,
     )
 
 
@@ -105,10 +106,16 @@ def run_maneuvers(
     pose: PoseResult | None,
     vlm: VlmLabeller | None,
     review_queue: Path | None,
+    clip: bool = False,
+    forced: str | None = None,
 ) -> ManeuverResult:
-    """Label the ride with rules (+ VLM), merge, and write ``maneuvers.json`` and key frames."""
+    """Label the ride with rules (+ VLM), merge, and write ``maneuvers.json`` and key frames.
+
+    ``clip``: the whole clip is one manoeuvre (R1); ``forced`` sets its type."""
     sig = ride_signals(info, main, wave, pose)
-    rule_items = label_ride(sig, rules_cfg)
+    rule_items = label_ride(sig, rules_cfg, clip)
+    if clip:
+        rule_items = [clip_maneuver(rule_items, sig, rules_cfg, forced)]
 
     # Key-frame crops (wave context around the surfer).
     kf = rules_cfg["key_frames"]

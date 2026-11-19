@@ -20,6 +20,10 @@ takeoff:
   window_s: 1.5                 # look at the start of the ride
   lying_torso_deg: 60           # torso this far from vertical = lying on the board
   standing_torso_deg: 35
+  max_lying_torso_deg: 120      # beyond this the body is inverted (turn/aerial), not lying
+  max_lying_hip_height: 0.5     # hips higher than this above the ankles (torso lengths) = crouching
+  max_start_s: 0.3              # lying must start this close to the start of the ride
+  min_lying_s: 0.2              # … and last at least this long (not a one-frame pose glitch)
 
 bottom_turn:
   min_lip: 1.2                  # must happen at least this far below the lip
@@ -106,3 +110,12 @@ key_frames:
   per_segment: 5                # frames sent to the VLM / shown in the report (3-5)
   context_scale: 4.0            # crop side = this × box height (show the wave around)
   size_px: 384
+
+clip:                           # R1 clip mode: the whole clip is one manoeuvre
+  # Label of the clip = first of these found by the rules (ties: widest turn).
+  # take_off goes before bottom_turn: a take-off clip often ends with the first bottom turn.
+  priority: [aerial, tube, floater, re_entry, closeout_re_entry, snap, top_turn,
+             roundhouse_cutback, cutback, carve, take_off, bottom_turn, fade, bombeo, turn, caida]
+  fallback: other               # nothing recognised
+  end_swing: 0.15               # the clip ends mid-turn: a last retrace this big closes it
+  min_forward_before_s: 0.3     # horizontal-reversal cutback: with-the-wave travel needed before

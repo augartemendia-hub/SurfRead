@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisar etiquetas HF</title>
+<style>
+:root { --bg:#f6f7f9; --card:#fff; --ink:#1d2433; --mute:#667085; --ok:#2e7d32; --bad:#c62828; --line:#e3e6eb; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#14161b; --card:#1d2027; --ink:#e7e9ee; --mute:#9aa3b2; --line:#2c3039; }
+}
+body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.4 system-ui,sans-serif; }
+header { position:sticky; top:0; z-index:2; background:var(--card); border-bottom:1px solid var(--line);
+  padding:12px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+header h1 { font-size:17px; margin:0 auto 0 0; }
+.warn { color:var(--bad); font-size:13px; width:100%; }
+main { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr)); gap:14px; padding:16px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.card.correcto { outline:3px solid var(--ok); }
+.card.etiqueta_mal { outline:3px solid var(--bad); }
+video { width:100%; display:block; background:#000; aspect-ratio:16/9; }
+.body { padding:10px 12px; display:grid; gap:6px; }
+.clip { font-size:12px; color:var(--mute); word-break:break-all; }
+.labels { display:flex; gap:12px; flex-wrap:wrap; }
+.sr b { color:var(--bad); }
+.meta { font-size:13px; color:var(--mute); }
+.btns { display:flex; gap:6px; flex-wrap:wrap; }
+button, select { font:inherit; padding:5px 9px; border-radius:7px; border:1px solid var(--line);
+  background:var(--bg); color:var(--ink); cursor:pointer; }
+button.primary { background:#1f6feb; color:#fff; border-color:#1f6feb; }
+</style></head><body>
+<header>
+  <h1>Revisar desacuerdos · {{ cards|length }} de {{ total }} clips</h1>
+  <span id="count"></span>
+  <button class="primary" id="dl">Descargar correcciones.csv</button>
+  <div class="warn">Solo uso interno (vídeos de terceros). Guarda el CSV en {{ target }}.</div>
+</header>
+<main>
+{% for c in cards %}
+<article class="card" data-clip="{{ c.clip }}" data-clase="{{ c.clase }}" data-pred="{{ c.pred }}">
+  <video controls preload="none" muted loop poster="{{ c.frame }}" src="{{ c.src }}"></video>
+  <div class="body">
+    <div class="clip">{{ c.clip }}</div>
+    <div class="labels">
+      <span>dataset: <b>{{ c.clase }}</b></span>
+      <span class="sr">SurfRead: <b>{{ c.pred }}</b>{% if c.candidates %} · candidatas: {{ c.candidates|join(' / ') }}{% endif %}</span>
+    </div>
+    <div class="meta">pose {{ c.pose }} · track {{ c.track }} · encontradas: {{ c.found|join(', ') or 'ninguna' }}</div>
+    <details><summary>por qué</summary><ul>{% for r in c.reasons %}<li>{{ r }}</li>{% endfor %}</ul></details>
+    <div class="btns">
+      <button data-v="correcto">Etiqueta del dataset correcta</button>
+      <button data-v="etiqueta_mal">Etiqueta mal →</button>
+      <select>{% for o in c.options %}<option value="{{ o }}">{{ o }}</option>{% endfor %}</select>
+    </div>
+  </div>
+</article>
+{% endfor %}
+</main>
+<script>
+const KEY = "surfread-hf-correcciones";
+let state = {{ initial|tojson }};
+try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  paint();
+}
+function paint() {
+  let n = 0;
+  document.querySelectorAll(".card").forEach(c => {
+    const s = state[c.dataset.clip];
+    c.classList.remove("correcto", "etiqueta_mal");
+    if (s && s.veredicto) {
+      c.classList.add(s.veredicto); n++;
+      if (s.clase_correcta) c.querySelector("select").value = s.clase_correcta;
+    }
+  });
+  document.getElementById("count").textContent = n + " revisados";
+}
+document.querySelectorAll(".card").forEach(c => {
+  const sel = c.querySelector("select");
+  c.querySelectorAll("button").forEach(b => b.onclick = () => {
+    state[c.dataset.clip] = {
+      veredicto: b.dataset.v,
+      clase_correcta: b.dataset.v === "etiqueta_mal" ? sel.value : "",
+      clase_dataset: c.dataset.clase, pred: c.dataset.pred,
+    };
+    save();
+  });
+  sel.onchange = () => {
+    const s = state[c.dataset.clip];
+    if (s && s.veredicto === "etiqueta_mal") { s.clase_correcta = sel.value; save(); }
+  };
+});
+document.getElementById("dl").onclick = () => {
+  const q = v => '"' + String(v || "").replace(/"/g, '""') + '"';
+  const rows = [["clip", "clase_dataset", "veredicto", "clase_correcta", "pred_surfread"].join(",")];
+  for (const [k, s] of Object.entries(state)) {
+    if (s.veredicto) rows.push([k, s.clase_dataset, s.veredicto, s.clase_correcta, s.pred].map(q).join(","));
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([rows.join("\n") + "\n"], { type: "text/csv" }));
+  a.download = "correcciones.csv";
+  a.click();
+};
+paint();
+</script>
+</body></html>

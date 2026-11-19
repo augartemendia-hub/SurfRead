@@ -239,3 +239,12 @@ def test_layback_needs_a_sustained_lean() -> None:
     assert _sustained_max(spike, 3) < 0.6
     assert _sustained_max(held, 3) >= 0.6
     assert np.isnan(_sustained_max(np.array([np.nan, 0.9, np.nan]), 2))
+
+
+def test_zigzag_closes_the_last_turn_at_the_end_of_a_clip() -> None:
+    from surfread.maneuvers.rules import zigzag
+
+    climb = np.array([3.4, 2.8, 2.1, 1.4, 0.8, 0.4, 0.45, 0.6, 0.7])  # up to the lip, clip ends
+    assert zigzag(climb, 0.8) == []
+    assert zigzag(climb, 0.8, end_swing=0.25) == [(5, "min")]
+    assert zigzag(climb, 0.8, end_swing=0.5) == []

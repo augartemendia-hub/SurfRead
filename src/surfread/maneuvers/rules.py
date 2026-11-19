@@ -55,6 +55,7 @@ class RideSignals:
     pose_valid: npt.NDArray[np.bool_] | None = None
     face: FloatArray | None = None  # unbroken wave face share around the surfer (lip reliability)
     lean_back: FloatArray | None = None  # torso tilt against the travel direction (-1..1), pose
+    hip_height: FloatArray | None = None  # hips above ankles (torso lengths), pose
 
     @property
     def t(self) -> FloatArray:
@@ -95,12 +96,14 @@ def wave_velocities(sig: RideSignals, cfg: dict[str, Any]) -> tuple[FloatArray, 
     return gaussian_smooth(along, sigma), gaussian_smooth(up, sigma)
 
 
-def zigzag(x: FloatArray, swing: float) -> list[tuple[int, str]]:
+def zigzag(x: FloatArray, swing: float, end_swing: float | None = None) -> list[tuple[int, str]]:
     """Alternating extrema of ``x`` whose swings exceed ``swing``.
 
     Returns ``(index, "max" | "min")``; NaNs are skipped. An extreme is confirmed
     once the series has retraced by ``swing`` from it. The very first sample is never
-    reported (we cannot know it was a turning point).
+    reported (we cannot know it was a turning point). ``end_swing`` (clip mode): the
+    series ends mid-manoeuvre, so the last tracked extreme is also confirmed if it has
+    retraced at least this much by the end.
     """
     idx = np.nonzero(np.isfinite(x))[0]
     if idx.size < 3:
@@ -134,6 +137,17 @@ def zigzag(x: FloatArray, swing: float) -> list[tuple[int, str]]:
             elif v - x[lo] >= swing:
                 out.append((lo, "min"))
                 trend, hi = 1, i
+    if end_swing is not None:
+        last = float(x[int(idx[-1])])
+        if trend == 0:  # one long move in the clip, e.g. all the way up to the lip
+            if x[first] - x[lo] >= swing:
+                trend = -1
+            elif x[hi] - x[first] >= swing:
+                trend = 1
+        if trend == 1 and hi != int(idx[-1]) and x[hi] - last >= end_swing:
+            out.append((hi, "max"))
+        elif trend == -1 and lo != int(idx[-1]) and last - x[lo] >= end_swing:
+            out.append((lo, "min"))
     return out
 
 
@@ -174,8 +188,10 @@ def _segment_bounds(
     return lo, hi
 
 
-def segment_turns(sig: RideSignals, cfg: dict[str, Any]) -> list[Maneuver]:
-    """Find turns (vertical heading reversals) and measure their features."""
+def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> list[Maneuver]:
+    """Find turns (vertical heading reversals) and measure their features.
+
+    ``clip``: the series may end mid-turn (``clip.end_swing`` closes the last one)."""
     seg = cfg["segmentation"]
     fps = sig.fps if sig.fps > 0 else 1.0
     lip = gaussian_smooth(_fill_nan(sig.lip), float(cfg["signals"]["smooth_sigma_frames"]))
@@ -187,7 +203,8 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any]) -> list[Maneuver]:
     rate = np.abs(np.degrees(np.gradient(np.unwrap(np.radians(heading))))) * fps
     rate[speed < min_speed] = 0.0
 
-    ext = zigzag(lip, float(seg["min_vertical_swing"]))
+    end_swing = float(cfg["clip"]["end_swing"]) if clip else None
+    ext = zigzag(lip, float(seg["min_vertical_swing"]), end_swing)
     n = len(lip)
     max_half = max(1, round(float(seg["max_half_duration_s"]) * fps))
     win = max(1, round(float(seg["heading_window_s"]) * fps))
@@ -455,8 +472,25 @@ def detect_takeoff(sig: RideSignals, cfg: dict[str, Any]) -> Maneuver | None:
     fps = sig.fps if sig.fps > 0 else 1.0
     n = min(len(sig.torso), max(2, round(float(c["window_s"]) * fps)))
     tor = sig.torso[:n]
-    lying = np.nonzero(tor >= float(c["lying_torso_deg"]))[0]
+    with np.errstate(invalid="ignore"):
+        # Lying = torso near horizontal; an inverted torso (a turn, an aerial) is not lying.
+        is_lying = (tor >= float(c["lying_torso_deg"])) & (tor <= float(c["max_lying_torso_deg"]))
+        if sig.hip_height is not None:
+            # A deep crouch also has a flat torso, but the hips stay well above the feet.
+            hh = sig.hip_height[:n]
+            is_lying &= ~(hh > float(c["max_lying_hip_height"]))
+    lying = np.nonzero(is_lying)[0]
     if lying.size == 0:
+        return None
+    # Paddling happens at the very start of the ride (of the posed part: a lying surfer is
+    # often too small or flat for the first pose frames) and lasts a moment.
+    posed = np.nonzero(np.isfinite(tor))[0]
+    if lying[0] - posed[0] > round(float(c["max_start_s"]) * fps):
+        return None
+    run = 0
+    while lying[0] + run < len(is_lying) and is_lying[lying[0] + run]:
+        run += 1
+    if run < max(1, round(float(c["min_lying_s"]) * fps)):
         return None
     after = np.nonzero(tor[lying[0] :] <= float(c["standing_torso_deg"]))[0]
     if after.size == 0:
@@ -650,19 +684,26 @@ def mark_closeout(turns: list[Maneuver], sig: RideSignals, cfg: dict[str, Any]) 
         )
 
 
-def label_ride(sig: RideSignals, cfg: dict[str, Any]) -> list[Maneuver]:
-    """Full rule labelling of a ride, sorted by start time."""
-    turns = [label_turn(m, cfg) for m in segment_turns(sig, cfg)]
+def label_ride(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> list[Maneuver]:
+    """Full rule labelling of a ride (or of a short clip), sorted by start time."""
+    turns = [label_turn(m, cfg) for m in segment_turns(sig, cfg, clip)]
     to = detect_takeoff(sig, cfg)
     if to is not None:
         turns = [m for m in turns if m.start > to.end]
-    fade = detect_fade(sig, to.end if to is not None else None, cfg)
+    # A clip starts mid-ride: reverse travel there is a cutback, unless the clip shows the take-off.
+    fade = (
+        None if (clip and to is None) else detect_fade(sig, to.end if to is not None else None, cfg)
+    )
     if fade is not None:
         # A "cutback" right at the start of the ride is the fade itself.
         turns = [m for m in turns if not (m.label == "cutback" and m.start <= fade.end)]
     mark_closeout(turns, sig, cfg)
     out = list(turns)
     out += [x for x in (to, fade, detect_wipeout(sig, cfg)) if x is not None]
+    if clip and to is None:  # after a take-off, reverse travel is the fade
+        rv = detect_reversal(sig, turns, cfg)
+        if rv is not None:
+            out.append(rv)
     out += detect_pumping(sig, turns, cfg)
     out += detect_tubes(sig, cfg)
     out.sort(key=lambda m: m.start)
@@ -670,3 +711,90 @@ def label_ride(sig: RideSignals, cfg: dict[str, Any]) -> list[Maneuver]:
     for m in out:
         m.key_frames = key_frames(m.start, m.peak, m.end, n_kf)
     return out
+
+
+def detect_reversal(
+    sig: RideSignals, turns: list[Maneuver], cfg: dict[str, Any]
+) -> Maneuver | None:
+    """Clip mode: a cutback seen only as a horizontal reversal.
+
+    Short clips often lack a usable lip (close framing, no horizon), so the vertical
+    zig-zag finds no turn. If the surfer first travels with the wave and then back
+    against it for ``cutback.min_reverse_s`` (and no turn already covers it), that is
+    a cutback."""
+    c, cc = cfg["cutback"], cfg["clip"]
+    fps = sig.fps if sig.fps > 0 else 1.0
+    along, _up = wave_velocities(sig, cfg)
+    rev = along <= -float(c["min_reverse_speed"])
+    fwd = along >= float(c["min_reverse_speed"])
+    need = max(1, round(float(c["min_reverse_s"]) * fps))
+    before = max(1, round(float(cc["min_forward_before_s"]) * fps))
+    k = 0
+    while k < len(rev):
+        if not rev[k]:
+            k += 1
+            continue
+        j = k
+        while j < len(rev) and rev[j]:
+            j += 1
+        if j - k >= need and int(fwd[:k].sum()) >= before:
+            lo, hi = k, j - 1
+            if any(m.start <= sig.frames[hi] and m.end >= sig.frames[lo] and m.label != "turn"
+                   for m in turns):  # fmt: skip
+                return None
+            dur = (hi - lo + 1) / fps
+            feats = {"t_start": float(sig.t[lo]), "t_end": float(sig.t[hi]), "duration_s": dur,
+                     "reverse_s": dur}  # fmt: skip
+            mid = int(sig.frames[(lo + hi) // 2])
+            m = Maneuver("cutback", "span", int(sig.frames[lo]), mid, int(sig.frames[hi]), feats)
+            m.reasons.append(
+                f"travels with the wave, then back against it for {_f(dur)} s "
+                f"(≥ {c['min_reverse_s']}): horizontal reversal (no lip-based turn)"
+            )
+            return m
+        k = j
+    return None
+
+
+def clip_maneuver(
+    items: list[Maneuver], sig: RideSignals, cfg: dict[str, Any], forced: str | None = None
+) -> Maneuver:
+    """Clip mode (R1): the whole clip is ONE manoeuvre.
+
+    The type is the forced label, or the highest-priority label found by
+    :func:`label_ride` (``clip.priority`` in ``config/rules.yaml``). The segment spans
+    the whole track; the peak is the chosen item's peak (else the middle frame).
+    """
+    first, last = int(sig.frames[0]), int(sig.frames[-1])
+    found = [m.label for m in items]
+    if forced is not None:
+        if forced not in LABELS:
+            raise ValueError(f"unknown manoeuvre {forced!r}; one of {sorted(LABELS)}")
+        best = next((m for m in items if m.label == forced), None)
+        label, why = forced, f"clip mode: type forced with --maneuver ({forced})"
+    else:
+        prio: list[str] = list(cfg["clip"]["priority"])
+        rank = {lab: k for k, lab in enumerate(prio)}
+        ranked = sorted(
+            (m for m in items if m.label in rank),
+            key=lambda m: (rank[m.label], -m.features.get("turn_angle_deg", 0.0)),
+        )
+        best = ranked[0] if ranked else None
+        label = best.label if best is not None else str(cfg["clip"]["fallback"])
+        why = (
+            f"clip mode: {label} has the highest priority among [{', '.join(found)}]"
+            if best is not None
+            else f"clip mode: nothing recognised in the clip → {label}"
+        )
+    peak = best.peak if best is not None else int(sig.frames[len(sig.frames) // 2])
+    m = Maneuver(label, best.kind if best is not None else "span", first, peak, last)
+    if best is not None:
+        m.features = dict(best.features)
+        m.reasons = list(best.reasons)
+        m.attrs = list(best.attrs)
+        m.candidates = list(best.candidates) if forced is None else []
+    m.features["clip_found"] = float(len(found))
+    m.reasons.insert(0, why)
+    n_kf = max(1, int(cfg["key_frames"]["per_segment"]))
+    m.key_frames = key_frames(m.start, m.peak, m.end, n_kf)
+    return m

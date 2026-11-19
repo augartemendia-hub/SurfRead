@@ -73,6 +73,9 @@ class TraitContext:
     fps: float
     cfg: dict[str, Any]
     n_pumps: float = 0.0
+    norms: dict[str, Any] | None = None  # config/norms.yaml (R1)
+    maniobra: str = "otra"  # coach manoeuvre of the sequence being judged
+    fase: str = ""  # phase being judged
 
     @property
     def start(self) -> int:
@@ -179,6 +182,20 @@ def _lead_consistency(ctx: TraitContext, sl: slice, front: str, rear: str) -> fl
 # --------------------------------------------------------------------------- groups
 
 
+def norm_for(
+    norms: dict[str, Any] | None, maniobra: str, fase: str, medida: str
+) -> tuple[float, float] | None:
+    """(bueno, malo) of ``medida`` for this manoeuvre and phase from ``config/norms.yaml``:
+    the manoeuvre's own entry, else ``comun``; None if there is none."""
+    if not norms:
+        return None
+    for table in ((norms.get("maniobras") or {}).get(maniobra) or {}, norms.get("comun") or {}):
+        entry = (table.get(fase) or {}).get(medida)
+        if entry:
+            return float(entry["bueno"]), float(entry["malo"])
+    return None
+
+
 def judge_compresion(ctx: TraitContext, sl: slice) -> Trait:
     why = unreliable_pose(ctx, sl, arms=False)
     if why is not None:
@@ -188,12 +205,28 @@ def judge_compresion(ctx: TraitContext, sl: slice) -> Trait:
     cov = float(ok.mean()) if ok.size else 0.0
     if cov < float(ctx.cfg["traits"]["min_coverage"]):
         return _not_eval("compresion", "caderas o tobillos poco visibles")
+    hip_min = float(np.nanmin(ctx.pose.signals["hip_height"][sl][ok]))
+    norm = norm_for(ctx.norms, ctx.maniobra, ctx.fase, "cadera_min")
+    m: dict[str, float] = {"cadera_min": round(hip_min, 3)}
+    if norm is not None:
+        m.update(norma_bueno=norm[0], norma_malo=norm[1])
+        m["norma_veredicto"] = 1.0 if hip_min <= norm[0] else (-1.0 if hip_min >= norm[1] else 0.0)
     if not (math.isfinite(ctx.baseline_hip) and ctx.baseline_hip > 0):
-        return _not_eval("compresion", "sin referencia de deslizamiento")
-    hip = ctx.pose.signals["hip_height"][sl][ok]
-    ratio = float(np.nanmin(hip)) / ctx.baseline_hip
+        # No trimming of this rider to compare with (clip mode): use the norm.
+        if norm is None:
+            return _not_eval("compresion", "sin referencia de deslizamiento ni norma")
+        nb, nm = norm
+        span = float(g["norm_span"])
+        if hip_min <= nb:
+            return _tag("compresion", "buena_compresion", cov, hip_min, nb, span, g["max_conf"], m)
+        if hip_min >= nm:
+            return _tag(
+                "compresion", "cadera_alta_en_compresion", cov, hip_min, nm, span, g["max_conf"], m
+            )
+        return Trait("compresion", "", 0.0, "intermedio (norma)", m)
+    ratio = hip_min / ctx.baseline_hip
     good, bad = float(g["good_ratio"]), float(g["bad_ratio"])
-    m = {"ratio_cadera": round(ratio, 3)}
+    m["ratio_cadera"] = round(ratio, 3)
     if ratio <= good:
         return _tag("compresion", "buena_compresion", cov, ratio, good, 0.2, g["max_conf"], m)
     if ratio >= bad:
@@ -433,6 +466,7 @@ def judge_phase(
     keyframes)."""
     tc = ctx.cfg["traits"]
     groups: list[str] = list(tc["phase_groups"].get(phase.nombre, []))
+    ctx.fase = phase.nombre
     half = max(1, round(float(tc["window_s"]) * ctx.fps))
     k = phase.keyframe - ctx.start
     lo = max(phase.start - ctx.start, k - half)
@@ -475,8 +509,11 @@ def run_traits(
     baseline_hip: float,
     travel_sign: float,
     fps: float,
+    norms: dict[str, Any] | None = None,
 ) -> TraitsResult:
-    """Judge every phase of every sequence and write ``traits.json``."""
+    """Judge every phase of every sequence and write ``traits.json``.
+
+    ``baseline_hip`` NaN (clip mode) → compression is judged against ``norms``."""
     by_phase: dict[tuple[int, int], list[Trait]] = {}
     if pose is None:
         for s in phases.sequences:
@@ -484,8 +521,11 @@ def run_traits(
                 groups = cfg["traits"]["phase_groups"].get(p.nombre, [])
                 by_phase[(s.index, p.numero)] = [_not_eval(gname, "sin pose") for gname in groups]
     else:
-        ctx = TraitContext(pose, sig, baseline_hip, pose.stance.label, travel_sign, fps, cfg)
+        ctx = TraitContext(
+            pose, sig, baseline_hip, pose.stance.label, travel_sign, fps, cfg, norms=norms
+        )
         for s in phases.sequences:
+            ctx.maniobra = s.maniobra
             for i, p in enumerate(s.phases):
                 prev = s.phases[i - 1] if i > 0 else None
                 nxt = s.phases[i + 1] if i + 1 < len(s.phases) else None

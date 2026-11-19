@@ -16,6 +16,7 @@ from surfread.coach.templates import template_analyses, write_coach_json
 from surfread.coach.traits import run_traits
 from surfread.config import load_config, resolve_repo_path
 from surfread.maneuvers import ManeuverResult, describe_context, ride_signals, run_maneuvers
+from surfread.maneuvers.rules import LABELS
 from surfread.maneuvers.vlm import make_vlm
 from surfread.phases import run_phases
 from surfread.pose import PoseResult, make_pose_backend, run_pose
@@ -92,6 +93,19 @@ def build_parser() -> argparse.ArgumentParser:
         help="Write the coach analysis with the VLM instead of the consejos table "
         "(default: analyst.use_vlm in config/coach.yaml, off).",
     )
+    analyze.add_argument(
+        "--mode",
+        choices=["ride", "clip"],
+        default="ride",
+        help="ride = a whole wave (default); clip = the clip is ONE manoeuvre (R1): M4 only "
+        "picks its type and C2 compares with config/norms.yaml instead of the trimming.",
+    )
+    analyze.add_argument(
+        "--maneuver",
+        choices=sorted(LABELS),
+        default=None,
+        help="Clip mode: force the manoeuvre type instead of letting the rules decide.",
+    )
     return parser
 
 
@@ -103,8 +117,14 @@ def cmd_analyze(
     vlm: str | None = None,
     maneuver_vlm: str | None = None,
     coach_vlm: str | None = None,
+    mode: str = "ride",
+    maneuver: str | None = None,
 ) -> int:
     """Run the analysis pipeline on ``video`` and write the report to ``out``."""
+    if maneuver is not None and mode != "clip":
+        print("error: --maneuver needs --mode clip", file=sys.stderr)
+        return 2
+    clip = mode == "clip"
     try:
         info = probe(video)
         cfg = load_config("tracking")
@@ -116,6 +136,7 @@ def cmd_analyze(
         tech_cfg = load_config("technique")
         report_cfg = load_config("report")
         coach_cfg = load_config("coach")
+        norms = load_config("norms")
         vlm_labeller = make_vlm(vlm_cfg, vlm)
         # The blob detector only exists for the synthetic clip: use its ground-truth pose.
         pose_choice = pose or ("synthetic" if backend.name == "blob" else None)
@@ -141,6 +162,7 @@ def cmd_analyze(
         man_result = run_maneuvers(
             info, out, rules_cfg, vlm_cfg, tracking.main, wave_result, pose_result,
             vlm_labeller if use_maneuver_vlm(vlm_cfg, maneuver_vlm) else None, queue,
+            clip=clip, forced=maneuver,
         )  # fmt: skip
         if man_result.n_review:
             print(f"{man_result.n_review} manoeuvre(s) need review: {queue}", file=sys.stderr)
@@ -149,15 +171,16 @@ def cmd_analyze(
                 info, out, coach_cfg, rules_cfg, tracking.main, wave_result, pose_result, man_result
             )
             segments = [(it.rule.start, it.rule.end) for it in man_result.items]
+            # Clip mode has no trimming of the rider: C2 uses config/norms.yaml instead.
             base_hip = (
                 baseline_metrics(pose_result, segments)["hip_height"]
-                if pose_result is not None
+                if pose_result is not None and not clip
                 else float("nan")
             )
             traits_result = run_traits(
                 out, coach_cfg, phase_result, pose_result, phase_result.signals, base_hip,
                 ride_signals(info, tracking.main, wave_result, pose_result).travel_sign,
-                info.fps or 25.0,
+                info.fps or 25.0, norms,
             )  # fmt: skip
             templates = template_analyses(phase_result, traits_result, wave_result.side, coach_cfg)
             client = (
@@ -216,6 +239,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.vlm,
             args.maneuver_vlm,
             args.coach_vlm,
+            args.mode,
+            args.maneuver,
         )
     return 1  # pragma: no cover
 

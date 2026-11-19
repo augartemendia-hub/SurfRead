@@ -6,7 +6,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from dotenv import load_dotenv
 
@@ -26,6 +26,28 @@ from surfread.technique import TechniqueResult, TipWriter, baseline_metrics, run
 from surfread.track import make_backend, run_tracking
 from surfread.video import probe
 from surfread.wave import WaveResult, run_wave
+
+
+def _switch(raw: object, what: str) -> bool:
+    """An on/off config value (YAML reads a bare ``on``/``off`` as a bool)."""
+    if isinstance(raw, bool):
+        return raw
+    mode = str(raw).lower()
+    if mode not in ("on", "off", "true", "false"):
+        raise ValueError(f"Unknown {what} mode: {raw!r}")
+    return mode in ("on", "true")
+
+
+def use_maneuver_vlm(vlm_cfg: dict[str, Any], choice: str | None = None) -> bool:
+    """Whether M4 also asks the VLM to confirm manoeuvre labels (default: off, rules only)."""
+    raw = choice if choice is not None else vlm_cfg.get("maneuvers", False)
+    return _switch(raw, "manoeuvre VLM")
+
+
+def use_coach_vlm(coach_cfg: dict[str, Any], choice: str | None = None) -> bool:
+    """Whether the C3 analyst asks the VLM (default: off, consejos table only)."""
+    raw = choice if choice is not None else coach_cfg.get("analyst", {}).get("use_vlm", False)
+    return _switch(raw, "coach VLM")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -56,6 +78,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="Vision-language manoeuvre labelling via the Anthropic API "
         "(default: config/vlm.yaml; auto = only if ANTHROPIC_API_KEY is set).",
     )
+    analyze.add_argument(
+        "--maneuver-vlm",
+        choices=["on", "off"],
+        default=None,
+        help="Also confirm manoeuvre labels (M4) with the VLM "
+        "(default: `maneuvers` in config/vlm.yaml, off = geometric rules only).",
+    )
+    analyze.add_argument(
+        "--coach-vlm",
+        choices=["on", "off"],
+        default=None,
+        help="Write the coach analysis with the VLM instead of the consejos table "
+        "(default: analyst.use_vlm in config/coach.yaml, off).",
+    )
     return parser
 
 
@@ -65,6 +101,8 @@ def cmd_analyze(
     detector: str | None = None,
     pose: str | None = None,
     vlm: str | None = None,
+    maneuver_vlm: str | None = None,
+    coach_vlm: str | None = None,
 ) -> int:
     """Run the analysis pipeline on ``video`` and write the report to ``out``."""
     try:
@@ -102,7 +140,7 @@ def cmd_analyze(
         queue = resolve_repo_path(str(vlm_cfg["merge"]["review_queue"]))
         man_result = run_maneuvers(
             info, out, rules_cfg, vlm_cfg, tracking.main, wave_result, pose_result,
-            vlm_labeller, queue,
+            vlm_labeller if use_maneuver_vlm(vlm_cfg, maneuver_vlm) else None, queue,
         )  # fmt: skip
         if man_result.n_review:
             print(f"{man_result.n_review} manoeuvre(s) need review: {queue}", file=sys.stderr)
@@ -123,7 +161,9 @@ def cmd_analyze(
             )  # fmt: skip
             templates = template_analyses(phase_result, traits_result, wave_result.side, coach_cfg)
             client = (
-                cast(JsonRequester, vlm_labeller) if hasattr(vlm_labeller, "request_json") else None
+                cast(JsonRequester, vlm_labeller)
+                if hasattr(vlm_labeller, "request_json") and use_coach_vlm(coach_cfg, coach_vlm)
+                else None
             )
             analyst = run_analyst(
                 info, coach_cfg, tracking.main, phase_result, traits_result, templates, client,
@@ -168,7 +208,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     load_dotenv()
     args = build_parser().parse_args(argv)
     if args.command == "analyze":
-        return cmd_analyze(args.video, args.out, args.detector, args.pose, args.vlm)
+        return cmd_analyze(
+            args.video,
+            args.out,
+            args.detector,
+            args.pose,
+            args.vlm,
+            args.maneuver_vlm,
+            args.coach_vlm,
+        )
     return 1  # pragma: no cover
 
 

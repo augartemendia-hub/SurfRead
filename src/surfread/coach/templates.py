@@ -1,5 +1,7 @@
 """Template mode: build the analysis JSON (``config/schemas/analisis.schema.json``) from
-the C1 phases and C2 traits, with Spanish phrases from ``config/coach.yaml``.
+the C1 phases and C2 traits, with Spanish phrases from ``config/knowledge/consejos.yaml``
+(per manoeuvre, phase and side; see :mod:`surfread.coach.consejos`) on top of the generic
+ones in ``config/coach.yaml``.
 
 Used directly before the VLM analyst exists (C4) and as its fallback afterwards (C3).
 Rules:
@@ -9,7 +11,7 @@ Rules:
   gets a neutral "bien";
 - the drawings are the headline's only (at most three);
 - the summary lists up to three strengths, ONE key to improve (the most confident
-  problem) and an exercise;
+  problem of the earliest phase, then the most confident) and an exercise;
 - no digits anywhere in the user-facing text (checked by :func:`assert_no_numbers`).
 """
 
@@ -22,6 +24,7 @@ from typing import Any
 
 import jsonschema
 
+from surfread.coach.consejos import phase_ideal, phase_rank, resolve_tag
 from surfread.coach.traits import NO_EVALUABLE, Trait, TraitsResult
 from surfread.config import REPO_ROOT
 from surfread.phases import PhaseResult, Sequence
@@ -78,7 +81,14 @@ def no_evaluable_text(reasons: list[str], cfg: dict[str, Any]) -> str:
 
 
 def phase_entry(
-    numero: int, nombre: str, keyframe: int, traits: list[Trait], cfg: dict[str, Any]
+    numero: int,
+    nombre: str,
+    keyframe: int,
+    traits: list[Trait],
+    cfg: dict[str, Any],
+    maniobra: str | None = None,
+    side: str | None = None,
+    seed: int = 0,
 ) -> dict[str, Any]:
     """One ``fases[]`` element from the traits of that phase."""
     tc = cfg["templates"]
@@ -90,7 +100,7 @@ def phase_entry(
     )
     entry: dict[str, Any] = {"numero": numero, "nombre": nombre, "fotograma_clave": int(keyframe)}
     if shown:
-        head = tags[shown[0].etiqueta]
+        head = resolve_tag(shown[0].etiqueta, nombre, maniobra, side, cfg, seed)
         entry.update(
             titulo=head["titulo"], veredicto=head["veredicto"], explicacion=head["explicacion"]
         )
@@ -109,10 +119,14 @@ def phase_entry(
             dibujar=[],
         )
         return entry
+    ideal = phase_ideal(nombre, maniobra, cfg)
+    nothing = str(tc["nothing_to_fix"]["explicacion"])
     entry.update(
         titulo=nice.upper()[:30],
         veredicto="bien",
-        explicacion=tc["nothing_to_fix"]["explicacion"],
+        explicacion=f"{nothing} Lo que se busca aquí: {ideal[0].lower()}{ideal[1:]}"
+        if ideal
+        else nothing,
         dibujar=[{"tipo": "esqueleto", "parte": "cuerpo_completo", "color": "blanco"}],
     )
     return entry
@@ -124,42 +138,49 @@ def sequence_analysis(
     """Full schema-valid analysis of one sequence in template mode."""
     tc = cfg["templates"]
     tags = tc["tags"]
+
+    def seed(numero: int) -> int:
+        return seq.index * 7 + numero
+
     fases = [
         phase_entry(
-            p.numero, p.nombre, p.keyframe, traits.by_phase.get((seq.index, p.numero), []), cfg
+            p.numero,
+            p.nombre,
+            p.keyframe,
+            traits.by_phase.get((seq.index, p.numero), []),
+            cfg,
+            seq.maniobra,
+            side,
+            seed(p.numero),
         )
         for p in seq.phases
     ]
     min_conf = float(tc["min_conf_show"])
+    # (phase, trait, resolved texts) for every shown tag of the sequence
     seen = [
-        t
+        (p, t, resolve_tag(t.etiqueta, p.nombre, seq.maniobra, side, cfg, seed(p.numero)))
         for p in seq.phases
         for t in traits.by_phase.get((seq.index, p.numero), [])
         if t.etiqueta in tags and t.confianza >= min_conf
     ]
     good = sorted(
-        (t for t in seen if tags[t.etiqueta]["veredicto"] == "bien"),
-        key=lambda t: t.confianza,
+        (x for x in seen if x[2].get("veredicto") == "bien"),
+        key=lambda x: x[1].confianza,
         reverse=True,
     )
     bad = sorted(
-        (t for t in seen if tags[t.etiqueta]["veredicto"] != "bien"),
-        key=lambda t: t.confianza,
-        reverse=True,
+        (x for x in seen if x[2].get("veredicto") != "bien" and x[2].get("como_mejorar")),
+        key=lambda x: (phase_rank(x[0].nombre, cfg), x[0].numero, -x[1].confianza),
     )
     strengths: list[str] = []
-    for t in good:
-        text = str(tags[t.etiqueta].get("bien", ""))
+    for _p, _t, texts in good:
+        text = str(texts.get("bien", ""))
         if text and text not in strengths:
             strengths.append(text)
     resumen: dict[str, Any] = {
         "lo_que_haces_bien": strengths[:3] or [str(tc["default_strength"])],
-        "clave_para_mejorar": str(tags[bad[0].etiqueta]["como_mejorar"])
-        if bad
-        else str(tc["default_key"]),
-        "ejercicio_proxima_sesion": str(
-            tags[bad[0].etiqueta].get("ejercicio", tc["default_exercise"])
-        )
+        "clave_para_mejorar": str(bad[0][2]["como_mejorar"]) if bad else str(tc["default_key"]),
+        "ejercicio_proxima_sesion": str(bad[0][2].get("ejercicio", tc["default_exercise"]))
         if bad
         else str(tc["default_exercise"]),
     }

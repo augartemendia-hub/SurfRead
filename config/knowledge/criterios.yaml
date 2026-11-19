@@ -1,0 +1,805 @@
+# =============================================================================
+# SurfRead – Base de conocimiento de técnica y biomecánica (criterios.yaml)
+# =============================================================================
+# Qué es: el catálogo de rasgos críticos por maniobra y fase que usa el modo Coach.
+#   - C2 (traits.py) usa `etiquetas` para saber QUÉ detectar y CÓMO (señales de pose).
+#   - C3 (analyst.py) recibe solo las fichas de la maniobra analizada como contexto,
+#     para que las explicaciones se apoyen en criterios contrastados.
+#   - El informe usa `fuentes` para el apartado "por qué".
+#
+# Reglas de este archivo:
+#   - Textos redactados con palabras propias (no se copia texto de libros ni vídeos).
+#   - NINGÚN número visible para el usuario. Los umbrales internos viven en
+#     config/coach.yaml y se referencian aquí por nombre (`umbral:`).
+#   - Cada criterio indica su nivel de evidencia (ver `niveles_evidencia`). Si no hay
+#     estudio que lo respalde, se dice. No inventar respaldo científico.
+#   - Lados: frontside (de cara a la ola) / backside (de espaldas). "Delantero" y
+#     "trasero" se resuelven con el stance detectado (regular/goofy) en pose.py.
+#   - Todo se mide en 2D (plano de imagen, una cámara): las rotaciones y la
+#     "profundidad" son aproximaciones; por eso cada etiqueta tiene `fiabilidad_2d`.
+# =============================================================================
+
+version: 1
+idioma: es
+
+niveles_evidencia:
+  ciencia: "Respaldado por un estudio publicado sobre surf (ver fuente)."
+  ciencia_indirecta: "Respaldado por estudios de surf en tierra/simulación o de otros aspectos (p. ej. remada) que apuntan en la misma dirección."
+  principio: "Principio de mecánica general (equilibrio, fuerza centrípeta, absorción de impacto) aplicado al surf; no medido específicamente en surf."
+  coaching: "Consenso de entrenadores y videoanálisis expertos; sin validación científica específica."
+  pendiente: "Criterio por completar tras revisar la fuente original (no usar como respaldo hasta entonces)."
+
+# -----------------------------------------------------------------------------
+# FUENTES
+# -----------------------------------------------------------------------------
+fuentes:
+  vandersandt2026:
+    ref: "Van Der Sandt M.J., Costa M.J. et al. (2026). Biomechanical Perspectives on Surfing Performance: A Scoping Review. Biomechanics 6(2):36. doi:10.3390/biomechanics6020036"
+    uso: "Mapa de la evidencia: remada, pop-up, aéreos, tronco, bottom turn frontside. Señala que faltan estudios por fases."
+  whitting2024:
+    ref: "Whitting J.W., Brinsmead R., Forsyth J.R., Hollier J., Crowley-McHattan Z.J. (2024). A Qualitative Analysis to Determine the Critical Features of a Frontside Bottom Turn in Professional Surfing. Scand J Med Sci Sports 34(11):e14755. doi:10.1111/sms.14755"
+    uso: "Lista de 47 rasgos críticos potenciales del bottom turn frontside (WSL J-Bay 2017) y su relación con la maniobra siguiente (cutback vs top turn)."
+    nota: "PENDIENTE: extraer del artículo la lista de rasgos y cuáles resultaron significativos; sustituir criterios 'coaching' del bottom turn por los validados."
+  forsyth2018:
+    ref: "Forsyth J.R. et al. (2018). Estudio de éxito/fracaso de aterrizajes de aéreos en competición (citado en Van Der Sandt 2026)."
+    uso: "Aterrizar sobre el centro de la tabla y con el tobillo delantero en dorsiflexión se asocia a aterrizajes con éxito."
+  forsyth2020_far:
+    ref: "Forsyth J.R. et al. (2020). Aterrizaje de frontside air vs frontside air reverse (citado en Van Der Sandt 2026)."
+    uso: "En el air reverse, menos rango de movimiento en tobillo delantero, rodilla y cadera al aterrizar, y menor tasa de éxito."
+  forsyth2021_movilidad:
+    ref: "Forsyth J.R., Tsai M.C. et al. (2021). Movilidad y aterrizaje de aéreos (citado en Van Der Sandt 2026)."
+    uso: "Más dorsiflexión del tobillo delantero y movilidad de extensores de cadera de la pierna trasera se asocian a aterrizajes más seguros."
+  forsyth2021_carga:
+    ref: "Forsyth J.R., Richards C.J., Tsai M.C., Whitting J.W., Riddiford-Harland D.L., Sheppard J.M., Steele J.R. (2021). Rate of loading, but not lower limb kinematics or muscle activity, is moderated by limb and aerial variation when surfers land aerials. J Sports Sci 39(15):1780-1788. doi:10.1080/02640414.2021.1898167"
+    uso: "La pierna trasera recibe más tasa de carga al aterrizar: los surfistas la 'estampan' en lugar de colocarla con control."
+  forsyth2020_skills:
+    ref: "Forsyth J.R., Riddiford-Harland D.L., Whitting J.W., Sheppard J.M., Steele J.R. (2020). Essential skills for superior wave-riding performance: a systematic review. J Strength Cond Res 34(10):3003-3011"
+    uso: "Revisión de habilidades discretas sobre la ola y características asociadas a ejecutarlas con éxito."
+  aereos_torso2025:
+    ref: "Análisis cualitativo de éxito/fracaso de aéreos según la orientación del tronco en surf profesional (2025). Int J Sports Sci & Coaching. doi:10.1177/17479541251383105"
+    uso: "Orientación del tronco como característica de éxito en aéreos frontside y backside (air reverse los más frecuentes)."
+    nota: "PENDIENTE: extraer las características concretas del artículo."
+  furness2016:
+    ref: "Furness J. et al. (2016). Rotación torácica en surfistas de élite (citado en Van Der Sandt 2026)."
+    uso: "Los surfistas de élite tienen más rotación torácica: la disociación tronco–pelvis es una capacidad clave."
+  gosney2025:
+    ref: "Gosney, Minahan et al. (2025). Cinemática de la remada en sprint, élite vs sub-élite (citado en Van Der Sandt 2026)."
+    uso: "Élite: más giro torácico y más diferencia entre giro del tronco y de la pelvis/tabla al remar."
+  popup_estudios:
+    ref: "Eurich et al. (2010); Parsonage et al. (2020); Borgonovo-Santos, Telles et al. (2021); Seixas et al. (2024) (citados en Van Der Sandt 2026)."
+    uso: "Pop-up más rápido y potente asociado a más fuerza de tren superior, masa muscular y potencia de piernas; la mayoría en laboratorio."
+  borgonovo2018:
+    ref: "Borgonovo-Santos M. (2018). Surf Biomechanics and Bioenergetics. Tesis doctoral, Universidade do Porto."
+    uso: "Cinemática del surf con sensores en tabla, remada y perfil energético."
+  guisado:
+    ref: "Guisado R. The Art of Surfing: A Training Manual for the Developing and Competitive Surfer. Falcon Guides."
+    uso: "Posición básica, stance, técnica de maniobras, capítulo de biomecánica."
+  lowdon:
+    ref: "Lowdon B. Competitive Surfing: A Dedicated Approach."
+    uso: "Clásico del entrenamiento del surf de competición."
+  dunn:
+    ref: "Martin Dunn – surfcoach.com (programa de coaching online y vídeos)."
+    uso: "Lenguaje de coaching sencillo para biomecánica compleja (p. ej., la tabla sigue a la mirada)."
+  surf_notes:
+    ref: "@surf_notes (Instagram) – videoanálisis biomecánicos por fases (2025–2026)."
+    uso: "Estructura por fases, comparación con profesionales, conceptos de centro de masas, contrarrotación, brazo como eje, triple flexión en recepción."
+  wsl_rulebook:
+    ref: "World Surf League Rule Book (versión vigente; disponible en español en worldsurfleague.com)."
+    uso: "Criterios de jueces: compromiso y dificultad, innovación y progresión, combinación, variedad, velocidad–potencia–fluidez."
+  isa_judging:
+    ref: "ISA Judging Manual (Glen Elliott / Surfing Australia)."
+    uso: "Grado de dificultad, definiciones de maniobras, problemas comunes de puntuación."
+  fes_nivel2:
+    ref: "Federación Española de Surfing – Plan formativo Nivel I y II (BOE-A-2012-2845). Área 'Técnica de las maniobras básicas del Surfing'."
+    uso: "Progresión técnica oficial; materiales del curso pendientes de conseguir."
+  ulisboa_bt:
+    ref: "Development of an observation tool for the Bottom-Turn manoeuvre in surfers. Tesis de máster, Faculdade de Motricidade Humana, Universidade de Lisboa."
+    uso: "Herramienta de observación del bottom turn por fases con modelo determinista y diferencias frontside/backside."
+    nota: "PENDIENTE: no se pudo abrir; revisar fases y criterios y alinear con este archivo."
+
+# -----------------------------------------------------------------------------
+# ETIQUETAS (rasgos detectables). Las usa C2 y se referencian en las maniobras.
+# Keypoints Halpe26 disponibles: nose, ojos, orejas, head, neck, hombros, codos,
+# muñecas, caderas (L/R + hip centro), rodillas, tobillos, big_toe, small_toe, heel.
+# -----------------------------------------------------------------------------
+etiquetas:
+
+  # --- Centro de masas y base ------------------------------------------------
+  peso_centrado:
+    descripcion: "El centro de masas cae entre los dos pies."
+    deteccion: "Proyectar el punto medio de cadera (aprox. CDM) sobre el eje que une los dos tobillos; está entre ellos."
+    umbral: coach.yaml#cdm.margen_centrado
+    fiabilidad_2d: alta
+  peso_atras:
+    descripcion: "El centro de masas cae por detrás del pie trasero."
+    deteccion: "Proyección del CDM más allá del tobillo trasero."
+    umbral: coach.yaml#cdm.margen_fuera
+    fiabilidad_2d: alta
+  peso_adelante:
+    descripcion: "El centro de masas cae por delante del pie delantero."
+    deteccion: "Proyección del CDM más allá del tobillo delantero."
+    umbral: coach.yaml#cdm.margen_fuera
+    fiabilidad_2d: alta
+  peso_sobre_pie_trasero:
+    descripcion: "El peso se carga sobre el pie trasero para pivotar sobre la cola (inicio de rotación)."
+    deteccion: "CDM proyectado en el tercio trasero de la base."
+    umbral: coach.yaml#cdm.tercio
+    fiabilidad_2d: media
+  cadera_dentro_de_curva:
+    descripcion: "En el giro, la cadera entra hacia el centro de la curva para compensar la fuerza centrífuga."
+    deteccion: "Con la curvatura de la trayectoria compensada (wave.py), el CDM se desplaza hacia el lado interior respecto a la línea de los pies."
+    umbral: coach.yaml#giro.inclinacion_interior
+    fiabilidad_2d: media
+  peso_fuera_de_curva:
+    descripcion: "El cuerpo se queda fuera de la curva: el giro se abre, derrapa o se pierde la tabla."
+    deteccion: "CDM en el lado exterior de la línea de pies durante el pico de curvatura."
+    umbral: coach.yaml#giro.inclinacion_exterior
+    fiabilidad_2d: media
+  stance_estrecho:
+    descripcion: "Pies demasiado juntos: base inestable y poca palanca sobre la cola."
+    deteccion: "Distancia entre tobillos baja respecto a la longitud del tronco y a su propio trimming."
+    umbral: coach.yaml#base.estrecha
+    fiabilidad_2d: alta
+  stance_amplio:
+    descripcion: "Base amplia y estable."
+    deteccion: "Distancia entre tobillos alta respecto al tronco."
+    umbral: coach.yaml#base.amplia
+    fiabilidad_2d: alta
+
+  # --- Compresión y extensión -------------------------------------------------
+  buena_compresion:
+    descripcion: "Cadera baja y piernas flexionadas: el surfista carga el canto antes de girar."
+    deteccion: "Altura de cadera claramente por debajo de su trimming y flexión de rodilla alta en la fase."
+    umbral: coach.yaml#compresion.buena
+    fiabilidad_2d: alta
+  cadera_alta_en_compresion:
+    descripcion: "Se queda alto: no hay compresión, el giro nace de los brazos o del tronco."
+    deteccion: "Altura de cadera cercana al trimming en la fase de compresión."
+    umbral: coach.yaml#compresion.pobre
+    fiabilidad_2d: alta
+  flexion_de_cintura:
+    descripcion: "Baja doblando la cintura en lugar de las piernas (tronco muy inclinado, rodillas poco flexionadas)."
+    deteccion: "Inclinación del tronco alta con flexión de rodilla baja."
+    umbral: coach.yaml#compresion.cintura
+    fiabilidad_2d: alta
+  extension_en_labio:
+    descripcion: "Extiende las piernas al llegar al labio para empujar la cola y proyectar el giro."
+    deteccion: "Subida de la cadera por encima de su trimming en la fase de giro."
+    umbral: coach.yaml#extension.buena
+    fiabilidad_2d: media
+  sin_extension:
+    descripcion: "No extiende al girar: el giro se queda sin empuje."
+    deteccion: "Cadera sin subir respecto al trimming en la fase de giro."
+    umbral: coach.yaml#extension.pobre
+    fiabilidad_2d: media
+
+  # --- Recepción --------------------------------------------------------------
+  recepcion_compacta:
+    descripcion: "Recibe con triple flexión (tobillo, rodilla y cadera): las piernas actúan como muelle."
+    deteccion: "En el impacto (caída brusca de altura o fin de vuelo), las tres flexiones aumentan a la vez."
+    umbral: coach.yaml#recepcion.triple_flexion
+    fiabilidad_2d: media
+  piernas_rectas_en_recepcion:
+    descripcion: "Llega al agua con las piernas casi estiradas: el impacto no se absorbe."
+    deteccion: "Flexión de rodilla baja en los frames del impacto."
+    umbral: coach.yaml#recepcion.rigida
+    fiabilidad_2d: media
+  aterriza_centrado:
+    descripcion: "Aterriza con el centro de masas sobre el centro de la tabla."
+    deteccion: "CDM proyectado cerca del punto medio entre pies en el frame de contacto."
+    umbral: coach.yaml#recepcion.centrado
+    fiabilidad_2d: media
+  aterriza_atras:
+    descripcion: "Aterriza con el peso sobre la cola o por detrás: la tabla sale despedida o se clava la cola."
+    deteccion: "CDM proyectado detrás del pie trasero en el contacto."
+    umbral: coach.yaml#recepcion.descentrado
+    fiabilidad_2d: media
+  tobillo_delantero_flexionado:
+    descripcion: "Tobillo delantero en dorsiflexión al aterrizar (rodilla por delante del pie)."
+    deteccion: "Ángulo tibia–pie delantero (rodilla–tobillo–big_toe/heel) cerrado en el contacto."
+    umbral: coach.yaml#recepcion.dorsiflexion
+    fiabilidad_2d: baja
+  pierna_trasera_estampada:
+    descripcion: "La pierna trasera cae de golpe sobre la tabla en vez de colocarse con control."
+    deteccion: "Velocidad vertical del tobillo trasero mucho mayor que la del delantero justo antes del contacto."
+    umbral: coach.yaml#recepcion.golpe_trasero
+    fiabilidad_2d: baja
+
+  # --- Rotación, brazos y cadena cinética ------------------------------------
+  rotacion_conjunta:
+    descripcion: "Hombros y cadera giran en el mismo sentido que la tabla: el giro tiene fuerza."
+    deteccion: "Ángulo de hombros y ángulo de cadera varían con el mismo signo durante la fase de giro."
+    umbral: coach.yaml#rotacion.conjunta
+    fiabilidad_2d: media
+  contrarrotacion:
+    descripcion: "Hombros y tabla/cadera giran en sentidos opuestos: el giro pierde potencia."
+    deteccion: "Signos opuestos entre la variación del ángulo de hombros y la de cadera/trayectoria."
+    umbral: coach.yaml#rotacion.opuesta
+    fiabilidad_2d: media
+  poca_rotacion_tronco:
+    descripcion: "El tronco apenas gira: el giro depende solo de las piernas y se queda abierto."
+    deteccion: "Rango de giro de hombros respecto a cadera bajo frente a su propio rango habitual."
+    umbral: coach.yaml#rotacion.pobre
+    fiabilidad_2d: media
+  disociacion_anticipada:
+    descripcion: "La cadera se orienta hacia el labio antes de subir (gira antes que la tabla)."
+    deteccion: "El giro de cadera precede al cambio de dirección de la trayectoria."
+    umbral: coach.yaml#rotacion.anticipacion
+    fiabilidad_2d: baja
+  brazo_delantero_eje:
+    descripcion: "El brazo delantero guía y marca el centro del giro, bajo y cerca del cuerpo."
+    deteccion: "Muñeca delantera por debajo del hombro y apuntando hacia el interior de la curva."
+    umbral: coach.yaml#brazos.delantero_bajo
+    fiabilidad_2d: media
+  brazo_delantero_alto:
+    descripcion: "El brazo delantero sube por encima del hombro: el surfista pivota en vez de hundir el canto."
+    deteccion: "Muñeca delantera por encima del hombro durante compresión o bottom turn."
+    umbral: coach.yaml#brazos.delantero_alto
+    fiabilidad_2d: alta
+  brazo_trasero_acompana:
+    descripcion: "El brazo trasero acompaña el giro hacia delante."
+    deteccion: "Muñeca trasera se desplaza en el sentido del giro con los hombros."
+    umbral: coach.yaml#brazos.trasero_acompana
+    fiabilidad_2d: media
+  brazo_trasero_atras:
+    descripcion: "El brazo trasero se queda atrás y abre los hombros (provoca contrarrotación)."
+    deteccion: "Muñeca trasera por detrás de la línea de hombros en sentido contrario al giro."
+    umbral: coach.yaml#brazos.trasero_atras
+    fiabilidad_2d: media
+  mirada_guia:
+    descripcion: "La cabeza gira primero hacia el destino del giro y el cuerpo la sigue."
+    deteccion: "El giro de cabeza (nose/orejas respecto a hombros) precede al de hombros."
+    umbral: coach.yaml#cadena.cabeza_primero
+    fiabilidad_2d: baja
+  mirada_tarde:
+    descripcion: "La cabeza gira después que los hombros o mira hacia arriba demasiado tiempo: el giro empieza tarde."
+    deteccion: "Giro de cabeza posterior al de hombros en la fase de giro."
+    umbral: coach.yaml#cadena.cabeza_tarde
+    fiabilidad_2d: baja
+  mano_en_rail:
+    descripcion: "La mano toca el agua o el canto para estabilizar en un giro muy inclinado."
+    deteccion: "Muñeca a la altura de la tabla/agua en el pico de inclinación."
+    umbral: coach.yaml#brazos.mano_agua
+    fiabilidad_2d: media
+
+  # --- Gestión de velocidad, línea y timing ----------------------------------
+  bombeo_largo:
+    descripcion: "Bombea demasiado tiempo antes del bottom turn y no le da tiempo a un arco completo."
+    deteccion: "Varios ciclos de subida/bajada de cadera antes de la maniobra y bottom turn corto."
+    umbral: coach.yaml#velocidad.bombeos
+    fiabilidad_2d: media
+  bottom_profundo:
+    descripcion: "El bottom turn baja hasta la base de la ola con un arco largo."
+    deteccion: "La trayectoria compensada alcanza la zona baja de la ola (wave.py) con radio amplio."
+    umbral: coach.yaml#linea.base
+    fiabilidad_2d: media
+  bottom_corto:
+    descripcion: "El bottom turn se hace a media pared: poca velocidad para la maniobra siguiente."
+    deteccion: "Punto más bajo de la trayectoria lejos de la base de la ola."
+    umbral: coach.yaml#linea.media_pared
+    fiabilidad_2d: media
+  correccion_a_media_pared:
+    descripcion: "Corrige la línea en mitad de la pared tras un bottom corto."
+    deteccion: "Cambio de dirección adicional entre bottom y labio."
+    umbral: coach.yaml#linea.correccion
+    fiabilidad_2d: media
+  llega_tarde_al_labio:
+    descripcion: "Llega a la sección cuando ya ha roto o con prisa: el giro se precipita."
+    deteccion: "Distancia al labio/espuma (wave.py) al inicio del giro: la sección ya rompió."
+    umbral: coach.yaml#timing.tarde
+    fiabilidad_2d: media
+  ataque_vertical:
+    descripcion: "Sube vertical hacia el labio."
+    deteccion: "Ángulo de la trayectoria compensada cercano a perpendicular a la línea de la ola."
+    umbral: coach.yaml#linea.vertical
+    fiabilidad_2d: media
+  giro_cortado:
+    descripcion: "Termina el giro antes de tiempo y se echa atrás: la maniobra pierde potencial."
+    deteccion: "Arco de giro incompleto + peso_atras al final."
+    umbral: coach.yaml#giro.arco_incompleto
+    fiabilidad_2d: media
+  tabla_cruzada_final:
+    descripcion: "Al terminar, la tabla queda cruzada a la trayectoria y actúa como freno."
+    deteccion: "Orientación de la tabla (eje entre pies) muy distinta a la dirección de avance al salir."
+    umbral: coach.yaml#velocidad.cruce
+    fiabilidad_2d: media
+  recepcion_abajo:
+    descripcion: "Termina la maniobra abajo, con velocidad para la siguiente sección."
+    deteccion: "Tras el giro, la trayectoria vuelve a la parte baja/media de la ola."
+    umbral: coach.yaml#linea.salida_baja
+    fiabilidad_2d: media
+  pivota_en_vez_de_canto:
+    descripcion: "Gira pivotando la tabla sobre la cola sin hundir el canto: el giro derrapa."
+    deteccion: "Cambio brusco de dirección con radio muy pequeño y poca inclinación del cuerpo."
+    umbral: coach.yaml#giro.pivote
+    fiabilidad_2d: media
+
+# -----------------------------------------------------------------------------
+# MANIOBRAS → FASES → RASGOS CRÍTICOS
+# Cada rasgo: id, ok / error (etiquetas), que_mirar, por_que, consejo,
+#             dibujar (elementos para el render), lado, evidencia, fuentes.
+# -----------------------------------------------------------------------------
+maniobras:
+
+  # ==========================================================================
+  take_off:
+    nombre: "Take-off / pop-up"
+    objetivo: "Pasar de tumbado a de pie rápido y ya en posición de surf, sin perder la ola."
+    fases:
+      - id: remada_final
+        objetivo: "Igualar la velocidad de la ola con las últimas remadas."
+        rasgos:
+          - id: remada_con_tronco
+            ok: [rotacion_conjunta]
+            que_mirar: "El tronco rota con cada brazada y la tabla se mantiene estable."
+            por_que: "Los surfistas de élite rotan más el tronco al remar y disocian más el tronco de la tabla."
+            consejo: "Rema rotando el tronco, no solo con los brazos, para llegar con velocidad a la ola."
+            dibujar: [{tipo: flecha_rotacion, parte: tronco}]
+            evidencia: ciencia_indirecta
+            fuentes: [furness2016, gosney2025]
+      - id: pop_up
+        objetivo: "Levantarse en un solo gesto."
+        rasgos:
+          - id: popup_rapido
+            que_mirar: "Del pecho apoyado a los pies plantados sin pasar por rodillas."
+            por_que: "Un pop-up rápido llega antes a la posición de surf; depende sobre todo de la fuerza del tren superior y la potencia de piernas."
+            consejo: "Empuja fuerte con los brazos y mete los pies de un solo salto; trabaja flexiones explosivas en seco."
+            dibujar: [{tipo: esqueleto, parte: cuerpo_completo}]
+            evidencia: ciencia
+            fuentes: [popup_estudios, vandersandt2026]
+      - id: posicion_base
+        objetivo: "Aterrizar en la tabla ya centrado y bajo."
+        rasgos:
+          - id: base_tras_popup
+            ok: [peso_centrado, stance_amplio, buena_compresion]
+            error: [peso_atras, stance_estrecho, flexion_de_cintura]
+            que_mirar: "Pies anchos, rodillas flexionadas, cadera sobre el centro de la tabla, mirada al frente."
+            por_que: "Una base centrada y baja permite trasladar el peso al canto para el primer giro."
+            consejo: "Cae con las rodillas flexionadas y la cadera encima de la tabla, no doblando la cintura."
+            dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo}, {tipo: circulo, parte: rodilla_delantera}]
+            evidencia: coaching
+            fuentes: [guisado, dunn]
+
+  # ==========================================================================
+  bombeo:
+    nombre: "Bombeo / trimming"
+    objetivo: "Generar y mantener velocidad por la pared."
+    fases:
+      - id: bombeo
+        objetivo: "Ciclos de compresión–extensión cortos aprovechando la parte con más pendiente."
+        rasgos:
+          - id: bombeo_eficiente
+            ok: [peso_centrado, buena_compresion, extension_en_labio]
+            error: [bombeo_largo, flexion_de_cintura]
+            que_mirar: "Ciclos cortos de piernas, tronco estable, mirada a la sección siguiente."
+            por_que: "El bombeo debe servir para llegar a la sección; si se alarga, no queda espacio para un buen bottom turn."
+            consejo: "Bombea lo justo y deja espacio para bajar a la base y hacer un bottom largo."
+            dibujar: [{tipo: flecha_rotacion, parte: cadera, sentido: hacia_base}]
+            evidencia: coaching
+            fuentes: [surf_notes, guisado]
+
+  # ==========================================================================
+  bottom_turn:
+    nombre: "Bottom turn"
+    objetivo: "Convertir la velocidad de la bajada en dirección y potencia para la maniobra siguiente."
+    nota: >
+      La literatura considera el bottom turn la base de la calidad de las maniobras
+      siguientes. whitting2024 tiene la lista de 47 rasgos (frontside): pendiente de
+      incorporar. Hasta entonces, estos rasgos son de coaching/principio.
+    diferencias_lado:
+      frontside: "Se ve la cara: la rotación de hombros y la mirada son fáciles de medir. La rodilla trasera puede entrar hacia dentro para cargar el canto."
+      backside: "De espaldas a la ola: la rotación de hombros es más difícil de ver en 2D; el brazo delantero y la mirada por encima del hombro guían el giro. Más riesgo de contrarrotación por abrir el brazo trasero."
+    fases:
+      - id: compresion
+        objetivo: "Bajar el centro de masas y cargar el canto antes del giro."
+        rasgos:
+          - id: cadera_baja
+            ok: [buena_compresion]
+            error: [cadera_alta_en_compresion, flexion_de_cintura]
+            que_mirar: "Altura de la cadera frente a cuando va planeando; rodillas frente a cintura."
+            por_que: "Bajar el centro de masas da estabilidad y permite empujar después con las piernas, como un muelle que se carga."
+            consejo: "Baja la cadera flexionando rodillas y tobillos, no doblando la cintura."
+            dibujar: [{tipo: circulo, parte: cadera}, {tipo: linea_gravedad, parte: cuerpo_completo}]
+            evidencia: principio
+            fuentes: [surf_notes, guisado]
+          - id: brazo_delantero_como_eje
+            ok: [brazo_delantero_eje]
+            error: [brazo_delantero_alto]
+            que_mirar: "Brazo delantero bajo, cerca del cuerpo, apuntando hacia donde va el giro."
+            por_que: "El brazo delantero marca el centro de rotación; si sube, el surfista tiende a pivotar en lugar de hundir el canto."
+            consejo: "Lleva el brazo delantero bajo y pegado, como si fuera el eje del giro."
+            dibujar: [{tipo: circulo, parte: brazo_delantero}]
+            evidencia: coaching
+            fuentes: [surf_notes]
+      - id: arco_en_la_base
+        objetivo: "Un arco largo y fluido en la parte baja de la ola."
+        rasgos:
+          - id: arco_profundo
+            ok: [bottom_profundo]
+            error: [bottom_corto, correccion_a_media_pared, bombeo_largo]
+            que_mirar: "Dónde está el punto más bajo de la trayectoria respecto a la base de la ola."
+            por_que: "Un único bottom largo genera más velocidad y suele puntuar mejor que corregir la línea con bombeos (cuando la ola lo permite)."
+            consejo: "Baja hasta la base antes de girar y haz un solo arco largo."
+            dibujar: [{tipo: resaltar_tabla, parte: rail}]
+            evidencia: coaching
+            fuentes: [surf_notes, wsl_rulebook]
+          - id: canto_hundido
+            ok: [cadera_dentro_de_curva, stance_amplio]
+            error: [peso_fuera_de_curva, pivota_en_vez_de_canto, stance_estrecho]
+            que_mirar: "Inclinación del cuerpo hacia dentro de la curva y la tabla trabajando sobre el canto."
+            por_que: "En la curva aparece la fuerza centrífuga; para no salir despedido el cuerpo debe inclinarse hacia dentro de forma que la resultante pase por los pies y la presión vaya al canto."
+            consejo: "Mete la cadera hacia dentro de la curva y empuja el canto con el pie trasero."
+            dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo}, {tipo: resaltar_tabla, parte: rail}]
+            evidencia: principio
+            fuentes: [surf_notes, guisado]
+      - id: orientacion_al_labio
+        objetivo: "Preparar la subida: la cadera y la mirada apuntan ya a la sección."
+        rasgos:
+          - id: cadera_hacia_labio
+            ok: [disociacion_anticipada, mirada_guia, rotacion_conjunta]
+            error: [mirada_tarde, contrarrotacion, poca_rotacion_tronco]
+            que_mirar: "Si la cadera y la cabeza se orientan al labio antes de que la tabla suba."
+            por_que: "Orientar la cadera antes de la subida (disociación) permite un cambio de dirección más agresivo; la tabla sigue a la mirada."
+            consejo: "Antes de subir, gira la cabeza y la cadera hacia el labio: la tabla irá detrás."
+            dibujar: [{tipo: flecha_rotacion, parte: cadera, sentido: hacia_labio}, {tipo: circulo, parte: mirada}]
+            evidencia: coaching
+            fuentes: [surf_notes, dunn, furness2016]
+          - id: brazo_trasero_adelante
+            ok: [brazo_trasero_acompana]
+            error: [brazo_trasero_atras, contrarrotacion]
+            que_mirar: "Si el brazo trasero acompaña hacia delante o se queda atrás abriendo los hombros."
+            por_que: "Si el brazo trasero se queda atrás, hombros y tabla giran en sentidos opuestos y el giro pierde fuerza."
+            consejo: "Adelanta el brazo trasero con el giro para que hombros y cadera roten juntos."
+            dibujar: [{tipo: circulo, parte: brazo_trasero}, {tipo: flecha_rotacion, parte: hombros}]
+            evidencia: coaching
+            fuentes: [surf_notes]
+
+  # ==========================================================================
+  snap:
+    nombre: "Snap / top turn / reentry"
+    alias: [top_turn, reentry]
+    objetivo: "Un giro corto y potente en la parte crítica del labio, volviendo abajo con velocidad."
+    diferencias_lado:
+      frontside: "El giro se inicia con hombros y cabeza mirando hacia la base; extensión de piernas visible."
+      backside: "El cuerpo debe alejarse de la tabla y el centro de masas caer sobre los pies al girar; la mirada por encima del hombro delantero hacia la base."
+    fases:
+      - id: compresion
+        ref: bottom_turn.compresion
+      - id: bottom_turn
+        ref: bottom_turn.arco_en_la_base
+      - id: subida_al_labio
+        objetivo: "Subir vertical y llegar a la sección en el momento en que rompe."
+        rasgos:
+          - id: subida_vertical
+            ok: [ataque_vertical]
+            error: [llega_tarde_al_labio]
+            que_mirar: "Ángulo de subida y momento de llegada respecto al labio."
+            por_que: "La parte crítica de la ola es la que más puntúa; llegar tarde obliga a girar con prisa."
+            consejo: "Sube más vertical y ajusta el bottom para llegar al labio justo cuando rompe."
+            dibujar: [{tipo: flecha_rotacion, parte: tabla, sentido: hacia_labio}]
+            evidencia: coaching
+            fuentes: [surf_notes, wsl_rulebook]
+          - id: mirada_a_la_base
+            ok: [mirada_guia]
+            error: [mirada_tarde]
+            que_mirar: "Si cabeza y pecho se giran hacia la base antes de llegar arriba."
+            por_que: "La cabeza inicia la cadena cinética (mirada → tronco → brazos → cadera → tabla); si llega tarde, el giro empieza tarde."
+            consejo: "Antes de llegar al labio, mira ya hacia la base: el resto del cuerpo lo sigue."
+            dibujar: [{tipo: circulo, parte: mirada}, {tipo: flecha_rotacion, parte: tronco, sentido: hacia_base}]
+            evidencia: coaching
+            fuentes: [surf_notes, dunn]
+      - id: giro
+        objetivo: "Girar la tabla con el canto, extendiendo piernas y comprometiendo el cuerpo."
+        rasgos:
+          - id: extension_y_compromiso
+            ok: [extension_en_labio, cadera_dentro_de_curva, rotacion_conjunta]
+            error: [sin_extension, peso_fuera_de_curva, contrarrotacion]
+            que_mirar: "Extensión de piernas, inclinación hacia dentro de la curva, hombros y cadera girando juntos."
+            por_que: "Extender empuja la cola y proyecta agua; con el cuerpo dentro de la curva el giro no se abre."
+            consejo: "Extiende las piernas al girar y lleva los hombros con la cadera hacia la base."
+            dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo}, {tipo: flecha_rotacion, parte: hombros}]
+            evidencia: principio
+            fuentes: [surf_notes, guisado]
+          - id: cuerpo_lejos_de_la_tabla
+            lado: backside
+            ok: [peso_centrado]
+            error: [peso_atras]
+            que_mirar: "En backside: el cuerpo se separa de la tabla y el centro de masas cae sobre los pies."
+            por_que: "Si el peso se queda atrás, la tabla se escapa o el giro se queda sin control."
+            consejo: "Separa el cuerpo de la tabla pero con el peso encima de los pies, no detrás."
+            dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo}]
+            evidencia: coaching
+            fuentes: [surf_notes]
+          - id: giro_completo
+            error: [giro_cortado, pivota_en_vez_de_canto]
+            que_mirar: "Si el arco se completa o se corta echándose atrás."
+            por_que: "Cortar el giro le resta potencial a la maniobra y deja al surfista descolocado."
+            consejo: "Termina el arco completo antes de volver a centrar el peso."
+            dibujar: [{tipo: resaltar_tabla, parte: cola}]
+            evidencia: coaching
+            fuentes: [surf_notes]
+      - id: recepcion
+        objetivo: "Recentrar el peso y salir abajo con velocidad."
+        rasgos:
+          - id: recepcion_absorbida
+            ok: [recepcion_compacta, peso_centrado, recepcion_abajo]
+            error: [piernas_rectas_en_recepcion, peso_atras, tabla_cruzada_final]
+            que_mirar: "Flexión al volver a la pared, peso centrado, dirección de salida."
+            por_que: "Comprimir al recibir absorbe el impacto; terminar abajo da velocidad para la siguiente maniobra."
+            consejo: "Comprime al volver abajo y sal con la tabla apuntando a la siguiente sección."
+            dibujar: [{tipo: circulo, parte: rodilla_delantera}, {tipo: linea_gravedad, parte: cuerpo_completo}]
+            evidencia: principio
+            fuentes: [surf_notes]
+            decision_tactica: "Puede no comprimir del todo para mantener el tronco alto y enlazar otra maniobra si necesita puntuación; mencionarlo como posible decisión."
+
+  # ==========================================================================
+  cutback:
+    nombre: "Cutback / roundhouse"
+    alias: [carving]
+    objetivo: "Volver hacia la zona que rompe con un giro amplio sin perder velocidad."
+    fases:
+      - id: salida_del_bottom
+        objetivo: "Salir hacia el hombro con velocidad y el peso preparado sobre el pie trasero."
+        rasgos:
+          - id: peso_recogido
+            ok: [peso_sobre_pie_trasero, buena_compresion]
+            error: [cadera_alta_en_compresion]
+            que_mirar: "Centro de masas recogido encima del pie de atrás al empezar."
+            por_que: "Con la cola como eje el giro nace cerca del cuerpo y se controla mejor."
+            consejo: "Recoge el cuerpo sobre el pie trasero antes de iniciar el giro."
+            dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo}, {tipo: circulo, parte: pie_trasero}]
+            evidencia: coaching
+            fuentes: [surf_notes]
+      - id: rotacion
+        objetivo: "Llevar la tabla alrededor con el canto, guiado por cabeza y hombros."
+        rasgos:
+          - id: mirada_a_la_espuma
+            ok: [mirada_guia, rotacion_conjunta]
+            error: [mirada_tarde, poca_rotacion_tronco, contrarrotacion]
+            que_mirar: "Cabeza y hombros mirando hacia la espuma desde el inicio."
+            por_que: "La tabla sigue a la mirada y a los hombros; sin rotación de tronco el cutback se queda corto."
+            consejo: "Mira a la espuma y lleva los hombros hacia ella; la tabla dará la vuelta detrás."
+            dibujar: [{tipo: circulo, parte: mirada}, {tipo: flecha_rotacion, parte: hombros}]
+            evidencia: coaching
+            fuentes: [surf_notes, dunn]
+          - id: canto_en_el_arco
+            ok: [cadera_dentro_de_curva, mano_en_rail]
+            error: [peso_fuera_de_curva, pivota_en_vez_de_canto]
+            que_mirar: "Cadera dentro de la curva en el punto máximo; mano cerca del agua en giros muy inclinados."
+            por_que: "Con la cadera dentro de la curva la resultante pasa por los pies y la presión va al canto, moviendo más agua."
+            consejo: "Mete la cadera dentro de la curva y deja que el canto trabaje todo el arco."
+            dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo}, {tipo: resaltar_tabla, parte: rail}]
+            evidencia: principio
+            fuentes: [surf_notes]
+          - id: brazo_delantero_proyecta
+            ok: [brazo_delantero_eje]
+            error: [brazo_delantero_alto]
+            que_mirar: "Brazo delantero cerca del cuerpo proyectando hacia delante, o muy atrás."
+            por_que: "Brazo, cuerpo y tabla proyectándose en la misma dirección mantienen la cadena cinética; si el brazo se queda atrás se compensa con cadera y se pierde estabilidad."
+            consejo: "Lleva el brazo delantero hacia donde quieres que vaya la tabla."
+            dibujar: [{tipo: circulo, parte: brazo_delantero}]
+            evidencia: coaching
+            fuentes: [surf_notes]
+      - id: finalizacion
+        objetivo: "Cerrar el arco y aplanar la tabla."
+        rasgos:
+          - id: recentrar_peso
+            ok: [peso_centrado]
+            error: [peso_atras, tabla_cruzada_final]
+            que_mirar: "Si el peso vuelve al centro entre los pies enseguida."
+            por_que: "Recentrar pronto aplana la tabla y conserva velocidad."
+            consejo: "Al cerrar el arco, vuelve a poner el peso entre los pies."
+            dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo}]
+            evidencia: coaching
+            fuentes: [surf_notes]
+      - id: transicion
+        objetivo: "Rebotar en la espuma o volver a la línea para la siguiente maniobra."
+        rasgos:
+          - id: compresion_en_rebote
+            ok: [recepcion_compacta]
+            error: [piernas_rectas_en_recepcion]
+            que_mirar: "Compresión al llegar a la espuma."
+            por_que: "Comprimir absorbe el rebote y mantiene el control."
+            consejo: "Comprime al tocar la espuma y gira de nuevo hacia la pared."
+            dibujar: [{tipo: circulo, parte: rodilla_delantera}]
+            evidencia: principio
+            fuentes: [surf_notes]
+
+  # ==========================================================================
+  floater:
+    nombre: "Floater"
+    objetivo: "Pasar por encima del labio o la espuma y bajar controlado."
+    fases:
+      - id: subida
+        rasgos:
+          - id: subida_con_velocidad
+            ok: [ataque_vertical]
+            error: [llega_tarde_al_labio]
+            que_mirar: "Velocidad y ángulo al subir a la sección."
+            por_que: "Sin velocidad no se puede deslizar por encima de la espuma."
+            consejo: "Llega con velocidad y sube en diagonal a la sección."
+            dibujar: [{tipo: flecha_rotacion, parte: tabla, sentido: hacia_labio}]
+            evidencia: coaching
+            fuentes: [guisado]
+      - id: deslizamiento
+        rasgos:
+          - id: peso_centrado_arriba
+            ok: [peso_centrado]
+            error: [peso_atras, peso_adelante]
+            que_mirar: "Peso centrado y piernas flexionadas encima del labio."
+            por_que: "Arriba la base es inestable; el peso centrado evita perder la tabla."
+            consejo: "Mantén el peso centrado y las rodillas flexionadas mientras deslizas."
+            dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo}]
+            evidencia: principio
+            fuentes: [guisado]
+      - id: recepcion
+        ref: aereo.recepcion
+
+  # ==========================================================================
+  aereo:
+    nombre: "Aéreo (air, air reverse, 360)"
+    objetivo: "Salir del labio, rotar o volar y aterrizar con control."
+    nota: "Es la maniobra con más evidencia científica en la recepción (aereos_torso2025 pendiente de extraer)."
+    fases:
+      - id: aproximacion
+        rasgos:
+          - id: velocidad_y_rampa
+            ok: [bottom_profundo, ataque_vertical]
+            error: [bottom_corto]
+            que_mirar: "Velocidad y elección de la sección que hace de rampa."
+            por_que: "Sin velocidad ni una sección adecuada no hay despegue."
+            consejo: "Genera velocidad antes y busca la sección que te sirva de rampa."
+            dibujar: [{tipo: flecha_rotacion, parte: tabla, sentido: hacia_labio}]
+            evidencia: coaching
+            fuentes: [surf_notes]
+      - id: despegue
+        rasgos:
+          - id: timing_extension_rotacion
+            ok: [extension_en_labio, rotacion_conjunta]
+            error: [sin_extension, contrarrotacion]
+            que_mirar: "Si la extensión de piernas y el giro del tronco van coordinados."
+            por_que: "La coordinación entre extensión y giro del tronco da la rotación en el aire."
+            consejo: "Extiende y gira el tronco a la vez al salir del labio."
+            dibujar: [{tipo: flecha_rotacion, parte: tronco}]
+            evidencia: coaching
+            fuentes: [surf_notes, aereos_torso2025]
+      - id: vuelo
+        rasgos:
+          - id: cuerpo_compacto
+            ok: [buena_compresion]
+            error: [piernas_rectas_en_recepcion]
+            que_mirar: "Rodillas recogidas y tabla cerca de los pies en el aire."
+            por_que: "Recoger el cuerpo mantiene la tabla bajo los pies y prepara el aterrizaje."
+            consejo: "Recoge las rodillas y mantén la tabla pegada a los pies."
+            dibujar: [{tipo: esqueleto, parte: cuerpo_completo}]
+            evidencia: principio
+            fuentes: [surf_notes]
+      - id: recepcion
+        objetivo: "Aterrizar centrado, absorbiendo el impacto."
+        rasgos:
+          - id: aterrizaje_centrado
+            ok: [aterriza_centrado]
+            error: [aterriza_atras, peso_atras]
+            que_mirar: "Dónde cae el centro de masas respecto a la tabla al tocar el agua."
+            por_que: "Aterrizar sobre el centro de la tabla se asocia a aterrizajes con éxito."
+            consejo: "Aterriza con la cadera encima del centro de la tabla."
+            dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo}]
+            evidencia: ciencia
+            fuentes: [forsyth2018, vandersandt2026]
+          - id: tobillo_delantero
+            ok: [tobillo_delantero_flexionado, recepcion_compacta]
+            error: [piernas_rectas_en_recepcion]
+            que_mirar: "Rodilla delantera por delante del pie al aterrizar (tobillo flexionado) y triple flexión."
+            por_que: "El tobillo delantero en dorsiflexión y más rango en tobillo, rodilla y cadera se asocian a aterrizajes más seguros; en los air reverse fallidos ese rango es menor."
+            consejo: "Al caer, deja que la rodilla delantera vaya por delante del pie y flexiona todo como un muelle."
+            dibujar: [{tipo: circulo, parte: tobillos}, {tipo: circulo, parte: rodilla_delantera}]
+            evidencia: ciencia
+            fuentes: [forsyth2018, forsyth2020_far, forsyth2021_movilidad]
+          - id: pierna_trasera_controlada
+            error: [pierna_trasera_estampada]
+            que_mirar: "Si la pierna trasera cae de golpe sobre la tabla."
+            por_que: "La pierna trasera recibe más carga porque suele estamparse en vez de colocarse; eso aumenta el impacto."
+            consejo: "Coloca el pie trasero con control en vez de dejarlo caer de golpe."
+            dibujar: [{tipo: circulo, parte: pie_trasero}]
+            evidencia: ciencia
+            fuentes: [forsyth2021_carga]
+            ejercicio_seco: "Trabajar movilidad de tobillo y de cadera trasera (relacionadas con aterrizajes más seguros)."
+
+  # ==========================================================================
+  tubo:
+    nombre: "Tubo"
+    objetivo: "Colocarse dentro de la curva y salir."
+    nota: "El surfista queda ocluido; la pose es poco fiable. Evaluar sobre todo línea y posición, no detalles de brazos."
+    fases:
+      - id: entrada
+        rasgos:
+          - id: frenada_o_ajuste
+            ok: [buena_compresion, mano_en_rail]
+            que_mirar: "Compresión y, si hace falta, frenada con la mano o un giro de frenada antes de entrar."
+            por_que: "Ajustar la velocidad permite quedarse en la parte crítica justo cuando rompe."
+            consejo: "Ajusta la velocidad antes de que rompa: comprime y frena si vas demasiado adelantado."
+            dibujar: [{tipo: circulo, parte: cadera}]
+            evidencia: coaching
+            fuentes: [surf_notes]
+      - id: dentro
+        rasgos:
+          - id: posicion_compacta
+            ok: [buena_compresion, peso_centrado]
+            error: [cadera_alta_en_compresion]
+            que_mirar: "Posición baja y centrada dentro de la ola."
+            por_que: "Bajo y centrado se controla mejor la tabla en la parte más rápida."
+            consejo: "Mantente bajo y con la mirada en la salida."
+            dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo}]
+            evidencia: coaching
+            fuentes: [guisado]
+
+# -----------------------------------------------------------------------------
+# CRITERIOS DE JUECES (para el resumen y la futura Fase D)
+# Se usan para explicar por qué algo "puntúa más", nunca para dar una nota.
+# -----------------------------------------------------------------------------
+criterios_jueces:
+  fuente: [wsl_rulebook, isa_judging]
+  criterios:
+    compromiso_dificultad:
+      que_es: "Hacer maniobras en la parte crítica de la ola, con riesgo real."
+      observables: [ataque_vertical, llega_tarde_al_labio, giro_cortado]
+    innovacion_progresion:
+      que_es: "Maniobras modernas o poco vistas (aéreos, rotaciones)."
+      observables: [maniobra_tipo]
+    combinacion:
+      que_es: "Enlazar maniobras mayores sin perder ritmo."
+      observables: [recepcion_abajo, tabla_cruzada_final, bombeo_largo]
+    variedad:
+      que_es: "Repertorio distinto en la misma ola."
+      observables: [maniobra_tipo]
+    velocidad_potencia_fluidez:
+      que_es: "Giros con canto y agua desplazada, sin parones ni correcciones."
+      observables: [bottom_profundo, correccion_a_media_pared, rotacion_conjunta, pivota_en_vez_de_canto]
+  escala_orientativa: "Mala, regular, media, buena, excelente (no mostrar números al usuario)."
+  uso: "En el resumen: 'esto suele puntuar más porque...' ligado a un criterio."
+
+# -----------------------------------------------------------------------------
+# EJERCICIOS (para 'ejercicio_proxima_sesion'). Evidencia: coaching salvo indicación.
+# -----------------------------------------------------------------------------
+ejercicios:
+  cadera_alta_en_compresion:
+    agua: "En cada bottom turn, intenta tocar el agua con la mano delantera: te obliga a bajar la cadera."
+    seco: "Surfskate: bottom turns bajos con la mano delantera rozando el suelo."
+  brazo_delantero_alto:
+    agua: "Lleva la mano delantera apuntando a la base de la ola durante todo el bottom."
+    seco: "Surfskate: giros con el brazo delantero pegado a la rodilla delantera."
+  contrarrotacion:
+    agua: "Piensa en llevar el brazo trasero 'hacia la ola' al girar."
+    seco: "Rotaciones de tronco con banda elástica, cadera y hombros a la vez."
+  brazo_trasero_atras:
+    agua: "Lleva el brazo trasero por delante del cuerpo en todos los giros."
+    seco: "Surfskate: cutbacks cruzando el brazo trasero por delante."
+  mirada_tarde:
+    agua: "Elige con la mirada el punto de la ola donde quieres terminar antes de girar."
+    seco: "Surfskate: giros mirando primero a un cono y luego girando."
+  piernas_rectas_en_recepcion:
+    agua: "Exagera la compresión al volver a la pared, aunque pierdas algo de altura."
+    seco: "Saltos con caída silenciosa: aterrizar flexionando tobillo, rodilla y cadera a la vez."
+  tobillo_delantero_flexionado:
+    seco: "Movilidad de tobillo (dorsiflexión) y de cadera; relacionadas con aterrizajes más seguros en aéreos (evidencia: ciencia_indirecta, forsyth2021_movilidad)."
+  bombeo_largo:
+    agua: "Cuenta bombeos: máximo dos antes de bajar a la base."
+  bottom_corto:
+    agua: "Baja hasta donde la ola se aplana antes de empezar el giro."
+  tabla_cruzada_final:
+    agua: "Al terminar el giro, mira y apunta la tabla hacia la siguiente sección."
+  peso_fuera_de_curva:
+    seco: "Surfskate en curvas cerradas metiendo la cadera hacia dentro del giro."
+  stance_estrecho:
+    seco: "Marca la posición de los pies en el suelo y practica pop-ups cayendo en esas marcas."
+
+# -----------------------------------------------------------------------------
+# GUÍA DE LENGUAJE para el analista (frases propias, sin números)
+# -----------------------------------------------------------------------------
+lenguaje:
+  titulares_bien: ["CADERA BAJA", "BUEN ARCO", "BRAZO EJE", "MIRADA PRIMERO", "BIEN CENTRADO", "RECEPCIÓN COMPACTA", "CADERA DENTRO"]
+  titulares_mejorable: ["CADERA ALTA", "BRAZO ALTO", "BRAZO ATRÁS", "MIRADA TARDE", "PESO ATRÁS", "PIERNAS RECTAS", "PESO FUERA", "TABLA CRUZADA", "GIRO CORTADO", "BOTTOM CORTO"]
+  comparativos: ["más bajo que cuando planeas", "más que en la referencia", "antes de que la tabla suba", "por detrás de la línea de los hombros"]
+  estructura_explicacion: "Qué pasa en el cuerpo → qué provoca en la tabla o la ola."
+  estructura_consejo: "Una acción concreta que se pueda hacer en la próxima ola."
+  evitar: ["grados", "porcentajes", "jerga médica", "frases absolutas sobre lo que es 'correcto' cuando la evidencia es de coaching"]

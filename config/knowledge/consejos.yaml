@@ -1,0 +1,362 @@
+# =============================================================================
+# SurfRead – Tabla de consejos del modo Coach sin VLM (consejos.yaml)
+# =============================================================================
+# Maniobra → fase → etiqueta (C2) → qué has hecho / qué habría que hacer / consejo.
+#
+# Cómo se usa (src/surfread/coach/templates.py):
+#   explicacion   = has_hecho + " " + deberia     (≤ 300 caracteres)
+#   como_mejorar  = consejo                        (≤ 200 caracteres)
+#   titulo, veredicto, dibujar, ejercicio, bien    (si faltan → coach.yaml templates.tags)
+#   Búsqueda: maniobras[m].fases[f][etiqueta] → maniobras[m].comun[etiqueta]
+#             → comun[etiqueta] → coach.yaml templates.tags[etiqueta].
+#   `por_lado.frontside|backside` sobrescribe campos según el lado detectado.
+#   Un campo con lista = variantes; se elige una de forma determinista
+#   (secuencia + fase) para que el mismo vídeo dé siempre el mismo texto y dos
+#   olas seguidas no repitan la misma frase.
+#   `ideal` de cada fase se usa cuando no hay nada que corregir.
+#   `{maniobra}` se sustituye por el nombre de la maniobra (coach.yaml templates.maneuver_names),
+#   para que los textos heredados (reentry ← snap) digan la maniobra correcta.
+#
+# Reglas: sin números (el test lo comprueba), tú a tú, frases cortas.
+# Base técnica: config/knowledge/criterios.yaml (fuentes y nivel de evidencia).
+# Etiquetas que produce C2 hoy: buena_compresion, cadera_alta_en_compresion,
+#   brazo_delantero_alto, brazo_delantero_eje, brazo_trasero_atras, contrarrotacion,
+#   rotacion_conjunta, peso_fuera_de_curva, cadera_dentro_de_curva, mirada_tarde,
+#   recepcion_compacta, piernas_rectas_en_recepcion, bombeo_largo, giro_cortado.
+# =============================================================================
+
+version: 1
+
+# Textos válidos en cualquier maniobra (último nivel antes de coach.yaml).
+comun:
+  recepcion_compacta:
+    has_hecho: ["Recibes con las piernas flexionadas.", "Llegas abajo compacto, con las rodillas dobladas."]
+    deberia: "Así el impacto se absorbe y la tabla no se escapa."
+    bien: "Recibes compacto y con control"
+  piernas_rectas_en_recepcion:
+    has_hecho: ["Llegas abajo con las piernas casi estiradas.", "Recibes con las rodillas bloqueadas."]
+    deberia: "Hay que recibir con tobillos, rodillas y cadera flexionados a la vez, como un muelle."
+    consejo: ["Flexiona todo al tocar el agua, sin bloquear las rodillas.", "Piensa en caer blando: rodillas dobladas y peso encima de la tabla."]
+    ejercicio: "En seco, saltos cayendo siempre en triple flexión y en silencio."
+
+maniobras:
+
+  # ===========================================================================
+  bottom_turn:
+    fases:
+      bombeo:
+        ideal: "Pocos bombeos cortos para llegar a la base con velocidad."
+        bombeo_largo:
+          has_hecho: ["Encadenas varios bombeos antes de bajar.", "Bombeas mucho rato a media pared."]
+          deberia: "Lo ideal es llegar a la base con poca corrección y hacer un solo arco largo."
+          consejo: ["Elige la línea antes y baja directo a la base.", "Corta el bombeo y deja espacio para un bottom profundo."]
+          ejercicio: "Cuenta tus bombeos en cada ola e intenta llegar a la base con uno solo."
+      compresion:
+        ideal: "Cadera baja y brazo delantero bajo antes de empezar el giro."
+        buena_compresion:
+          has_hecho: ["Bajas bien la cadera antes del giro.", "Entras al bottom comprimido."]
+          deberia: "Así cargas el canto y el giro sale con fuerza."
+          bien: "Comprimes bien antes del bottom turn"
+        cadera_alta_en_compresion:
+          has_hecho: ["Entras al bottom con la cadera alta.", "Llegas a la base sin bajar el cuerpo."]
+          deberia: "Antes de girar hay que bajar el centro de masas para cargar el canto."
+          consejo: ["Flexiona tobillos y rodillas antes del giro, no la cintura.", "Baja la cadera como si te fueras a sentar en la tabla."]
+          ejercicio: "En cada bottom turn, intenta tocar el agua con la mano delantera."
+          por_lado:
+            backside:
+              consejo: "Baja la cadera y mira por encima del hombro delantero hacia la pared."
+        brazo_delantero_alto:
+          has_hecho: "El brazo delantero sube por encima del hombro al comprimir."
+          deberia: "Tiene que ir bajo y por delante, marcando el centro del giro."
+          consejo: "Lleva la mano delantera baja, apuntando a la base de la ola."
+        brazo_delantero_eje:
+          has_hecho: "Llevas el brazo delantero bajo y por delante."
+          deberia: "Así marca el eje del giro y el cuerpo lo sigue."
+          bien: "El brazo delantero guía el giro"
+      arco_en_la_base:
+        ideal: "Un arco largo en la base, con la cadera dentro de la curva y el canto hundido."
+        cadera_dentro_de_curva:
+          has_hecho: ["Metes la cadera dentro de la curva.", "El peso cae entre los pies durante el arco."]
+          deberia: "Así la tabla trabaja sobre el canto sin derrapar."
+          bien: "Hundes el canto en el bottom turn"
+        peso_fuera_de_curva:
+          has_hecho: ["En el arco la cadera se queda fuera de la curva.", "El peso se te va hacia fuera durante el bottom."]
+          deberia: "En la curva el cuerpo tiene que inclinarse hacia dentro para que el peso pase por los pies."
+          consejo: ["Mete la cadera hacia la pared de la ola y empuja con el pie trasero.", "Inclínate hacia dentro de la curva, no hacia atrás."]
+          ejercicio: "Surfskate: curvas cerradas metiendo la cadera hacia dentro."
+          por_lado:
+            backside:
+              consejo: "De espaldas, lleva el culo hacia la pared y empuja con los talones."
+        brazo_delantero_alto:
+          has_hecho: "En el arco el brazo delantero va alto."
+          deberia: "Si sube, pivotas sobre la cola en vez de hundir el canto."
+          consejo: "Baja el brazo delantero y apunta a la base mientras dura el arco."
+        brazo_delantero_eje:
+          has_hecho: "El brazo delantero acompaña bajo durante el arco."
+          deberia: "Así el giro es redondo y controlado."
+          bien: "Arco controlado con el brazo delantero"
+      orientacion_al_labio:
+        ideal: "Al final del bottom, cadera y mirada apuntan ya a la sección."
+        brazo_delantero_alto:
+          has_hecho: "Al salir del bottom el brazo delantero sube."
+          deberia: "Tiene que señalar hacia el labio, a la altura del pecho, para orientar el cuerpo."
+          consejo: "Apunta con la mano delantera al sitio del labio donde quieres girar."
+        brazo_delantero_eje:
+          has_hecho: "Sales del bottom con el brazo delantero apuntando a la sección."
+          deberia: "Así el cuerpo ya va orientado a la siguiente maniobra."
+          bien: "Sales del bottom orientado a la sección"
+
+  # ===========================================================================
+  snap:
+    fases:
+      compresion:
+        ideal: "Comprimir antes del bottom para tener fuerza arriba."
+        buena_compresion:
+          has_hecho: "Comprimes bien antes de ir a por el labio."
+          deberia: "Esa carga es la que luego te deja girar fuerte arriba."
+          bien: "Cargas bien antes del {maniobra}"
+        cadera_alta_en_compresion:
+          has_hecho: "Vas a por el {maniobra} sin bajar la cadera antes."
+          deberia: "Para pegar fuerte arriba hay que cargar abajo: cadera baja antes del bottom."
+          consejo: "Baja la cadera antes del bottom y guarda esa carga para el labio."
+          ejercicio: "En cada bottom, toca el agua con la mano delantera."
+        brazo_delantero_alto:
+          has_hecho: "El brazo delantero sube al comprimir."
+          deberia: "Tiene que ir bajo, como eje de rotación del giro que viene."
+          consejo: "Brazo delantero bajo y pegado mientras comprimes."
+        brazo_delantero_eje:
+          has_hecho: "Comprimes con el brazo delantero bajo."
+          deberia: "Es el eje sobre el que rotará el {maniobra}."
+          bien: "Brazo delantero como eje"
+      bottom_turn:
+        ideal: "Bottom profundo, cadera dentro de la curva, subiendo vertical."
+        cadera_dentro_de_curva:
+          has_hecho: "El bottom va con el peso dentro de la curva."
+          deberia: "Así sube con velocidad hacia el labio."
+          bien: "Bottom con el peso dentro"
+        peso_fuera_de_curva:
+          has_hecho: "En el bottom el peso se queda fuera de la curva."
+          deberia: "Así pierdes velocidad justo antes de subir; la cadera tiene que ir hacia la pared."
+          consejo: "Mete la cadera en la curva del bottom para subir con velocidad."
+        brazo_delantero_alto:
+          has_hecho: "El brazo delantero va alto en el bottom."
+          deberia: "Si sube, la tabla pivota y no sube vertical."
+          consejo: "Brazo delantero bajo en el bottom; súbelo solo al llegar arriba."
+        brazo_delantero_eje:
+          has_hecho: "Bottom con el brazo delantero bajo."
+          deberia: "Así preparas una subida vertical."
+          bien: "Buen bottom antes del {maniobra}"
+      subida_al_labio:
+        ideal: "Subir vertical, con la mirada y el pecho girando ya hacia la base."
+        brazo_delantero_alto:
+          has_hecho: "Subes al labio con el brazo delantero muy alto."
+          deberia: "El brazo tiene que guiar hacia la base, no hacia el cielo."
+          consejo: "Al subir, lleva la mano delantera hacia el sitio donde vas a bajar."
+        brazo_delantero_eje:
+          has_hecho: "Subes con el brazo delantero guiando."
+          deberia: "Llegas arriba con el cuerpo preparado para girar."
+          bien: "Subida al labio bien guiada"
+      giro:
+        ideal: "Cuerpo dentro de la curva, hombros y cadera girando juntos, mirada a la base."
+        rotacion_conjunta:
+          has_hecho: "En el giro, hombros y cadera rotan a la vez."
+          deberia: "La tabla sigue al cuerpo y el {maniobra} tiene fuerza."
+          bien: "Giras con todo el cuerpo en el {maniobra}"
+        contrarrotacion:
+          has_hecho: ["Los hombros giran hacia un lado y la cadera hacia el otro.", "Arriba, el tronco y la tabla giran en sentidos opuestos."]
+          deberia: "En el {maniobra} hombros y cadera tienen que girar juntos hacia la base."
+          consejo: ["Gira hombros y cadera a la vez hacia la base.", "Deja que el brazo trasero acompañe el giro para no abrir los hombros."]
+          ejercicio: "Giros en tierra con un palo sobre los hombros, girando todo a la vez."
+        brazo_trasero_atras:
+          has_hecho: "El brazo trasero se queda atrás al girar."
+          deberia: "Tiene que acompañar hacia delante para que el tronco rote."
+          consejo: "Lleva el brazo trasero hacia la base con el giro."
+          ejercicio: "En el giro, intenta tocarte la rodilla delantera con la mano trasera."
+        mirada_tarde:
+          has_hecho: "La cabeza gira después que los hombros."
+          deberia: "La mirada tiene que llegar primero a la base y el cuerpo detrás."
+          consejo: "Antes de llegar arriba, mira ya al sitio donde vas a bajar."
+          por_lado:
+            backside:
+              consejo: "De espaldas, gira la cabeza por encima del hombro delantero hacia la base antes de llegar arriba."
+        giro_cortado:
+          has_hecho: "Cortas el {maniobra} antes de que la tabla apunte abajo."
+          deberia: "Hay que terminar el giro hasta volver a la base; si no, la maniobra se queda a medias."
+          consejo: "Mantén el canto clavado hasta que la tabla mire a la base."
+        peso_fuera_de_curva:
+          has_hecho: "En el giro el cuerpo se queda fuera de la curva."
+          deberia: "Arriba hay que meter la cadera dentro del giro para que el peso pase por los pies."
+          consejo: "Mete la cadera dentro del giro y separa los brazos del cuerpo para equilibrar."
+          por_lado:
+            backside:
+              has_hecho: "En el giro te quedas con el peso atrás, lejos de los pies."
+              deberia: "De espaldas el cuerpo se separa de la tabla, pero el peso debe caer encima de los pies."
+              consejo: "Separa el cuerpo de la tabla con el peso sobre los pies, no detrás."
+        cadera_dentro_de_curva:
+          has_hecho: "En el giro el peso cae sobre los pies."
+          deberia: "Por eso el {maniobra} no se abre."
+          bien: "Snap con el peso bien colocado"
+      recepcion:
+        ideal: "Recibir compacto y terminar abajo con velocidad para la siguiente sección."
+        recepcion_compacta:
+          has_hecho: "Recibes el {maniobra} compacto."
+          deberia: "Y sales con velocidad para la siguiente maniobra."
+          bien: "Recepción compacta tras el {maniobra}"
+        piernas_rectas_en_recepcion:
+          has_hecho: "Vuelves a la pared con las piernas estiradas."
+          deberia: "Tras el {maniobra} hay que comprimir para absorber y salir con velocidad."
+          consejo: "Comprime al volver abajo y apunta la tabla a la siguiente sección."
+          nota_tactica: "A veces se recibe alto a propósito para enlazar otra maniobra; si fue así, está bien."
+
+  # ===========================================================================
+  reentry:
+    hereda: snap        # mismas fases y textos que snap salvo lo que se sobrescriba aquí
+    fases:
+      subida_al_labio:
+        ideal: "Subida muy vertical para tocar el labio y volver a entrar."
+        brazo_delantero_alto:
+          has_hecho: "Subes al labio con el brazo delantero alto."
+          deberia: "Para el reentry el cuerpo tiene que ir compacto y orientado a la base."
+          consejo: "Sube vertical con la mano delantera señalando hacia donde vas a volver."
+
+  # ===========================================================================
+  cutback:
+    fases:
+      salida_del_bottom:
+        ideal: "Salir al hombro con el peso recogido sobre el pie trasero."
+        cadera_dentro_de_curva:
+          has_hecho: "Sales al hombro con el peso centrado."
+          deberia: "Así el cutback nace con control."
+          bien: "Buena salida hacia el hombro"
+        peso_fuera_de_curva:
+          has_hecho: "Sales al hombro con el peso fuera de la base."
+          deberia: "Para iniciar el cutback el peso se recoge encima del pie trasero."
+          consejo: "Antes de girar, recoge el cuerpo encima del pie de atrás."
+      rotacion:
+        ideal: "Mirada y hombros a la espuma, cadera dentro de la curva, canto todo el arco."
+        rotacion_conjunta:
+          has_hecho: "Hombros y cadera giran juntos hacia la espuma."
+          deberia: "La tabla da la vuelta detrás del cuerpo."
+          bien: "Cutback con rotación completa"
+        contrarrotacion:
+          has_hecho: "El tronco gira hacia la espuma pero la cadera se queda."
+          deberia: "En el cutback todo el cuerpo tiene que rotar hacia la espuma a la vez."
+          consejo: ["Lleva hombros y cadera juntos hacia la espuma.", "Gira el pecho hacia la espuma y deja que la cadera lo acompañe."]
+          ejercicio: "Surfskate: cutbacks cruzando el brazo trasero por delante."
+        brazo_trasero_atras:
+          has_hecho: "El brazo trasero se queda atrás y abre los hombros."
+          deberia: "Tiene que cruzar por delante para cerrar el giro."
+          consejo: "Cruza el brazo trasero por delante del cuerpo durante el cutback."
+          ejercicio: "Surfskate: cutbacks cruzando el brazo trasero por delante."
+        mirada_tarde:
+          has_hecho: "Miras a la espuma tarde, cuando el giro ya ha empezado."
+          deberia: "La tabla sigue a la mirada: hay que mirar a la espuma desde el principio."
+          consejo: "Busca la espuma con la mirada antes de empezar el giro."
+        peso_fuera_de_curva:
+          has_hecho: "En el arco la cadera se queda fuera de la curva."
+          deberia: "Con la cadera dentro la presión va al canto y el cutback no se abre."
+          consejo: "Mete la cadera dentro del arco y deja que el canto trabaje."
+        cadera_dentro_de_curva:
+          has_hecho: "Metes la cadera dentro del arco."
+          deberia: "El canto trabaja y mueves agua."
+          bien: "Cutback con el canto hundido"
+      finalizacion:
+        ideal: "Cerrar el arco y recentrar el peso enseguida."
+        recepcion_compacta:
+          has_hecho: "Cierras el cutback compacto."
+          deberia: "Recentras el peso y conservas velocidad."
+          bien: "Cierras bien el cutback"
+        piernas_rectas_en_recepcion:
+          has_hecho: "Terminas el cutback con las piernas estiradas."
+          deberia: "Al cerrar el arco hay que comprimir y volver a centrar el peso."
+          consejo: "Comprime al cerrar el arco y vuelve a poner el peso entre los pies."
+      transicion:
+        ideal: "Comprimir al tocar la espuma y girar de nuevo hacia la pared."
+        recepcion_compacta:
+          has_hecho: "Rebotas en la espuma con las piernas flexionadas."
+          deberia: "Así enlazas con la pared sin perder la tabla."
+          bien: "Buen rebote en la espuma"
+        piernas_rectas_en_recepcion:
+          has_hecho: "Llegas a la espuma con las piernas rectas."
+          deberia: "El rebote se absorbe comprimiendo."
+          consejo: "Comprime al tocar la espuma y gira otra vez hacia la pared."
+
+  # ===========================================================================
+  carving:
+    hereda: cutback
+    fases:
+      rotacion:
+        ideal: "Arco largo en la pared abierta con mucha inclinación y el canto hundido."
+        peso_fuera_de_curva:
+          has_hecho: "En el carve el cuerpo no se inclina hacia dentro."
+          deberia: "Un carve necesita mucha inclinación para hundir el canto todo el arco."
+          consejo: "Inclínate hacia dentro del arco hasta casi tocar el agua con la mano."
+
+  # ===========================================================================
+  aereo:
+    fases:
+      aproximacion:
+        ideal: "Llegar con velocidad y comprimido a la sección que hace de rampa."
+        buena_compresion:
+          has_hecho: "Llegas a la rampa comprimido."
+          deberia: "Esa carga te da el impulso para salir."
+          bien: "Buena carga antes del aéreo"
+        cadera_alta_en_compresion:
+          has_hecho: "Llegas a la rampa con el cuerpo alto."
+          deberia: "Para despegar hay que comprimir antes y extender al salir."
+          consejo: "Comprime justo antes de la sección y extiende al salir del labio."
+      despegue:
+        ideal: "Extender y girar el tronco a la vez al salir del labio."
+        buena_compresion:
+          has_hecho: "Despegas desde una buena compresión."
+          deberia: "La extensión sale con fuerza."
+          bien: "Despegue potente"
+        cadera_alta_en_compresion:
+          has_hecho: "Despegas sin comprimir antes."
+          deberia: "Sin carga previa no hay extensión que te saque del labio."
+          consejo: "Carga abajo y extiende al llegar al labio."
+      recepcion:
+        ideal: "Aterrizar sobre el centro de la tabla, tobillo delantero flexionado y pierna trasera controlada."
+        recepcion_compacta:
+          has_hecho: "Aterrizas con las piernas flexionadas."
+          deberia: "Es lo que más ayuda a aguantar el aterrizaje."
+          bien: "Aterrizas compacto"
+        piernas_rectas_en_recepcion:
+          has_hecho: "Aterrizas con las piernas casi rectas."
+          deberia: "Para aguantar el aterrizaje hay que caer sobre el centro de la tabla con la rodilla delantera por delante del pie."
+          consejo: "Cae con la cadera sobre el centro de la tabla y deja que la rodilla delantera se adelante."
+          ejercicio: "Movilidad de tobillo y de cadera, y saltos cayendo en triple flexión."
+
+  # ===========================================================================
+  tubo:
+    fases:
+      maniobra:
+        ideal: "Bajo, centrado y con la mirada en la salida."
+        cadera_dentro_de_curva:
+          has_hecho: "Vas bajo y centrado dentro de la ola."
+          deberia: "Así controlas la tabla en la parte más rápida."
+          bien: "Posición sólida en el tubo"
+        peso_fuera_de_curva:
+          has_hecho: "Dentro de la ola el peso se te va fuera de la tabla."
+          deberia: "En el tubo hay que ir bajo y centrado sobre los pies."
+          consejo: "Baja el cuerpo y mantén la cadera encima de la tabla mirando a la salida."
+
+  # ===========================================================================
+  otra:
+    fases:
+      maniobra:
+        ideal: "Peso centrado sobre la tabla y el cuerpo acompañando la dirección."
+        cadera_dentro_de_curva:
+          has_hecho: "Mantienes el peso encima de la tabla."
+          deberia: "Es la base para cualquier maniobra."
+          bien: "Peso bien colocado"
+        peso_fuera_de_curva:
+          has_hecho: "El peso se sale de la base de los pies."
+          deberia: "Para controlar la tabla el peso tiene que caer entre los pies."
+          consejo: "Vuelve a poner la cadera encima de los pies."
+
+# Resumen final: si hay varios fallos, la "clave para mejorar" es el de la fase más
+# temprana (un fallo al principio arrastra a los siguientes), y a igualdad, el de
+# mayor confianza.
+resumen:
+  prioridad_fases: [bombeo, compresion, salida_del_bottom, aproximacion, bottom_turn, arco_en_la_base, orientacion_al_labio, subida_al_labio, despegue, giro, rotacion, vuelo, recepcion, finalizacion, transicion, maniobra]

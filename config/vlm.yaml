@@ -5,6 +5,11 @@
 # off:  never send frames
 enabled: auto
 
+# M4 – ¿confirmar las maniobras con el VLM? Por defecto NO: M4 usa solo reglas geométricas
+# (config/rules.yaml, definiciones en config/knowledge/maniobras.yaml). El VLM sigue disponible
+# para el analista Coach y los consejos según `enabled`. CLI: --maneuver-vlm on|off.
+maneuvers: off
+
 default_model: claude-opus-5-5     # used when SURFREAD_VLM_MODEL is not set
 effort: medium                     # output_config.effort
 max_tokens: 4096

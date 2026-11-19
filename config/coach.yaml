@@ -110,6 +110,7 @@ traits:
 # Template mode (C4 now, C3 fallback): Spanish texts per tag. NEVER put numbers here.
 templates:
   min_conf_show: 0.35       # tags below this confidence are not shown
+  consejos: config/knowledge/consejos.yaml   # per manoeuvre/phase/side texts; "" = generic tags only
   phase_names:
     bombeo: bombeo
     compresion: compresión
@@ -260,6 +261,7 @@ render:
 
 # C3 – VLM analyst (model from SURFREAD_VLM_MODEL, credentials and on/off as for M4: --vlm).
 analyst:
+  use_vlm: off              # C3 with Claude? off = coach mode from the consejos table only (CLI --coach-vlm)
   effort: medium
   max_tokens: 8000
   retries: 1                # one retry with the list of problems, then template mode

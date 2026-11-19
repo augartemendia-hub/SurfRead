@@ -22,6 +22,12 @@ como `--coach off` / modo métricas.
 - `config/prompts/analista_system.md` – prompt de sistema del analista (estilo, vocabulario, fases, qué dibujar).
 - `config/schemas/analisis.schema.json` – esquema JSON de la salida del analista.
 - `docs/examples/snap_backside_ejemplo.json` – ejemplo válido de salida (sirve como golden/mock).
+- `config/knowledge/criterios.yaml` – base de conocimiento: etiquetas detectables (con señales de pose y
+  referencia a umbrales de `config/coach.yaml`), rasgos críticos por maniobra y fase, fuentes con nivel de
+  evidencia, criterios de jueces, ejercicios y guía de lenguaje. **C2 implementa sus `etiquetas`; C3 envía al
+  analista solo las fichas de la maniobra analizada; el informe cita `fuentes` en un apartado "por qué".**
+  Un test debe comprobar que toda etiqueta/fuente referenciada existe. Los criterios marcados `pendiente`
+  no se usan como respaldo hasta revisar la fuente.
 
 ## C1 – Fases dentro de cada maniobra
 - Nuevo módulo `src/surfread/phases.py`: para cada maniobra de `ManeuverResult`, divide el segmento en fases
@@ -131,3 +137,25 @@ C1 → C2 → C4 (con modo plantillas, sin VLM) → C3 → C6 → C5.
 ## Fuera de alcance por ahora
 - Entrenar un modelo propio de fases (Phase B: cuando haya dataset etiquetado).
 - Puntuación tipo jueces (Phase D).
+
+## M4b – Maniobras solo con reglas (sin VLM por defecto)
+- Ya hecho: opción `maneuvers: off` en `config/vlm.yaml` y `--maneuver-vlm on|off` en la CLI (por defecto
+  off). Con off, M4 no envía fotogramas a Claude; el analista Coach y los consejos siguen con `enabled`.
+  Tests en `tests/test_maneuver_vlm_option.py`.
+- Pendiente: implementar en `maneuvers/rules.py` las maniobras `nueva` de `config/knowledge/maniobras.yaml`
+  (fade, bombeo, re_entry, closeout_re_entry, roundhouse_cutback, carve, layback como atributo, caída), con
+  la `prioridad` indicada y umbrales nuevos en `config/rules.yaml`.
+- Los tramos ambiguos se etiquetan `turn` con candidatas y van a `data/review_queue.jsonl` (sin VLM).
+- Añadir colores en `LABEL_COLORS` y textos en el informe para las etiquetas nuevas.
+- Tests con trayectorias sintéticas para cada maniobra nueva y para cada par de `distinguir_de`.
+- Fase B (después): entrenar un clasificador con las etiquetas revisadas y, si encaja su licencia,
+  el dataset de Hugging Face `2nzi/surf-maneuvers`.
+
+## C3b – Coach sin VLM (tabla de consejos)
+- Ya hecho: `config/knowledge/consejos.yaml` (maniobra → fase → etiqueta → qué has hecho / qué habría
+  que hacer / consejo / ejercicio, con variantes, `por_lado` y herencia `hereda`), leído por
+  `src/surfread/coach/consejos.py` desde el modo plantillas. El analista VLM queda en off por defecto
+  (`analyst.use_vlm: off` en `config/coach.yaml`, CLI `--coach-vlm on|off`). Tests en `tests/test_consejos.py`.
+- La clave para mejorar del resumen es el fallo de la fase más temprana (`resumen.prioridad_fases`).
+- Pendiente: ampliar la tabla cuando C2 detecte etiquetas nuevas de `criterios.yaml` (tobillo delantero,
+  pierna trasera estampada, tabla cruzada, bottom corto, llega tarde al labio…) y las maniobras de M4b.

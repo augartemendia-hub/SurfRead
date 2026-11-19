@@ -1,0 +1,192 @@
+# =============================================================================
+# SurfRead – Definiciones operativas de maniobras (M4 sin VLM)
+# =============================================================================
+# Para qué: que M4 etiquete solo con reglas geométricas. Cada maniobra tiene:
+#   definicion   – qué es (redactado con palabras propias a partir de glosarios y manuales)
+#   reglas       – condiciones medibles con las señales que ya existen
+#                  (zona de la ola y distancia al labio/espuma de wave.py, rumbo y velocidad
+#                  compensados, ángulo/tasa/duración de giro, pose).
+#   distinguir_de – cómo separarla de las maniobras con las que se confunde.
+#   estado       – implementada (existe en rules.py) | nueva (añadir) | futura (sin señales aún).
+# Los valores numéricos viven en config/rules.yaml (`umbral:` = clave de ese archivo).
+# Etiquetas actuales en rules.py: take_off, bottom_turn, top_turn, snap, cutback, floater,
+# aerial, tube, turn (giro sin clasificar), other.
+#
+# Fuentes de las definiciones: glosarios de surf (Wikipedia/Wiktionary "Glossary of surfing",
+# NBC Olympics "Surfing 101", Boardriders, Gloucestershire Archives "A–Z of surfing"),
+# Boardcave (roundhouse vs cutback), Guisado "The Art of Surfing" (apéndice de glosario),
+# ISA Judging Manual (capítulo de definiciones; PENDIENTE de revisar).
+# =============================================================================
+
+version: 1
+
+senales:
+  zona: "base | pared | labio | sobre_labio | espuma | hombro (wave.py: distancia al labio y a la espuma)"
+  rumbo: "dirección de avance compensada: a_favor (hacia donde rompe la ola) | en_contra (hacia la zona que rompe) | subiendo | bajando"
+  giro: "ángulo acumulado, tasa de giro máxima y duración del núcleo del giro"
+  pose: "torso tumbado/de pie, inclinación del tronco, visibilidad (pose válida)"
+  contacto_espuma: "la trayectoria toca la espuma (foam) durante el segmento"
+
+maniobras:
+
+  take_off:
+    estado: implementada
+    definicion: "Entrar en la ola y ponerse de pie de un solo gesto, al inicio del recorrido."
+    reglas:
+      - "Ventana inicial del recorrido (umbral: takeoff.window_s)."
+      - "El torso pasa de tumbado a de pie (umbral: takeoff.lying_torso_deg → standing_torso_deg)."
+    distinguir_de:
+      fade: "En el fade, ya de pie, el rumbo inicial es en_contra y luego gira a_favor."
+
+  fade:
+    estado: nueva
+    definicion: "En el take-off apunta hacia la parte que rompe y después gira para surfear hacia donde rompe la ola; sirve para colocarse en el pico."
+    reglas:
+      - "Justo después de take_off, rumbo en_contra durante un tiempo mínimo."
+      - "Seguido de un giro hacia a_favor (normalmente el primer bottom turn)."
+    distinguir_de:
+      cutback: "El cutback ocurre a mitad de recorrido, en el hombro; el fade solo al inicio."
+
+  bombeo:
+    estado: nueva
+    definicion: "Subidas y bajadas cortas por la pared para generar velocidad, sin un giro grande."
+    reglas:
+      - "Oscilación periódica de la altura en la pared (varios ciclos) con rumbo a_favor estable."
+      - "Ningún giro supera el ángulo mínimo de bottom_turn/top_turn."
+    distinguir_de:
+      bottom_turn: "El bottom turn baja hasta la base y cambia claramente de bajar a subir con un arco amplio."
+
+  bottom_turn:
+    estado: implementada
+    definicion: "Giro en la base de la ola que convierte la velocidad de la bajada en dirección y prepara la maniobra siguiente."
+    reglas:
+      - "Zona base: lejos del labio (umbral: bottom_turn.min_lip)."
+      - "El rumbo cambia de bajando a subiendo."
+    distinguir_de:
+      bombeo: "Arco amplio y profundo, no una oscilación corta a media pared."
+      carve: "El carve se hace en la pared abierta, no en la base, y no termina subiendo al labio."
+
+  top_turn:
+    estado: implementada
+    definicion: "Giro en la parte alta de la ola que devuelve al surfista hacia abajo (off the lip / re-entry genérico)."
+    reglas:
+      - "Llega cerca del labio (umbral: top_turn.max_lip)."
+      - "Giro de vuelta hacia abajo de al menos el ángulo mínimo (umbral: top_turn.min_angle_deg)."
+    distinguir_de:
+      snap: "El snap es más corto y brusco (tasa alta o núcleo muy corto)."
+      re_entry: "En el re-entry la trayectoria cruza la línea del labio antes de volver."
+      cutback: "El top turn vuelve hacia abajo; el cutback vuelve hacia la zona que rompe."
+
+  snap:
+    estado: implementada
+    definicion: "Giro radical, rápido y de radio corto en la parte alta de la ola, que suele levantar agua."
+    reglas:
+      - "Cumple top_turn."
+      - "Tasa de giro máxima alta (umbral: top_turn.snap_min_rate_deg_s) o núcleo muy corto (umbral: top_turn.snap_max_duration_s)."
+    variantes:
+      fins_free: "La cola y las quillas se salen y derrapan por encima del labio (futura: necesita ver la tabla)."
+      layback_snap: "Snap terminando con el tronco tumbado hacia atrás (ver layback)."
+
+  re_entry:
+    estado: nueva
+    definicion: "Subida vertical al labio que pasa por el labio o justo por encima, casi saliendo de la ola, y vuelve a entrar; es el término base de varios giros de arriba."
+    reglas:
+      - "Ataque casi vertical (rumbo subiendo con poca componente a_favor)."
+      - "Los pies llegan a la línea del labio o la cruzan brevemente (umbral nuevo: re_entry.max_lip, entre top_turn.max_lip y aerial.max_lip)."
+      - "Vuelve a la pared con rumbo bajando."
+    distinguir_de:
+      top_turn: "En el top turn gira por debajo del labio."
+      aerial: "En el aéreo la tabla deja el agua por completo (aerial.max_lip más alto y sin agua bajo la tabla)."
+      floater: "En el floater avanza a_favor por encima del labio; en el re-entry sube y baja casi en el mismo punto."
+
+  closeout_re_entry:
+    estado: nueva
+    definicion: "Último giro contra una sección que rompe de golpe al final de la ola."
+    reglas:
+      - "Cumple re_entry o top_turn."
+      - "Al final del recorrido y con la espuma delante cubriendo toda la pared (contacto_espuma)."
+
+  cutback:
+    estado: implementada
+    definicion: "Giro amplio en el hombro, cuando el surfista va por delante de la parte que rompe, para volver hacia la zona de energía."
+    reglas:
+      - "En el hombro, lejos de la espuma (umbral: cutback.max_foam)."
+      - "Rumbo en_contra durante un tiempo mínimo (umbral: cutback.min_reverse_s, min_reverse_speed)."
+    distinguir_de:
+      roundhouse_cutback: "El cutback normal vuelve a la línea antes de tocar la espuma."
+      fade: "El fade es al inicio de la ola."
+
+  roundhouse_cutback:
+    estado: nueva
+    definicion: "Cutback que llega hasta la espuma, rebota en ella y vuelve a girar hacia la pared, dibujando un ocho."
+    reglas:
+      - "Cumple cutback."
+      - "La trayectoria toca la espuma (contacto_espuma) al final del giro."
+      - "Seguido de un segundo giro en sentido contrario (de vuelta a_favor) en una ventana corta."
+
+  carve:
+    estado: nueva
+    definicion: "Giro potente y largo con el canto muy hundido en la pared abierta."
+    reglas:
+      - "Zona pared (ni base ni labio)."
+      - "Radio grande: tasa de giro baja–media y duración larga."
+      - "Mucha inclinación del cuerpo hacia dentro de la curva (pose)."
+    distinguir_de:
+      cutback: "Si el carve acaba con rumbo en_contra sostenido, es un cutback."
+      bottom_turn: "El bottom turn se hace en la base y termina subiendo."
+
+  floater:
+    estado: implementada
+    definicion: "Subirse encima de la parte que rompe (labio o espuma), avanzar por encima y bajar con ella."
+    reglas:
+      - "Por encima del labio o sobre la espuma (umbral: floater.max_lip, min_foam)."
+      - "Avance a_favor sostenido (umbral: floater.min_along_speed, min_duration_s)."
+
+  aerial:
+    estado: implementada
+    definicion: "Salir del labio con la tabla en el aire y volver a aterrizar."
+    reglas:
+      - "Pies muy por encima del labio (umbral: aerial.max_lip)."
+      - "Hay pared sin romper alrededor (umbral: aerial.min_face) para no confundir con un salto sobre espuma."
+    variantes:
+      air_reverse: "Rotación en el aire para aterrizar de espaldas a la dirección de avance y recuperarse con un giro (futura: necesita orientación de la tabla)."
+      air_360: "Rotación completa en el aire (futura)."
+
+  tube:
+    estado: implementada
+    definicion: "Recorrer la ola por dentro de la curva que forma el labio al romper."
+    reglas:
+      - "Cerca del labio y con espuma (umbral: tube.min_lip, min_foam)."
+      - "Surfista parcialmente oculto: poca pose válida (umbral: tube.max_pose_valid)."
+
+  layback:
+    estado: nueva
+    definicion: "Tumbarse de espaldas hacia el agua durante un giro potente o en el tubo."
+    reglas:
+      - "Durante un giro (snap/cutback/top_turn), tronco casi horizontal hacia atrás respecto a la tabla (pose)."
+    nota: "Es un modificador: se añade como atributo de la maniobra (p. ej. layback_snap), no como segmento propio."
+
+  giro_360:
+    estado: futura
+    definicion: "Rotación completa de la tabla sobre la pared."
+    reglas:
+      - "Ángulo de rumbo acumulado de una vuelta completa en un intervalo corto (necesita orientación de la tabla, no solo trayectoria)."
+
+  caida:
+    estado: nueva
+    definicion: "El surfista pierde la tabla y la ola termina (wipeout)."
+    reglas:
+      - "Fin brusco del track o de la pose de pie sin salida controlada."
+    uso: "Marcar maniobras no completadas (útil para C3 y para no etiquetar mal el último giro)."
+
+prioridad:
+  descripcion: "Si varias reglas se cumplen en el mismo tramo, gana la primera de la lista."
+  orden: [aerial, tube, floater, re_entry, snap, top_turn, roundhouse_cutback, cutback, carve, bottom_turn, bombeo, turn]
+
+dudosos:
+  descripcion: "Sin VLM, los tramos ambiguos no se fuerzan: se etiquetan como `turn` con las dos candidatas y van a data/review_queue.jsonl para etiquetarlos a mano."
+  ejemplos:
+    - "snap vs top_turn en el límite de tasa de giro"
+    - "re_entry vs aerial cuando la tabla apenas sale del agua"
+    - "carve vs cutback con rumbo en_contra corto"
+  uso_dataset: "Las etiquetas revisadas alimentan el clasificador de la Fase B."

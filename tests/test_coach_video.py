@@ -9,6 +9,7 @@ import pytest
 from PIL import Image
 
 from surfread.cli import main
+from surfread.coach.consejos import resolve_tag
 from surfread.coach.templates import (
     assert_no_numbers,
     phase_entry,
@@ -98,11 +99,14 @@ def test_template_analysis(cfg: dict[str, Any]) -> None:
     assert f["recepcion"]["titulo"] == "RECEPCIÓN COMPACTA"
     assert [x["fotograma_clave"] for x in a["fases"]] == [5, 15, 25, 35, 45]
     r = a["resumen"]
+    # texts come from config/knowledge/consejos.yaml (snap, backside)
     assert (
         r["clave_para_mejorar"]
-        == cfg["templates"]["tags"]["cadera_alta_en_compresion"]["como_mejorar"]
+        == resolve_tag(
+            "cadera_alta_en_compresion", "compresion", "snap", "backside", cfg, 1 * 7 + 1
+        )["como_mejorar"]
     )
-    assert "Recibes el giro con las piernas flexionadas" in r["lo_que_haces_bien"]
+    assert "Recepción compacta tras el snap" in r["lo_que_haces_bien"]
     assert a["clip"] == {"maniobra": "snap", "lado": "backside"}
 
 

@@ -178,3 +178,25 @@ def test_models_load_modes(mcfg: dict[str, Any], tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         ManeuverModels.load("nope", cfg)
     assert ManeuverModels.load("rules", cfg).predict is not None
+
+
+def test_default_clip_model_falls_back_to_rules(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import surfread.cli as cli
+
+    real = cli.load_config
+
+    def fake(name: str) -> dict[str, Any]:
+        cfg = copy.deepcopy(real(name))
+        if name == "maneuver_model":
+            cfg.update(weights=str(tmp_path / "p.pt"), video_weights=str(tmp_path / "v.pt"))
+            assert cfg["default_clip_mode"] == "fusion"
+        return cfg
+
+    monkeypatch.setattr(cli, "load_config", fake)
+    assert cli.load_maneuver_models(None) is None  # default: warn and use the rules
+    assert "using rules" in capsys.readouterr().err
+    assert cli.load_maneuver_models("rules") is None
+    with pytest.raises(FileNotFoundError):
+        cli.load_maneuver_models("fusion")  # explicit choice: an error

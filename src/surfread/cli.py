@@ -16,6 +16,7 @@ from surfread.coach.templates import template_analyses, write_coach_json
 from surfread.coach.traits import run_traits
 from surfread.config import load_config, resolve_repo_path
 from surfread.maneuvers import ManeuverResult, describe_context, ride_signals, run_maneuvers
+from surfread.maneuvers.models import ManeuverModels
 from surfread.maneuvers.rules import LABELS
 from surfread.maneuvers.vlm import make_vlm
 from surfread.phases import run_phases
@@ -109,13 +110,34 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument(
         "--maneuver-model",
         choices=["rules", "pose", "video", "fusion", "ensemble"],
-        default="rules",
-        help="Clip mode: who labels the clip. rules (default) = geometric rules; pose = the "
+        default=None,
+        help="Clip mode: who labels the clip (default: default_clip_mode in "
+        "config/maneuver_model.yaml, fusion; rules if its weights are missing). "
+        "rules = geometric rules; pose = the "
         "R4 pose-sequence classifier; video = the VideoMAE classifier (extra 'video'); "
         "fusion = mean of pose and video; ensemble = the pose classifier when confident or "
         "when the rules are unsure. Weights in models/ (see scripts/train_*_model.py).",
     )
     return parser
+
+
+def load_maneuver_models(choice: str | None) -> ManeuverModels | None:
+    """R4 models for clip mode. ``choice`` None takes ``default_clip_mode`` from the
+    config and falls back to the rules (with a warning) when its weights or the
+    ``video`` extra are missing; an explicit choice that cannot load is an error."""
+    cfg = load_config("maneuver_model")
+    mode = choice or str(cfg.get("default_clip_mode", "rules"))
+    if mode == "rules":
+        return None
+    try:
+        return ManeuverModels.load(mode, cfg)
+    except (FileNotFoundError, RuntimeError) as exc:
+        if choice is not None:
+            raise
+        print(
+            f"warning: manoeuvre model {mode!r} unavailable, using rules ({exc})", file=sys.stderr
+        )
+        return None
 
 
 def cmd_analyze(
@@ -128,7 +150,7 @@ def cmd_analyze(
     coach_vlm: str | None = None,
     mode: str = "ride",
     maneuver: str | None = None,
-    maneuver_model: str = "rules",
+    maneuver_model: str | None = None,
 ) -> int:
     """Run the analysis pipeline on ``video`` and write the report to ``out``."""
     if maneuver is not None and mode != "clip":
@@ -148,12 +170,10 @@ def cmd_analyze(
         coach_cfg = load_config("coach")
         norms = load_config("norms")
         models = None
-        if maneuver_model != "rules":
-            if not clip:
-                raise ValueError(f"--maneuver-model {maneuver_model} needs --mode clip")
-            from surfread.maneuvers.models import ManeuverModels
-
-            models = ManeuverModels.load(maneuver_model, load_config("maneuver_model"))
+        if maneuver_model is not None and maneuver_model != "rules" and not clip:
+            raise ValueError(f"--maneuver-model {maneuver_model} needs --mode clip")
+        if clip and maneuver is None:
+            models = load_maneuver_models(maneuver_model)
         vlm_labeller = make_vlm(vlm_cfg, vlm)
         # The blob detector only exists for the synthetic clip: use its ground-truth pose.
         pose_choice = pose or ("synthetic" if backend.name == "blob" else None)

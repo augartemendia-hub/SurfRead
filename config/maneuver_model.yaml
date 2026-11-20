@@ -6,6 +6,10 @@
 
 weights: models/maneuver_pose.pt
 
+# Clip mode without --maneuver-model: who labels the clip (rules|pose|video|fusion|ensemble).
+# Falls back to rules with a warning if the weights (or the 'video' extra) are missing.
+default_clip_mode: fusion
+
 # Dataset class → SurfRead label (what the clip label becomes when the model decides).
 label_map:
   take-off: take_off

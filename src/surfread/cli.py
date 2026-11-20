@@ -108,11 +108,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     analyze.add_argument(
         "--maneuver-model",
-        choices=["rules", "pose", "ensemble"],
+        choices=["rules", "pose", "video", "fusion", "ensemble"],
         default="rules",
         help="Clip mode: who labels the clip. rules (default) = geometric rules; pose = the "
-        "R4 classifier (models/maneuver_pose.pt); ensemble = the classifier when confident "
-        "or when the rules are unsure.",
+        "R4 pose-sequence classifier; video = the VideoMAE classifier (extra 'video'); "
+        "fusion = mean of pose and video; ensemble = the pose classifier when confident or "
+        "when the rules are unsure. Weights in models/ (see scripts/train_*_model.py).",
     )
     return parser
 
@@ -146,19 +147,13 @@ def cmd_analyze(
         report_cfg = load_config("report")
         coach_cfg = load_config("coach")
         norms = load_config("norms")
-        model_cfg = load_config("maneuver_model")
-        classifier = None
+        models = None
         if maneuver_model != "rules":
             if not clip:
-                raise ValueError("--maneuver-model pose|ensemble needs --mode clip")
-            weights = resolve_repo_path(str(model_cfg["weights"]))
-            if not weights.exists():
-                raise FileNotFoundError(
-                    f"{weights} not found: train it with scripts/train_maneuver_model.py"
-                )
-            from surfread.maneuvers.learned import PoseClassifier
+                raise ValueError(f"--maneuver-model {maneuver_model} needs --mode clip")
+            from surfread.maneuvers.models import ManeuverModels
 
-            classifier = PoseClassifier.load(weights)
+            models = ManeuverModels.load(maneuver_model, load_config("maneuver_model"))
         vlm_labeller = make_vlm(vlm_cfg, vlm)
         # The blob detector only exists for the synthetic clip: use its ground-truth pose.
         pose_choice = pose or ("synthetic" if backend.name == "blob" else None)
@@ -184,8 +179,7 @@ def cmd_analyze(
         man_result = run_maneuvers(
             info, out, rules_cfg, vlm_cfg, tracking.main, wave_result, pose_result,
             vlm_labeller if use_maneuver_vlm(vlm_cfg, maneuver_vlm) else None, queue,
-            clip=clip, forced=maneuver, model=classifier, model_mode=maneuver_model,
-            model_cfg=model_cfg,
+            clip=clip, forced=maneuver, models=models,
         )  # fmt: skip
         if man_result.n_review:
             print(f"{man_result.n_review} manoeuvre(s) need review: {queue}", file=sys.stderr)

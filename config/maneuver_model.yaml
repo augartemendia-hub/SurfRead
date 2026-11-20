@@ -36,3 +36,25 @@ train:
 ensemble:               # --maneuver-model ensemble (clip mode)
   min_conf: 0.6         # the model overrides the rules from this confidence …
   rules_unsure: [other, turn, caida, bottom_turn]  # … and always when the rules say this
+
+# ---- model 2: frozen VideoMAE + linear head (src/surfread/maneuvers/video_model.py)
+# Encoder licence CC-BY-NC 4.0: research / non-commercial use only. Downloaded into
+# models/ (git-ignored), never redistributed.
+video_weights: models/maneuver_video.pt
+encoder:
+  name: MCG-NJU/videomae-base-finetuned-kinetics
+  revision: 488eb9a0565f257b32866000305c8178965eb9f6  # pinned
+  cache_dir: models/hf
+video:
+  n_frames: 16          # VideoMAE input length
+  size: 224             # crop side in pixels
+  crop_margin: 1.5      # × the M1 crop window around the surfer
+video_train:
+  seed: 7
+  epochs: 400           # full-batch steps on the cached embeddings
+  lr: 0.003
+  weight_decay: 0.01
+  dropout: 0.3
+  label_smoothing: 0.05
+fusion:
+  w_pose: 0.5           # --maneuver-model fusion: weight of the pose model's probabilities

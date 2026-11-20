@@ -248,6 +248,7 @@ class Prediction:
     label: str  # dataset class
     confidence: float
     probs: dict[str, float]
+    source: str = "pose model"  # which model, for the report
 
 
 class PoseClassifier:
@@ -374,13 +375,14 @@ def balanced_accuracy(y: npt.NDArray[np.int64], pred: npt.NDArray[np.int64], k: 
 def combine(rule_label: str, pred: Prediction, mode: str, cfg: dict[str, Any]) -> tuple[str, str]:
     """Clip label from the rules and the model (``--maneuver-model``).
 
-    ``pose``: the model decides. ``ensemble``: the model decides when it is confident
-    (``ensemble.min_conf``) or when the rules are unsure (``ensemble.rules_unsure``);
+    ``pose`` / ``video`` / ``fusion``: the model decides. ``ensemble``: the pose model
+    decides when it is confident (``ensemble.min_conf``) or when the rules are unsure
+    (``ensemble.rules_unsure``);
     otherwise the rules keep the clear cases. Returns (label, reason)."""
     model_label = str(cfg["label_map"].get(pred.label, pred.label))
     if mode == "rules":
         return rule_label, f"rules kept ({describe(pred)})"
-    if mode == "pose":
+    if mode in ("pose", "video", "fusion"):
         return model_label, describe(pred)
     if mode != "ensemble":
         raise ValueError(f"unknown manoeuvre model mode {mode!r}")
@@ -395,7 +397,7 @@ def combine(rule_label: str, pred: Prediction, mode: str, cfg: dict[str, Any]) -
 def describe(pred: Prediction) -> str:
     """Reason line for the report."""
     top = sorted(pred.probs.items(), key=lambda kv: -kv[1])[:3]
-    return "pose model: " + ", ".join(f"{k} {v:.2f}" for k, v in top)
+    return f"{pred.source}: " + ", ".join(f"{k} {v:.2f}" for k, v in top)
 
 
 def write_json(path: Path, data: dict[str, Any]) -> None:

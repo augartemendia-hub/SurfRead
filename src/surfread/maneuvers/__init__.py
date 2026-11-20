@@ -11,8 +11,9 @@ from typing import Any
 import cv2
 import numpy as np
 
-from surfread.maneuvers.learned import PoseClassifier, combine, from_results
+from surfread.maneuvers.learned import combine
 from surfread.maneuvers.merge import MergedManeuver, merge_labels, update_review_queue
+from surfread.maneuvers.models import ManeuverModels
 from surfread.maneuvers.rules import FloatArray, RideSignals, clip_maneuver, label_ride
 from surfread.maneuvers.vlm import VlmLabeller
 from surfread.pose import PoseResult
@@ -111,22 +112,21 @@ def run_maneuvers(
     review_queue: Path | None,
     clip: bool = False,
     forced: str | None = None,
-    model: PoseClassifier | None = None,
-    model_mode: str = "rules",
-    model_cfg: dict[str, Any] | None = None,
+    models: ManeuverModels | None = None,
 ) -> ManeuverResult:
     """Label the ride with rules (+ VLM), merge, and write ``maneuvers.json`` and key frames.
 
-    ``clip``: the whole clip is one manoeuvre (R1); ``forced`` sets its type."""
+    ``clip``: the whole clip is one manoeuvre (R1); ``forced`` sets its type; ``models``
+    (R4, clip mode) lets a learned classifier label it."""
     sig = ride_signals(info, main, wave, pose)
     rule_items = label_ride(sig, rules_cfg, clip)
     if clip:
         rule_items = [clip_maneuver(rule_items, sig, rules_cfg, forced)]
-        if model is not None and model_cfg is not None and forced is None:
-            # R4: the learned classifier (pose + box + trajectory) labels the clip.
-            pred = model.predict(from_results(main, pose, wave, info.fps))
+        pred = models.predict(info, main, pose, wave) if models and forced is None else None
+        if models is not None and pred is not None:
+            # R4: a learned classifier (pose sequence and/or video) labels the clip.
             item = rule_items[0]
-            label, why = combine(item.label, pred, model_mode, model_cfg)
+            label, why = combine(item.label, pred, models.mode, models.cfg)
             if label != item.label:
                 item.label, item.candidates = label, []
             item.reasons.insert(1, why)

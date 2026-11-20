@@ -363,3 +363,40 @@ def load_eval_config() -> dict[str, Any]:
     for k in ("root", "out", "corrections"):
         cfg[k] = resolve_repo_path(str(cfg[k]))
     return cfg
+
+
+@dataclass
+class SplitClip:
+    """One cached clip of a split, ready for R4 training (corrections applied)."""
+
+    video: Path
+    out_dir: Path
+    result: ClipResult
+    label: int  # index in the class list
+
+
+def load_split_clips(split: str, cfg: dict[str, Any], classes: list[str]) -> list[SplitClip]:
+    """Cached clips of one split; corrections from revisar.html replace the dataset class
+    (clips corrected to something outside ``classes`` are left out). Uncached clips are
+    skipped and counted on stderr."""
+    import sys
+    from dataclasses import replace
+
+    corr = load_corrections(cfg["corrections"])
+    items: list[SplitClip] = []
+    missing = 0
+    for s, clase, path in list_clips(cfg["root"], [split]):
+        cdir = cfg["out"] / "clips" / clip_id(s, clase, path)
+        if not (cdir / "result.json").exists():
+            missing += 1
+            continue
+        r = load_result(cdir / "result.json")
+        fix = corr.get(r.clip)
+        if fix and fix.get("veredicto") == "etiqueta_mal":
+            if fix.get("clase_correcta") not in classes:
+                continue
+            r = replace(r, clase=fix["clase_correcta"])
+        items.append(SplitClip(path, cdir, r, classes.index(r.clase)))
+    if missing:
+        print(f"{split}: {missing} clips not cached yet", file=sys.stderr)
+    return items

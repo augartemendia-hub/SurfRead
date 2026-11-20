@@ -21,11 +21,8 @@ from surfread.config import load_config, resolve_repo_path
 from surfread.eval_hf import (
     NO_TRACK,
     ClipResult,
-    clip_id,
-    list_clips,
-    load_corrections,
     load_eval_config,
-    load_result,
+    load_split_clips,
     per_class,
     write_confusion,
 )
@@ -42,33 +39,12 @@ from surfread.maneuvers.learned import (
 def load_split(
     split: str, cfg: dict[str, Any], mcfg: dict[str, Any], classes: list[str]
 ) -> tuple[list[FloatArray | None], list[int], list[ClipResult]]:
-    """(per-frame features or None without a track, labels, rule results) of one split.
-
-    Corrections from revisar.html (``correcciones.csv``) replace the dataset class."""
-    corr = load_corrections(cfg["corrections"])
+    """(per-frame features or None without a track, labels, rule results) of one split."""
     seqs: list[FloatArray | None] = []
-    ys: list[int] = []
-    rules: list[ClipResult] = []
-    missing: list[str] = []
-    for s, clase, path in list_clips(cfg["root"], [split]):
-        cdir = cfg["out"] / "clips" / clip_id(s, clase, path)
-        res = cdir / "result.json"
-        if not res.exists():
-            missing.append(path.name)
-            continue
-        r = load_result(res)
-        fix = corr.get(r.clip)
-        if fix and fix.get("veredicto") == "etiqueta_mal":
-            if fix.get("clase_correcta") not in classes:
-                continue  # not one of the four manoeuvres: left out
-            r = replace(r, clase=fix["clase_correcta"])
-        c = from_dir(cdir) if r.pred != NO_TRACK else None
+    for it in (items := load_split_clips(split, cfg, classes)):
+        c = from_dir(it.out_dir) if it.result.pred != NO_TRACK else None
         seqs.append(frame_features(c, mcfg) if c is not None else None)
-        ys.append(classes.index(r.clase))
-        rules.append(r)
-    if missing:
-        print(f"{split}: {len(missing)} clips not cached yet", file=sys.stderr)
-    return seqs, ys, rules
+    return seqs, [it.label for it in items], [it.result for it in items]
 
 
 def _tracked(seqs: list[FloatArray | None], ys: list[int]) -> tuple[list[FloatArray], list[int]]:

@@ -22,6 +22,9 @@ ml = [
     "rtmlib>=0.0.16",
     "ultralytics>=8.3",
 ]
+video = [
+    "transformers>=4.46",
+]
 
 [project.scripts]
 surfread = "surfread.cli:main"

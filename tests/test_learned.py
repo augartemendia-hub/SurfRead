@@ -1,0 +1,118 @@
+"""R4: learned manoeuvre classifier on synthetic sequences (no third-party footage)."""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+
+from surfread.cli import main
+from surfread.config import load_config
+from surfread.maneuvers.learned import (
+    ClipSignals,
+    PoseClassifier,
+    Prediction,
+    balanced_accuracy,
+    clip_tensor,
+    combine,
+    frame_features,
+    from_dir,
+    resample,
+    train,
+)
+from surfread.pose import KEYPOINTS, KP
+from surfread.synthetic import stick_figure
+
+
+@pytest.fixture()
+def mcfg() -> dict[str, Any]:
+    cfg = copy.deepcopy(load_config("maneuver_model"))
+    cfg["model"].update(hidden=16, dilations=[1, 2])
+    cfg["train"].update(epochs=25, batch=8)
+    return cfg
+
+
+def clip(n: int = 40, kind: str = "stand", travel: float = 1.0, seed: int = 0) -> ClipSignals:
+    """A surfer that stays upright ('stand') or lies first and then stands ('rise')."""
+    rng = np.random.default_rng(seed)
+    kps = np.stack([stick_figure(300 + travel * 5 * i, 400, 120, 0.4) for i in range(n)])
+    if kind == "rise":  # lying: body rotated flat for the first half
+        for i in range(n // 2):
+            hip = (kps[i, KP["l_hip"]] + kps[i, KP["r_hip"]]) / 2
+            d = kps[i] - hip
+            kps[i] = hip + np.stack([d[:, 1], -d[:, 0]], axis=1)
+    kps = kps + rng.normal(0, 1.5, kps.shape)
+    w = np.where(np.arange(n) < n // 2, 160.0, 60.0) if kind == "rise" else np.full(n, 60.0)
+    return ClipSignals(
+        fps=30.0, keypoints=kps, conf=np.full((n, len(KEYPOINTS)), 0.9),
+        signals=np.full((n, 5), np.nan), box=np.stack([w, np.full(n, 120.0)], axis=1),
+        stab=np.stack([300 + travel * 5 * np.arange(n), np.full(n, 400.0)], axis=1),
+        lip=np.full(n, np.nan), foam=np.zeros(n), face=np.zeros(n),
+    )  # fmt: skip
+
+
+def test_features_shape_and_mirror(mcfg: dict[str, Any]) -> None:
+    right, left = clip(travel=1.0), clip(travel=-1.0)
+    fr, fl = frame_features(right, mcfg), frame_features(left, mcfg)
+    assert fr.shape == fl.shape and fr.shape[0] == 40 and np.isfinite(fr).all()
+    # Travelling left is mirrored to travelling right: the velocity feature is positive.
+    v_col = -6  # vx, see frame_features
+    assert fr[:, v_col].mean() > 0 and fl[:, v_col].mean() > 0
+    assert clip_tensor(right, mcfg).shape == (int(mcfg["features"]["seq_len"]), fr.shape[1])
+    assert resample(np.arange(4.0)[:, None], 7)[[0, -1], 0].tolist() == [0.0, 3.0]
+
+
+def test_train_separates_two_classes(mcfg: dict[str, Any], tmp_path: Path) -> None:
+    classes = ["rise", "stand"]
+    data = [(frame_features(clip(kind=k, seed=s), mcfg), classes.index(k))
+            for s in range(12) for k in classes]  # fmt: skip
+    tr, va = data[:16], data[16:]
+    model, hist = train([x for x, _ in tr], [y for _, y in tr], [x for x, _ in va],
+                        [y for _, y in va], classes, mcfg)  # fmt: skip
+    assert max(h["val_bal_acc"] for h in hist) >= 0.9
+    path = tmp_path / "m.pt"
+    model.save(path)
+    loaded = PoseClassifier.load(path)
+    p = loaded.predict(clip(kind="rise", seed=99))
+    assert p.label == "rise" and 0.5 < p.confidence <= 1.0 and set(p.probs) == set(classes)
+
+
+def test_combine_modes(mcfg: dict[str, Any]) -> None:
+    sure = Prediction("roller", 0.9, {"roller": 0.9})
+    unsure = Prediction("roller", 0.4, {"roller": 0.4})
+    assert combine("cutback", sure, "rules", mcfg)[0] == "cutback"
+    assert combine("cutback", unsure, "pose", mcfg)[0] == "re_entry"
+    assert combine("cutback", sure, "ensemble", mcfg)[0] == "re_entry"
+    assert combine("cutback", unsure, "ensemble", mcfg)[0] == "cutback"  # clear rule kept
+    assert combine("other", unsure, "ensemble", mcfg)[0] == "re_entry"  # rules unsure
+    assert combine("x", sure, "pose", mcfg)[1].startswith("pose model")
+    with pytest.raises(ValueError):
+        combine("x", sure, "video", mcfg)
+
+
+def test_balanced_accuracy() -> None:
+    y = np.array([0, 0, 0, 1])
+    assert balanced_accuracy(y, np.array([0, 0, 0, 0]), 2) == pytest.approx(0.5)
+    assert balanced_accuracy(y, y, 3) == 1.0
+
+
+def test_from_dir_matches_a_run(sample_video: Path, tmp_path: Path, mcfg: dict[str, Any]) -> None:
+    out = tmp_path / "r"
+    assert main(["analyze", str(sample_video), "--out", str(out), "--detector", "blob"]) == 0
+    c = from_dir(out)
+    assert c is not None and len(c) > 10 and c.fps == pytest.approx(25.0, rel=0.2)
+    assert np.isfinite(frame_features(c, mcfg)).all()
+    assert from_dir(tmp_path) is None
+
+
+def test_cli_model_needs_clip_mode_and_weights(sample_video: Path, tmp_path: Path) -> None:
+    args = ["analyze", str(sample_video), "--out", str(tmp_path / "x"), "--detector", "blob"]
+    assert main([*args, "--maneuver-model", "pose"]) == 2  # ride mode
+    cfg = load_config("maneuver_model")
+    from surfread.config import resolve_repo_path
+
+    if not resolve_repo_path(str(cfg["weights"])).exists():
+        assert main([*args, "--mode", "clip", "--maneuver-model", "pose"]) == 2

@@ -11,6 +11,7 @@ yolo:
   tracker: bytetrack.yaml      # ultralytics built-in ByteTrack config
   conf: 0.15                   # surfers are small and partly occluded: keep this low
   imgsz: 1280
+  device: auto                 # auto = Apple GPU (mps) if available, else cpu (~3x faster on mps)
   person_class: 0
 
 blob:

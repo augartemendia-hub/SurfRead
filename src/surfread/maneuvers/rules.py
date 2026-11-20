@@ -34,7 +34,7 @@ FloatArray = npt.NDArray[np.float64]
 LABELS: tuple[str, ...] = (
     "take_off", "fade", "bombeo", "bottom_turn", "top_turn", "snap", "re_entry",
     "closeout_re_entry", "cutback", "roundhouse_cutback", "carve", "floater", "aerial", "tube",
-    "caida", "turn",
+    "caida", "giro_360", "turn",
 )  # fmt: skip
 """Rule labels; ``turn`` = a turn the rules could not classify (or an ambiguous one, with
 ``candidates``). Definitions: ``config/knowledge/maniobras.yaml``."""

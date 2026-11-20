@@ -106,6 +106,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Clip mode: force the manoeuvre type instead of letting the rules decide.",
     )
+    analyze.add_argument(
+        "--maneuver-model",
+        choices=["rules", "pose", "ensemble"],
+        default="rules",
+        help="Clip mode: who labels the clip. rules (default) = geometric rules; pose = the "
+        "R4 classifier (models/maneuver_pose.pt); ensemble = the classifier when confident "
+        "or when the rules are unsure.",
+    )
     return parser
 
 
@@ -119,6 +127,7 @@ def cmd_analyze(
     coach_vlm: str | None = None,
     mode: str = "ride",
     maneuver: str | None = None,
+    maneuver_model: str = "rules",
 ) -> int:
     """Run the analysis pipeline on ``video`` and write the report to ``out``."""
     if maneuver is not None and mode != "clip":
@@ -137,6 +146,19 @@ def cmd_analyze(
         report_cfg = load_config("report")
         coach_cfg = load_config("coach")
         norms = load_config("norms")
+        model_cfg = load_config("maneuver_model")
+        classifier = None
+        if maneuver_model != "rules":
+            if not clip:
+                raise ValueError("--maneuver-model pose|ensemble needs --mode clip")
+            weights = resolve_repo_path(str(model_cfg["weights"]))
+            if not weights.exists():
+                raise FileNotFoundError(
+                    f"{weights} not found: train it with scripts/train_maneuver_model.py"
+                )
+            from surfread.maneuvers.learned import PoseClassifier
+
+            classifier = PoseClassifier.load(weights)
         vlm_labeller = make_vlm(vlm_cfg, vlm)
         # The blob detector only exists for the synthetic clip: use its ground-truth pose.
         pose_choice = pose or ("synthetic" if backend.name == "blob" else None)
@@ -162,7 +184,8 @@ def cmd_analyze(
         man_result = run_maneuvers(
             info, out, rules_cfg, vlm_cfg, tracking.main, wave_result, pose_result,
             vlm_labeller if use_maneuver_vlm(vlm_cfg, maneuver_vlm) else None, queue,
-            clip=clip, forced=maneuver,
+            clip=clip, forced=maneuver, model=classifier, model_mode=maneuver_model,
+            model_cfg=model_cfg,
         )  # fmt: skip
         if man_result.n_review:
             print(f"{man_result.n_review} manoeuvre(s) need review: {queue}", file=sys.stderr)
@@ -241,6 +264,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.coach_vlm,
             args.mode,
             args.maneuver,
+            args.maneuver_model,
         )
     return 1  # pragma: no cover
 

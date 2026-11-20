@@ -14,7 +14,7 @@ label_map:
   take-off: take_off
   cutback-frontside: cutback
   roller: re_entry
-  "360": aerial
+  "360": giro_360              # giros sobre la espuma, no aéreos (revisado en R1)
 
 # Etiquetas que también cuentan como acierto (acierto "amplio"). Un roller es un re-entry
 # vertical: top_turn / snap son la misma familia de giro arriba (hasta que se separen bien).
@@ -22,7 +22,7 @@ accept:
   take-off: [take_off]
   cutback-frontside: [cutback, roundhouse_cutback]
   roller: [re_entry, closeout_re_entry, top_turn, snap]
-  "360": [aerial]
+  "360": [giro_360, aerial]
 
 review:
   max_clips: 200                # como mucho tantos clips en revisar.html

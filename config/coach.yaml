@@ -20,6 +20,7 @@ label_map:
   fade: otra
   bombeo: otra
   caida: otra
+  giro_360: otra
 
 # Phases per coach manoeuvre, in order (C1). "otra"/"tubo" get one generic phase.
 phases:

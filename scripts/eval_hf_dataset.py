@@ -38,7 +38,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--split", action="append", help="split(s) to evaluate (default: config)")
     ap.add_argument("--limit", type=int, default=0, help="at most N clips per class (0 = all)")
     ap.add_argument("--force", action="store_true", help="re-analyse cached clips")
+    ap.add_argument("--shard", default="0/1", help="i/n: analyse only every n-th clip from i")
+    ap.add_argument(
+        "--no-report", action="store_true", help="only fill the per-clip cache (R4 features)"
+    )
     args = ap.parse_args(argv)
+    shard_i, shard_n = (int(v) for v in args.shard.split("/"))
 
     cfg = load_eval_config()
     splits = args.split or list(cfg["splits"])
@@ -51,6 +56,7 @@ def main(argv: list[str] | None = None) -> int:
                 per[(s, c)] = per.get((s, c), 0) + 1
                 kept.append((s, c, p))
         clips = kept
+    clips = clips[shard_i::shard_n]
     if not clips:
         print(f"no clips under {cfg['root']} for {splits}", file=sys.stderr)
         return 2
@@ -75,6 +81,9 @@ def main(argv: list[str] | None = None) -> int:
             flush=True,
         )
 
+    if args.no_report:
+        print(f"{len(results)} clips cached under {out / 'clips'}")
+        return 0
     write_results_csv(out / "resultados.csv", results, cfg)
     write_confusion(out, results, cfg)
     write_summary(out / "resumen.md", results, cfg)

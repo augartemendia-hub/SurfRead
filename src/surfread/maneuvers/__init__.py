@@ -11,6 +11,7 @@ from typing import Any
 import cv2
 import numpy as np
 
+from surfread.maneuvers.learned import PoseClassifier, combine, from_results
 from surfread.maneuvers.merge import MergedManeuver, merge_labels, update_review_queue
 from surfread.maneuvers.rules import FloatArray, RideSignals, clip_maneuver, label_ride
 from surfread.maneuvers.vlm import VlmLabeller
@@ -24,6 +25,7 @@ LABEL_COLORS = {
     "cutback": "#2ca02c", "floater": "#17becf", "aerial": "#e377c2", "tube": "#7f7f7f",
     "re_entry": "#e6550d", "closeout_re_entry": "#a63603", "roundhouse_cutback": "#1b7837",
     "carve": "#6baed6", "bombeo": "#bcbd22", "fade": "#9e9ac8", "caida": "#636363",
+    "giro_360": "#8c6d31",
     "turn": "#b0b0b0", "other": "#b0b0b0",
 }  # fmt: skip
 """Hex colour per manoeuvre label (report timeline and GIF banner)."""
@@ -109,6 +111,9 @@ def run_maneuvers(
     review_queue: Path | None,
     clip: bool = False,
     forced: str | None = None,
+    model: PoseClassifier | None = None,
+    model_mode: str = "rules",
+    model_cfg: dict[str, Any] | None = None,
 ) -> ManeuverResult:
     """Label the ride with rules (+ VLM), merge, and write ``maneuvers.json`` and key frames.
 
@@ -117,6 +122,15 @@ def run_maneuvers(
     rule_items = label_ride(sig, rules_cfg, clip)
     if clip:
         rule_items = [clip_maneuver(rule_items, sig, rules_cfg, forced)]
+        if model is not None and model_cfg is not None and forced is None:
+            # R4: the learned classifier (pose + box + trajectory) labels the clip.
+            pred = model.predict(from_results(main, pose, wave, info.fps))
+            item = rule_items[0]
+            label, why = combine(item.label, pred, model_mode, model_cfg)
+            if label != item.label:
+                item.label, item.candidates = label, []
+            item.reasons.insert(1, why)
+            item.features["model_conf"] = pred.confidence
 
     # Key-frame crops (wave context around the surfer).
     kf = rules_cfg["key_frames"]

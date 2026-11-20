@@ -167,7 +167,7 @@ maniobras:
     nota: "Es un modificador: se añade como atributo de la maniobra (p. ej. layback_snap), no como segmento propio."
 
   giro_360:
-    estado: futura
+    estado: aprendida   # R4: solo el clasificador de pose lo reconoce (sin regla geométrica aún)
     definicion: "Rotación completa de la tabla sobre la pared."
     reglas:
       - "Ángulo de rumbo acumulado de una vuelta completa en un intervalo corto (necesita orientación de la tabla, no solo trayectoria)."

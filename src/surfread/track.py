@@ -246,6 +246,7 @@ class YoloBackend:
                 classes=[int(self.cfg["person_class"])],
                 conf=float(self.cfg["conf"]),
                 imgsz=int(self.cfg["imgsz"]),
+                device=yolo_device(str(self.cfg.get("device", "cpu"))),
                 verbose=False,
             )[0]
             boxes: Any = res.boxes
@@ -259,6 +260,18 @@ class YoloBackend:
                 Box(int(t), float(xy[0]), float(xy[1]), float(xy[2]), float(xy[3]), float(c))
                 for t, xy, c in zip(ids, xyxy, conf, strict=True)
             ]
+
+
+def yolo_device(choice: str) -> str:
+    """``auto`` → Apple GPU (``mps``) when torch has it, else ``cpu``."""
+    if choice != "auto":
+        return choice
+    try:
+        import torch
+
+        return "mps" if torch.backends.mps.is_available() else "cpu"
+    except ImportError:  # pragma: no cover
+        return "cpu"
 
 
 def configure_ultralytics() -> None:

@@ -1,0 +1,38 @@
+# =============================================================================
+# SurfRead – R4 learned manoeuvre classifier (src/surfread/maneuvers/learned.py)
+# =============================================================================
+# Trained on the Hugging Face clips (data/external/, research exception in CLAUDE.md):
+# the weights stay in models/ and are NEVER published; only this code is.
+
+weights: models/maneuver_pose.pt
+
+# Dataset class → SurfRead label (what the clip label becomes when the model decides).
+label_map:
+  take-off: take_off
+  cutback-frontside: cutback
+  roller: re_entry
+  "360": giro_360
+
+features:
+  seq_len: 32           # every clip is resampled to this many steps
+  pose_conf: 0.3        # a keypoint counts as visible above this confidence
+
+model:                  # small TCN
+  hidden: 64
+  kernel: 5
+  dilations: [1, 2, 4]
+  dropout: 0.3
+
+train:
+  seed: 7
+  epochs: 80
+  batch: 32
+  lr: 0.002
+  weight_decay: 0.0001
+  label_smoothing: 0.05
+  crop_min: 0.8         # random time crop keeps 80-100 % of the clip
+  noise: 0.05           # gaussian noise on the normalised features
+
+ensemble:               # --maneuver-model ensemble (clip mode)
+  min_conf: 0.6         # the model overrides the rules from this confidence …
+  rules_unsure: [other, turn, caida, bottom_turn]  # … and always when the rules say this

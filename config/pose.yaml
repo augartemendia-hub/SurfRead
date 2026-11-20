@@ -10,6 +10,17 @@ rtmpose:
   input_size: [192, 256]       # model input (width, height)
   device: cpu                  # onnxruntime device: cpu | cuda | mps
 
+# R3 – robust crop: enlarge the surfer box to a square, resize it to a fixed resolution
+# before RTMPose, and retry rotated crops when the upright pose is weak (inverted bodies).
+robust:
+  enabled: true                # HF test (R3): valid pose 86 % → 96 % (take-off 50 → 81 %)
+  box_scale: 1.3               # square crop side = this × the longer box side
+  crop_px: 288                 # crop resolution fed to RTMPose
+  sharpen_below_px: 80         # box height below this → unsharp mask (light super-resolution)
+  sharpen_sigma: 1.5
+  rotate_below_conf: 0.5       # mean core-joint confidence below this → also try rotations
+  rotations: [180, 90, 270]    # degrees, clockwise
+
 cleaning:
   min_keypoint_conf: 0.3       # below this a keypoint is treated as missing (spray, occlusion)
   max_interp_gap: 6            # interpolate missing keypoints over gaps up to this many frames

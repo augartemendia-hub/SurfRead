@@ -23,7 +23,7 @@ ALLOWED = {
     "piernas_rectas_en_recepcion", "contrarrotacion", "rotacion_conjunta",
     "brazo_delantero_alto", "brazo_delantero_eje", "brazo_trasero_atras",
     "peso_fuera_de_curva", "cadera_dentro_de_curva", "mirada_tarde", "bombeo_largo",
-    "giro_cortado", NO_EVALUABLE,
+    "giro_cortado", "recepcion_completada", NO_EVALUABLE,
 }  # fmt: skip
 
 
@@ -185,3 +185,52 @@ def test_traits_on_synthetic_clip(sample_video: Path, tmp_path: Path) -> None:
     # the compression itself may be "intermediate"; the landing is clearly compact.
     seq1 = {e["etiqueta"] for p in data["sequences"][0]["phases"] for e in p["etiquetas"]}
     assert "recepcion_compacta" in seq1
+
+
+# ---------------------------------------------------------------- R3
+
+
+def test_interpolated_keypoints_lower_confidence(cfg: dict[str, Any]) -> None:
+    from dataclasses import replace
+
+    crouched = _pose(depth=1.0)
+    base = _hip(_pose(depth=0.0))
+    clean = judge_phase(_ctx(crouched, cfg, base), Phase(1, "compresion", 0, N - 1, KF, "t"))
+    mask = np.zeros((N, len(KEYPOINTS)), bool)
+    mask[:, [KP["l_knee"], KP["r_knee"], KP["l_ankle"], KP["r_ankle"]]] = True  # half the core
+    filled = replace(crouched, interpolated=mask)
+    disc = judge_phase(_ctx(filled, cfg, base), Phase(1, "compresion", 0, N - 1, KF, "t"))
+    a = next(t for t in clean if t.grupo == "compresion")
+    b = next(t for t in disc if t.grupo == "compresion")
+    assert a.etiqueta == b.etiqueta == "buena_compresion"
+    pen = float(cfg["traits"]["interp_penalty"])
+    assert b.confianza == pytest.approx(a.confianza * (1 - pen * 0.5), abs=0.002)
+    assert b.medidas["interpolado"] == 0.5
+
+
+def _hidden_landing(standing_after: bool = True) -> PoseResult:
+    """Upright before and after; legs missing (no pose) around the landing keyframe."""
+
+    def edit(i: int, k: np.ndarray) -> None:
+        if 11 <= i <= 19:
+            k[[KP["l_knee"], KP["r_knee"], KP["l_ankle"], KP["r_ankle"]]] = np.nan
+        if i > 19 and not standing_after:  # lying flat after the landing: fell
+            hip = (k[KP["l_hip"]] + k[KP["r_hip"]]) / 2
+            d = k - hip
+            k[:] = hip + np.stack([d[:, 1], -d[:, 0]], axis=1)
+
+    p = _pose(edit, depth=0.0)
+    p.valid[11:20] = False
+    return p
+
+
+def test_landing_inferred_when_hidden(cfg: dict[str, Any]) -> None:
+    cfg["traits"]["window_s"] = 4 / 30  # landing window = frames 11..19
+    cfg["traits"]["groups"]["recepcion"].update(infer_pre_s=0.3, infer_post_s=0.3)
+    ok = judge_phase(_ctx(_hidden_landing(), cfg), Phase(1, "recepcion", 0, N - 1, KF, "t"))
+    t = next(t for t in ok if t.grupo == "recepcion")
+    assert t.etiqueta == "recepcion_completada" and 0 < t.confianza <= 0.6
+    assert t.medidas["de_pie_antes"] >= 0.7 and t.medidas["de_pie_despues"] >= 0.7
+    fell = judge_phase(_ctx(_hidden_landing(False), cfg),
+                       Phase(1, "recepcion", 0, N - 1, KF, "t"))  # fmt: skip
+    assert next(t for t in fell if t.grupo == "recepcion").etiqueta == NO_EVALUABLE

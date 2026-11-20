@@ -61,6 +61,7 @@ traits:
     l_ankle: 0.3
     r_ankle: 0.3
   min_coverage: 0.5         # share of window frames with every needed keypoint; below → no_evaluable
+  interp_penalty: 0.5       # R3: confidence × (1 - this × share of core joints interpolated)
   inverted_torso_deg: 120   # torso further than this from vertical → pose not trusted (no_evaluable)
   wrists_collapsed: 0.2     # both wrists closer than this (torso lengths) → arm keypoints not trusted
   # Which trait groups are judged in which phase.
@@ -91,6 +92,15 @@ traits:
       compact_deg: 35       # ≥ → recepcion_compacta
       straight_deg: 20      # ≤ → piernas_rectas_en_recepcion
       max_conf: 0.85
+      # R3: landing not visible (spray, no pose) but standing and steady before and after
+      # → recepcion_completada (the outcome is known, the technique is not judged).
+      infer_pre_s: 0.6      # look this far before the landing window …
+      infer_post_s: 0.6     # … and this far after it
+      infer_min_frames: 4   # at least this many frames with a valid pose on each side
+      infer_min_standing: 0.7   # share of those frames standing (torso_angle ≤ standing_deg)
+      standing_deg: 35
+      infer_max_torso_std_deg: 15  # steady: torso angle spread below this on each side
+      infer_conf: 0.5
     rotacion:               # change of the shoulder line vs. the hip line across the window
       min_change_deg: 8
       min_line_frac: 0.2    # line shorter than this (torso lengths) = side-on, angle undefined
@@ -182,6 +192,12 @@ templates:
       explicacion: Bajas con las piernas flexionadas y absorbes bien la salida del giro.
       dibujar: [{tipo: circulo, parte: rodilla_delantera, color: verde}]
       bien: Recibes el giro con las piernas flexionadas
+    recepcion_completada:
+      titulo: RECEPCIÓN COMPLETADA
+      veredicto: bien
+      explicacion: La recepción no se ve bien, pero antes y después vas de pie y con control, así que la maniobra se completa.
+      dibujar: []
+      bien: Completas la maniobra y sigues surfeando
     piernas_rectas_en_recepcion:
       titulo: PIERNAS RECTAS
       veredicto: error

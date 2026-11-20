@@ -22,7 +22,8 @@
 # Etiquetas que produce C2 hoy: buena_compresion, cadera_alta_en_compresion,
 #   brazo_delantero_alto, brazo_delantero_eje, brazo_trasero_atras, contrarrotacion,
 #   rotacion_conjunta, peso_fuera_de_curva, cadera_dentro_de_curva, mirada_tarde,
-#   recepcion_compacta, piernas_rectas_en_recepcion, bombeo_largo, giro_cortado.
+#   recepcion_compacta, piernas_rectas_en_recepcion, bombeo_largo, giro_cortado,
+#   recepcion_completada (R3: recepción no visible, de pie antes y después).
 # =============================================================================
 
 version: 1
@@ -33,6 +34,10 @@ comun:
     has_hecho: ["Recibes con las piernas flexionadas.", "Llegas abajo compacto, con las rodillas dobladas."]
     deberia: "Así el impacto se absorbe y la tabla no se escapa."
     bien: "Recibes compacto y con control"
+  recepcion_completada:
+    has_hecho: "La recepción queda tapada, pero antes y después vas de pie y estable."
+    deberia: "La maniobra se completa; con un plano más limpio se podría valorar cómo recibes."
+    bien: "Completas la maniobra y sigues surfeando"
   piernas_rectas_en_recepcion:
     has_hecho: ["Llegas abajo con las piernas casi estiradas.", "Recibes con las rodillas bloqueadas."]
     deberia: "Hay que recibir con tobillos, rodillas y cadera flexionados a la vez, como un muelle."

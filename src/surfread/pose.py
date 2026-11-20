@@ -136,6 +136,69 @@ class SyntheticPoseBackend:
         return kps, np.full(len(KEYPOINTS), 0.9)
 
 
+class RobustPoseBackend:
+    """R3: wraps a backend with an enlarged, fixed-resolution crop and rotation retries.
+
+    - The surfer box is enlarged to a square (``box_scale``), cut out and resized to
+      ``crop_px`` with cubic interpolation; small surfers (box height below
+      ``sharpen_below_px``) get an unsharp mask (light super-resolution).
+    - If the upright result is weak (mean core-joint confidence below
+      ``rotate_below_conf``), the crop is also tried rotated by each angle in
+      ``rotations`` (inverted / sideways bodies) and the most confident result wins.
+      Rotations are not mirrors, so left/right keypoint names stay correct.
+    """
+
+    def __init__(self, inner: PoseBackend, cfg: dict[str, Any]) -> None:
+        self.inner, self.cfg = inner, cfg
+        self.name = f"{inner.name}+robust"
+
+    def _run(self, img: Frame, angle: int) -> tuple[FloatArray, FloatArray]:
+        """Pose on ``img`` rotated by ``angle`` (multiple of 90°), keypoints in ``img`` px."""
+        size = img.shape[0]
+        rot = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180,
+               270: cv2.ROTATE_90_COUNTERCLOCKWISE}  # fmt: skip
+        src = img if angle == 0 else np.ascontiguousarray(cv2.rotate(img, rot[angle]), np.uint8)
+        kp, sc = self.inner.estimate(src, (0.0, 0.0, float(size), float(size)))
+        x, y = kp[:, 0].copy(), kp[:, 1].copy()
+        m = size - 1
+        if angle == 90:  # rotated (x', y') = (m - y, x)
+            x, y = y, m - x
+        elif angle == 180:
+            x, y = m - x, m - y
+        elif angle == 270:  # rotated (x', y') = (y, m - x)
+            x, y = m - y, x
+        return np.stack([x, y], axis=1), sc
+
+    def estimate(
+        self, frame: Frame, box: tuple[float, float, float, float]
+    ) -> tuple[FloatArray, FloatArray]:
+        """Keypoints in frame pixels from the enlarged crop (best rotation)."""
+        c = self.cfg
+        x1, y1, x2, y2 = box
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        side = max(x2 - x1, y2 - y1, 2.0) * float(c["box_scale"])
+        size = int(c["crop_px"])
+        sc_px = size / side
+        mat = np.array([[sc_px, 0.0, -sc_px * (cx - side / 2)],
+                        [0.0, sc_px, -sc_px * (cy - side / 2)]])  # fmt: skip
+        img = np.asarray(cv2.warpAffine(frame, mat, (size, size), flags=cv2.INTER_CUBIC,
+                                        borderMode=cv2.BORDER_REPLICATE), np.uint8)  # fmt: skip
+        if (y2 - y1) < float(c["sharpen_below_px"]):
+            blur = cv2.GaussianBlur(img, (0, 0), float(c["sharpen_sigma"]))
+            img = np.asarray(cv2.addWeighted(img, 1.6, blur, -0.6, 0), np.uint8)
+        core = [KP[n] for n in CORE]
+        best = self._run(img, 0)
+        if float(best[1][core].mean()) < float(c["rotate_below_conf"]):
+            for ang in c["rotations"]:
+                cand = self._run(img, int(ang))
+                if float(cand[1][core].mean()) > float(best[1][core].mean()):
+                    best = cand
+        kp, sc = best
+        frame_kp = np.stack([kp[:, 0] / sc_px + cx - side / 2,
+                             kp[:, 1] / sc_px + cy - side / 2], axis=1)  # fmt: skip
+        return frame_kp, sc
+
+
 def make_pose_backend(cfg: dict[str, Any], name: str | None = None) -> PoseBackend | None:
     """Build the pose backend; ``auto`` returns None (skip pose) if RTMPose is unavailable."""
     choice = name or str(cfg.get("backend", "auto"))
@@ -160,7 +223,9 @@ def make_pose_backend(cfg: dict[str, Any], name: str | None = None) -> PoseBacke
             raise RuntimeError("pose backend 'rtmpose' needs rtmlib: run `uv sync --extra ml`")
         if not onnx.is_file():
             raise RuntimeError(f"RTMPose model not found: {onnx}")
-        return RtmPoseBackend(cfg)
+        base: PoseBackend = RtmPoseBackend(cfg)
+        robust = cfg.get("robust") or {}
+        return RobustPoseBackend(base, robust) if robust.get("enabled") else base
     raise ValueError(f"Unknown pose backend: {choice!r}")
 
 
@@ -216,6 +281,14 @@ def clean_keypoints(kps: FloatArray, conf: FloatArray, cfg: dict[str, Any]) -> F
             series = _interp_short_gaps(out[:, k, d], int(c["max_interp_gap"]))
             out[:, k, d] = _smooth_segments(series, float(c["smooth_sigma_frames"]))
     return out
+
+
+def interpolated_mask(
+    conf: FloatArray, cleaned: FloatArray, cfg: dict[str, Any]
+) -> npt.NDArray[np.bool_]:
+    """(N, K) keypoints that the model missed but cleaning filled in (gap interpolation)."""
+    weak = conf < float(cfg["cleaning"]["min_keypoint_conf"])
+    return np.asarray(weak & np.isfinite(cleaned[..., 0]))
 
 
 def valid_frames(kps: FloatArray, cfg: dict[str, Any]) -> npt.NDArray[np.bool_]:
@@ -409,6 +482,7 @@ class PoseResult:
     valid: npt.NDArray[np.bool_]
     signals: dict[str, FloatArray]
     stance: Stance
+    interpolated: npt.NDArray[np.bool_] | None = None  # (N, 26) filled by gap interpolation
     pose_csv: Path | None = None
     signals_csv: Path | None = None
     signals_png: Path | None = None
@@ -442,12 +516,17 @@ def _box_for(main: MainTrack, k: int) -> tuple[float, float, float, float]:
 def _write_pose_csv(path: Path, res: PoseResult) -> None:
     with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        header = ["frame", "valid"]
+        header = ["frame", "valid", "interp_core"]  # share of core joints interpolated
         for n in KEYPOINTS:
             header += [f"{n}_x", f"{n}_y", f"{n}_conf"]
         w.writerow(header)
         for k, idx in enumerate(res.frames):
-            row: list[str | int] = [int(idx), int(res.valid[k])]
+            interp = (
+                float(res.interpolated[k, [KP[n] for n in CORE]].mean())
+                if res.interpolated is not None
+                else 0.0
+            )
+            row: list[str | int] = [int(idx), int(res.valid[k]), f"{interp:.2f}"]
             for j in range(len(KEYPOINTS)):
                 x, y = res.keypoints[k, j]
                 row += ["" if np.isnan(x) else f"{x:.1f}", "" if np.isnan(y) else f"{y:.1f}",
@@ -495,7 +574,8 @@ def run_pose(
     valid = valid_frames(kps, cfg)
     signals = compute_signals(kps, float(cfg["signals"]["rotation_min_line"]))
     stance = estimate_stance(kps, valid, cfg)
-    res = PoseResult(backend.name, main.frames, raw, conf, kps, valid, signals, stance)
+    res = PoseResult(backend.name, main.frames, raw, conf, kps, valid, signals, stance,
+                     interpolated=interpolated_mask(conf, kps, cfg))  # fmt: skip
 
     out_dir.mkdir(parents=True, exist_ok=True)
     debug_dir = out_dir / "debug"

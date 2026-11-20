@@ -184,6 +184,11 @@ etiquetas:
     deteccion: "Flexión de rodilla baja en los frames del impacto."
     umbral: coach.yaml#recepcion.rigida
     fiabilidad_2d: media
+  recepcion_completada:
+    descripcion: "La maniobra termina con el surfista de pie y en control, aunque la recepción no se vea."
+    deteccion: "Pose no evaluable en la recepción; de pie y estable en los frames de antes y de después."
+    umbral: coach.yaml#recepcion.infer_min_standing
+    fiabilidad_2d: baja
   aterriza_centrado:
     descripcion: "Aterriza con el centro de masas sobre el centro de la tabla."
     deteccion: "CDM proyectado cerca del punto medio entre pies en el frame de contacto."

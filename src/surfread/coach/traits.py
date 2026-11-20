@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +42,7 @@ import numpy as np
 import numpy.typing as npt
 
 from surfread.phases import Phase, PhaseResult, PhaseSignals
-from surfread.pose import KP, PoseResult
+from surfread.pose import CORE, KP, PoseResult
 
 FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
@@ -484,9 +484,55 @@ def judge_phase(
             t = judge_bombeo(ctx, sl)
         else:
             t = JUDGES[grp](ctx, sl)
+        if grp == "recepcion" and t.etiqueta == NO_EVALUABLE:
+            t = infer_landing(ctx, sl) or t
         if t.etiqueta:
-            out.append(t)
+            out.append(_interp_discount(ctx, sl, t))
     return out
+
+
+def infer_landing(ctx: TraitContext, sl: slice) -> Trait | None:
+    """R3: ``recepcion_completada`` when the landing window cannot be judged but the
+    surfer is standing and steady (valid pose, upright torso, small spread) both before
+    and after it. None when either side is missing or unsteady."""
+    g = ctx.cfg["traits"]["groups"]["recepcion"]
+    n = len(ctx.pose.frames)
+    lo, hi = sl.start or 0, min(n, sl.stop if sl.stop is not None else n)
+    pre_n = max(1, round(float(g["infer_pre_s"]) * ctx.fps))
+    post_n = max(1, round(float(g["infer_post_s"]) * ctx.fps))
+    torso = ctx.pose.signals["torso_angle"]
+    meas: dict[str, float] = {}
+    for side, a, b in (("antes", max(0, lo - pre_n), lo), ("despues", hi, min(n, hi + post_n))):
+        ok = ctx.pose.valid[a:b] & np.isfinite(torso[a:b])
+        vals = np.abs(torso[a:b][ok])
+        if vals.size < int(g["infer_min_frames"]):
+            return None
+        standing = float((vals <= float(g["standing_deg"])).mean())
+        spread = float(np.std(vals))
+        meas[f"de_pie_{side}"] = round(standing, 2)
+        meas[f"dispersion_tronco_{side}"] = round(spread, 1)
+        if standing < float(g["infer_min_standing"]) or spread > float(
+            g["infer_max_torso_std_deg"]
+        ):
+            return None
+    return Trait("recepcion", "recepcion_completada", float(g["infer_conf"]),
+                 "inferida: de pie y estable antes y después", meas)  # fmt: skip
+
+
+def _interp_discount(ctx: TraitContext, sl: slice, t: Trait) -> Trait:
+    """R3: lower the confidence of a tag measured on interpolated keypoints.
+
+    confidence * (1 - ``interp_penalty`` * share of core joints interpolated)."""
+    mask = ctx.pose.interpolated
+    if mask is None or t.confianza <= 0 or t.etiqueta == NO_EVALUABLE:
+        return t
+    win = mask[sl][:, [KP[n] for n in CORE]]
+    frac = float(win.mean()) if win.size else 0.0
+    if frac <= 0:
+        return t
+    pen = float(ctx.cfg["traits"].get("interp_penalty", 0.0))
+    medidas = {**t.medidas, "interpolado": round(frac, 2)}
+    return replace(t, confianza=round(t.confianza * (1 - pen * frac), 3), medidas=medidas)
 
 
 # --------------------------------------------------------------------------- run

@@ -28,7 +28,7 @@ import csv
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import cv2
 import numpy as np
@@ -36,6 +36,9 @@ import numpy.typing as npt
 
 from surfread.track import MainTrack, gaussian_smooth, montage
 from surfread.video import Frame, VideoInfo, iter_frames, open_writer
+
+if TYPE_CHECKING:
+    from surfread.wave_sam import SamWave
 
 FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
@@ -254,6 +257,7 @@ class WaveResult:
     overview: Path | None = None
     key_frames: list[Path] = field(default_factory=list)
     face_near: FloatArray | None = None  # (N,) unbroken wave face share around the surfer
+    sam_share: dict[str, float] | None = None  # R5: share of frames with SAM face / foam
 
     @property
     def lip_found(self) -> float:
@@ -314,8 +318,12 @@ def run_wave(
     cfg: dict[str, Any],
     main: MainTrack,
     stance: str | None = None,
+    sam: SamWave | None = None,
 ) -> WaveResult:
-    """Run M3 over the ride and write ``wave.csv``, ``wave.mp4`` and debug images."""
+    """Run M3 over the ride and write ``wave.csv``, ``wave.mp4`` and debug images.
+
+    With ``sam`` (R5) the face and foam masks come from SAM 2, prompted from the colour
+    heuristic (which stays as the fallback); ``debug/wave_sam.png`` compares both."""
     ww, wh, s = _work_size(info, cfg)
     n = main.end - main.start + 1
     lips: list[Lip | None] = []
@@ -328,6 +336,8 @@ def run_wave(
     # Masks kept for rendering, bit-packed (8x smaller) at work size.
     masks: list[tuple[npt.NDArray[np.uint8], npt.NDArray[np.uint8]]] = []
     prev_gray: Frame | None = None
+    sam_keys = {int(v) for v in np.linspace(0, n - 1, 6).round()} if sam is not None else set()
+    sam_tiles: list[Frame] = []
     margin = float(cfg["camera"]["surfer_margin"])
     win = float(cfg["surfer"]["foam_window"])
 
@@ -342,6 +352,14 @@ def run_wave(
         gray = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), dtype=np.uint8)
         foam = whitewater_mask(hsv, cfg)
         face = face_mask(hsv, cfg)
+        if sam is not None:
+            hf, hw = face, foam
+            cx, cy = main.center[k] * s
+            face, foam = sam.segment(frame, face, foam, k, (float(cx), float(cy)))
+            if k in sam_keys:
+                sam_tiles.append(
+                    _compare_tile(np.asarray(small, np.uint8), hf, hw, face, foam, idx)
+                )
         masks.append(
             (np.asarray(np.packbits(foam), np.uint8), np.asarray(np.packbits(face), np.uint8))
         )
@@ -420,6 +438,10 @@ def run_wave(
     out_dir.mkdir(parents=True, exist_ok=True)
     debug_dir = out_dir / "debug"
     debug_dir.mkdir(parents=True, exist_ok=True)
+    if sam is not None:
+        res.sam_share = sam.share_used()
+        if sam_tiles:
+            cv2.imwrite(str(debug_dir / "wave_sam.png"), montage(sam_tiles, cols=2, width=1440))
     res.wave_csv = out_dir / "wave.csv"
     _write_csv(res.wave_csv, res, info.fps)
     res.trajectory_png = debug_dir / "trajectory.png"
@@ -457,6 +479,21 @@ def _smooth_nan(x: FloatArray, sigma: float) -> FloatArray:
         y[i:j] = gaussian_smooth(y[i:j], sigma)
         i = j
     return y
+
+
+def _compare_tile(
+    small: Frame, hface: BoolArray, hfoam: BoolArray, face: BoolArray, foam: BoolArray, idx: int
+) -> Frame:
+    """Heuristic (left) vs final (right) masks: face green, foam magenta."""
+    tiles = []
+    for name, f, w in (("color", hface, hfoam), ("SAM 2", face, foam)):
+        img = small.copy()
+        img[f] = (0.5 * img[f] + 0.5 * np.array([60, 200, 60])).astype(np.uint8)
+        img[w] = (0.5 * img[w] + 0.5 * np.array([255, 0, 255])).astype(np.uint8)
+        cv2.putText(img, f"#{idx} {name}", (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                    (255, 255, 255), 1)  # fmt: skip
+        tiles.append(img)
+    return np.asarray(np.hstack(tiles), dtype=np.uint8)
 
 
 def _write_csv(path: Path, res: WaveResult, fps: float) -> None:

@@ -22,10 +22,9 @@ Thresholds in ``config/board.yaml``.
 from __future__ import annotations
 
 import csv
-import importlib
 import itertools
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -33,8 +32,8 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 
-from surfread.config import resolve_repo_path
 from surfread.pose import KP, PoseResult
+from surfread.sam import Prompt
 from surfread.track import MainTrack, montage
 from surfread.video import Frame, VideoInfo, iter_frames
 from surfread.wave import WaveResult, whitewater_mask
@@ -42,16 +41,6 @@ from surfread.wave import WaveResult, whitewater_mask
 FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
 Mat = npt.NDArray[np.float64]  # 2x3 affine, frame → crop
-
-Point = tuple[float, float]
-
-
-@dataclass(frozen=True)
-class Prompt:
-    """Points in crop pixels: ``pos`` on the board, ``neg`` on the body."""
-
-    pos: list[Point]
-    neg: list[Point] = field(default_factory=list)
 
 
 class BoardSegmenter(Protocol):
@@ -69,70 +58,27 @@ class BoardSegmenter(Protocol):
 
 
 class Sam2Segmenter:
-    """SAM 2.1 video predictor (Hugging Face ``transformers``) in streaming mode."""
+    """SAM 2.1 (:class:`surfread.sam.Sam2Video`) tracking one object, the board."""
 
     name = "sam2"
 
-    def __init__(self, cfg: dict[str, Any]) -> None:
-        import os
+    def __init__(self, sam_cfg: dict[str, Any] | None = None) -> None:
+        from surfread.sam import Sam2Video
 
-        m = cfg["model"]
-        cache = resolve_repo_path(str(m["cache_dir"]))
-        # Keep every Hugging Face file (hub and xet caches) inside models/.
-        os.environ.setdefault("HF_HOME", str(cache))
-        os.environ.setdefault("HF_XET_CACHE", str(cache / "xet"))
-        try:
-            transformers = importlib.import_module("transformers")
-        except ImportError as exc:
-            raise RuntimeError("the board model needs the extra: uv sync --extra video") from exc
-        import torch
-
-        self._torch = torch
-        dev = str(m.get("device", "auto"))
-        if dev == "auto":
-            dev = "mps" if torch.backends.mps.is_available() else "cpu"
-        self.device = dev
-        self.dtype = (
-            torch.float16 if dev == "mps" and bool(m.get("half_on_mps", True)) else torch.float32
-        )
-        kw = {"revision": str(m.get("revision", "main")), "cache_dir": str(cache)}
-        self.model: Any = transformers.Sam2VideoModel.from_pretrained(str(m["name"]), **kw)
-        self.model = self.model.to(dev, self.dtype).eval()
-        self.proc: Any = transformers.Sam2VideoProcessor.from_pretrained(str(m["name"]), **kw)
-        self.reset()
+        self.video = Sam2Video(sam_cfg)
 
     def reset(self) -> None:
-        self.session = self.proc.init_video_session(inference_device=self.device, dtype=self.dtype)
-        self.idx = 0
+        self.video.reset()
 
     def step(
         self, rgb: Frame, prompt: Prompt | None = None, mask: BoolArray | None = None
     ) -> BoolArray:
-        torch = self._torch
-        inp = self.proc(images=rgb, device=self.device, return_tensors="pt")
-        size = inp.original_sizes[0]
-        if prompt is not None and prompt.pos:
-            pts = [*prompt.pos, *prompt.neg]
-            labels = [1] * len(prompt.pos) + [0] * len(prompt.neg)
-            self.proc.add_inputs_to_inference_session(
-                inference_session=self.session, frame_idx=self.idx, obj_ids=1,
-                input_points=[[[list(p) for p in pts]]], input_labels=[[labels]],
-                original_size=size,
-            )  # fmt: skip
-        elif mask is not None:
-            self.proc.add_inputs_to_inference_session(
-                inference_session=self.session, frame_idx=self.idx, obj_ids=1,
-                input_masks=mask.astype(np.float32), original_size=size,
-            )  # fmt: skip
-        with torch.inference_mode():
-            out = self.model(
-                inference_session=self.session, frame=inp.pixel_values[0].to(self.dtype)
-            )
-        self.idx += 1
-        m = self.proc.post_process_masks(
-            [out.pred_masks.float()], original_sizes=inp.original_sizes, binarize=True
-        )[0]
-        return np.asarray(m[0, 0].cpu().numpy(), dtype=bool)
+        out = self.video.step(
+            rgb,
+            {1: prompt} if prompt is not None and prompt.pos else None,
+            {1: mask} if mask is not None and prompt is None else None,
+        )
+        return out.get(1, np.zeros(rgb.shape[:2], dtype=bool))
 
 
 def make_board_segmenter(cfg: dict[str, Any], choice: str | None = None) -> BoardSegmenter | None:
@@ -144,7 +90,7 @@ def make_board_segmenter(cfg: dict[str, Any], choice: str | None = None) -> Boar
     if not on:
         return None
     try:
-        return Sam2Segmenter(cfg)
+        return Sam2Segmenter()
     except (RuntimeError, OSError):
         if choice == "on":
             raise

@@ -1,0 +1,10 @@
+# SAM 2.1 video segmentation, shared by the board (R2, config/board.yaml) and the wave
+# (R5, config/wave.yaml `sam`). Apache-2.0; downloaded into models/hf on first use.
+# Needs the optional extra `video` (transformers + torch): uv sync --extra video
+
+model:
+  name: facebook/sam2.1-hiera-tiny
+  revision: de431c4043854a71d8101e17995dfe596bf101a5
+  cache_dir: models/hf
+  device: auto                 # auto = mps if available, else cpu
+  half_on_mps: true            # float16 on MPS: 0.61 → 0.39 s per frame on the Mac, same masks

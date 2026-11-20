@@ -16,6 +16,24 @@ face:                           # the unbroken wave face: green/teal, saturated
   close_px: 5
   min_area_frac: 0.03           # largest face blob must cover this share of the frame
 
+# R5 – SAM 2 (config/sam.yaml) grows the colour masks above into whole regions and follows
+# them through the ride (grey/shaded faces, foam in shadow). The colour masks stay as the
+# prompts and the fallback. Off, or without the `video` extra → colour only.
+# Off by default: on HF test (R5) the masks look better but labelling does not improve
+# (fusion 91 → 91 %, pose model 86 → 87 %) and the rules drop 19 → 15 % (cutback 53 → 36 %)
+# because their foam thresholds were tuned on the colour masks. Turn on with --wave-sam on.
+sam:
+  enabled: false
+  sam_width_px: 1024           # frames are resized to this width for SAM
+  stride: 3                    # SAM on one frame in N; the others reuse its masks
+  points: 3                    # positive points per object (peaks of its colour mask)
+  neg_points: 2                # negative points (peaks of the other mask) + one on the surfer
+  min_area_frac: 0.02          # an object (and its colour mask, to prompt) needs this share
+  min_cover: 0.3               # SAM mask must cover this share of its colour mask …
+  max_conflict: 0.3            # … and at most this share of it may be the other colour mask
+  lost_frames: 2               # failing that this many processed frames → re-prompt
+  chunk_frames: 150            # restart the session every N processed frames (memory)
+
 lip:
   min_columns_frac: 0.15        # share of columns with a face top needed to fit the lip
   poly_degree: 2

@@ -29,6 +29,7 @@ from surfread.technique import TechniqueResult, TipWriter, baseline_metrics, run
 from surfread.track import make_backend, run_tracking
 from surfread.video import probe
 from surfread.wave import WaveResult, run_wave
+from surfread.wave_sam import make_wave_sam
 
 
 def _switch(raw: object, what: str) -> bool:
@@ -103,6 +104,13 @@ def build_parser() -> argparse.ArgumentParser:
         "(default: enabled in config/board.yaml; skipped if the extra is missing).",
     )
     analyze.add_argument(
+        "--wave-sam",
+        choices=["on", "off"],
+        default=None,
+        help="Wave face and foam with SAM 2 (R5; extra 'video') instead of colour only "
+        "(default: sam.enabled in config/wave.yaml; colour only if the extra is missing).",
+    )
+    analyze.add_argument(
         "--mode",
         choices=["ride", "clip"],
         default="ride",
@@ -160,6 +168,7 @@ def cmd_analyze(
     maneuver: str | None = None,
     maneuver_model: str | None = None,
     board: str | None = None,
+    wave_sam: str | None = None,
 ) -> int:
     """Run the analysis pipeline on ``video`` and write the report to ``out``."""
     if maneuver is not None and mode != "clip":
@@ -188,7 +197,12 @@ def cmd_analyze(
         # The blob detector only exists for the synthetic clip: use its ground-truth pose.
         pose_choice = pose or ("synthetic" if backend.name == "blob" else None)
         pose_backend = make_pose_backend(pose_cfg, pose_choice)
-        # The synthetic clip has no board to segment.
+        # The synthetic clip has no board to segment nor a real wave.
+        wave_seg = (
+            make_wave_sam(wave_cfg, wave_sam)
+            if backend.name != "blob" or wave_sam == "on"
+            else None
+        )
         board_seg = (
             make_board_segmenter(board_cfg, board)
             if backend.name != "blob" or board == "on"
@@ -210,7 +224,7 @@ def cmd_analyze(
         if pose_backend is not None:
             pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
         stance = pose_result.stance.label if pose_result is not None else None
-        wave_result = run_wave(info, out, wave_cfg, tracking.main, stance)
+        wave_result = run_wave(info, out, wave_cfg, tracking.main, stance, wave_seg)
         board_result: BoardResult | None = None
         board_sig = None
         if board_seg is not None:
@@ -305,6 +319,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.maneuver,
             args.maneuver_model,
             args.board,
+            args.wave_sam,
         )
     return 1  # pragma: no cover
 

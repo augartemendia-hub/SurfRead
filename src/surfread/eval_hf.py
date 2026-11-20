@@ -110,8 +110,11 @@ def analyze_clip(
     pose_backend: PoseBackend | None,
     cfgs: dict[str, dict[str, Any]],
     frame_width: int,
+    wave_sam: bool = False,
 ) -> ClipResult:
-    """Clip-mode M1→M4 on one clip; writes ``<out_dir>/result.json`` and a review frame."""
+    """Clip-mode M1→M4 on one clip; writes ``<out_dir>/result.json`` and a review frame.
+
+    ``wave_sam``: wave masks with SAM 2 (R5) instead of colour only."""
     t0 = time.perf_counter()
     out_dir.mkdir(parents=True, exist_ok=True)
     info = probe(path)
@@ -129,7 +132,12 @@ def analyze_clip(
         if pose is not None:
             res.pose_cov = float(np.mean(pose.valid)) if len(pose.valid) else 0.0
         stance = pose.stance.label if pose is not None else None
-        wave = run_wave(info, out_dir, cfgs["wave"], main, stance)
+        sam = None
+        if wave_sam:
+            from surfread.wave_sam import make_wave_sam
+
+            sam = make_wave_sam(cfgs["wave"], "on")
+        wave = run_wave(info, out_dir, cfgs["wave"], main, stance, sam)
         man = run_maneuvers(
             info, out_dir, cfgs["rules"], cfgs["vlm"], main, wave, pose, None, None, clip=True
         )

@@ -23,7 +23,8 @@ ALLOWED = {
     "piernas_rectas_en_recepcion", "contrarrotacion", "rotacion_conjunta",
     "brazo_delantero_alto", "brazo_delantero_eje", "brazo_trasero_atras",
     "peso_fuera_de_curva", "cadera_dentro_de_curva", "mirada_tarde", "bombeo_largo",
-    "giro_cortado", "recepcion_completada", NO_EVALUABLE,
+    "giro_cortado", "recepcion_completada", "tabla_cruzada_final", "aterriza_centrado",
+    "aterriza_atras", "cutback_con_rebote", NO_EVALUABLE,
 }  # fmt: skip
 
 

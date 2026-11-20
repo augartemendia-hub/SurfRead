@@ -191,13 +191,23 @@ etiquetas:
     fiabilidad_2d: baja
   aterriza_centrado:
     descripcion: "Aterriza con el centro de masas sobre el centro de la tabla."
-    deteccion: "CDM proyectado cerca del punto medio entre pies en el frame de contacto."
-    umbral: coach.yaml#recepcion.centrado
+    deteccion: "Cadera (aprox. del CDM) proyectada sobre el eje de la tabla (máscara SAM 2), cerca de su centro en la recepción."
+    umbral: coach.yaml#tabla_centro.centred
     fiabilidad_2d: media
   aterriza_atras:
     descripcion: "Aterriza con el peso sobre la cola o por detrás: la tabla sale despedida o se clava la cola."
-    deteccion: "CDM proyectado detrás del pie trasero en el contacto."
-    umbral: coach.yaml#recepcion.descentrado
+    deteccion: "Cadera (aprox. del CDM) proyectada sobre el eje de la tabla, hacia la cola, en la recepción."
+    umbral: coach.yaml#tabla_centro.back
+    fiabilidad_2d: media
+  tabla_cruzada_final:
+    descripcion: "Al salir del giro la tabla queda cruzada respecto a la dirección de avance: frena."
+    deteccion: "Ángulo entre el eje de la tabla (máscara SAM 2) y la velocidad de su centro, con la cámara compensada, al final de la fase."
+    umbral: coach.yaml#tabla_direccion.crossed_deg
+    fiabilidad_2d: media
+  cutback_con_rebote:
+    descripcion: "El cutback termina rebotando en la espuma (roundhouse)."
+    deteccion: "Proporción de espuma alrededor de la máscara de la tabla en la transición."
+    umbral: coach.yaml#tabla_espuma.contact
     fiabilidad_2d: media
   tobillo_delantero_flexionado:
     descripcion: "Tobillo delantero en dorsiflexión al aterrizar (rodilla por delante del pie)."

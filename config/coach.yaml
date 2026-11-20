@@ -75,9 +75,9 @@ traits:
     salida_del_bottom: [peso]
     giro: [rotacion, brazo_trasero, mirada, giro, peso]
     rotacion: [rotacion, brazo_trasero, mirada, peso]
-    finalizacion: [recepcion]
-    transicion: [recepcion]
-    recepcion: [recepcion]
+    finalizacion: [recepcion, tabla_direccion, tabla_centro]
+    transicion: [recepcion, tabla_espuma, tabla_centro]
+    recepcion: [recepcion, tabla_direccion, tabla_centro]
     despegue: [compresion]
     vuelo: []
     aproximacion: [compresion]
@@ -101,6 +101,25 @@ traits:
       standing_deg: 35
       infer_max_torso_std_deg: 15  # steady: torso angle spread below this on each side
       infer_conf: 0.5
+    # R2 – board groups (SAM 2 mask, config/board.yaml). Without a board mask they give no
+    # tag at all (not "no_evaluable"), so the coach reads as before.
+    tabla_direccion:        # board vs travel direction at the end of the window
+      crossed_deg: 35       # median angle ≥ → tabla_cruzada_final
+      span_deg: 20
+      end_frac: 0.5         # judge the last half of the window (the exit)
+      min_frames: 3
+      max_conf: 0.7
+    tabla_centro:           # centre of mass (pose hip) projected on the board axis,
+      centred: 0.25         # in half board lengths, + = towards the nose: |x| ≤ → aterriza_centrado
+      back: -0.35           # ≤ → aterriza_atras
+      span: 0.3
+      min_frames: 3
+      max_conf: 0.6
+    tabla_espuma:           # board–foam contact (whitewater share around the board)
+      contact: 0.3          # max over the window ≥ → cutback_con_rebote
+      span: 0.3
+      min_frames: 2
+      max_conf: 0.6
     rotacion:               # change of the shoulder line vs. the hip line across the window
       min_change_deg: 8
       min_line_frac: 0.2    # line shorter than this (torso lengths) = side-on, angle undefined
@@ -265,6 +284,32 @@ templates:
       como_mejorar: Elige la línea antes y baja con un único arco largo hasta la base.
       dibujar: [{tipo: resaltar_tabla, parte: rail, color: amarillo}]
       ejercicio: Cuenta tus bombeos en cada ola e intenta llegar a la base con uno solo.
+    tabla_cruzada_final:
+      titulo: TABLA CRUZADA
+      veredicto: mejorable
+      explicacion: Al salir del giro la tabla queda cruzada respecto a hacia dónde vas y pierdes velocidad.
+      como_mejorar: Termina el giro apuntando la punta hacia donde quieres ir antes de soltar el canto.
+      dibujar: [{tipo: resaltar_tabla, parte: tabla, color: amarillo}]
+      ejercicio: En surfskate, termina cada giro con la tabla alineada con la línea que vas a seguir.
+    aterriza_centrado:
+      titulo: PESO CENTRADO
+      veredicto: bien
+      explicacion: Recibes con el cuerpo encima del centro de la tabla y la tabla sigue bajo tus pies.
+      dibujar: [{tipo: resaltar_tabla, parte: tabla, color: verde}]
+      bien: Recibes con el peso centrado en la tabla
+    aterriza_atras:
+      titulo: PESO ATRÁS
+      veredicto: error
+      explicacion: Recibes con el cuerpo encima de la cola, la punta se levanta y la tabla se escapa hacia delante.
+      como_mejorar: Al recibir, lleva la cadera encima del centro de la tabla, entre los pies.
+      dibujar: [{tipo: linea_gravedad, parte: cuerpo_completo, color: rojo}, {tipo: resaltar_tabla, parte: tabla, color: rojo}]
+      ejercicio: En seco, salta y cae siempre con la cadera entre los pies, sin echarte atrás.
+    cutback_con_rebote:
+      titulo: REBOTE EN LA ESPUMA
+      veredicto: bien
+      explicacion: Llevas la tabla hasta la espuma y rebotas en ella para volver a la pared.
+      dibujar: [{tipo: resaltar_tabla, parte: tabla, color: verde}]
+      bien: Cierras el cutback rebotando en la espuma
     giro_cortado:
       titulo: GIRO CORTADO
       veredicto: mejorable

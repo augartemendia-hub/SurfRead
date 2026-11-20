@@ -1,0 +1,46 @@
+# R2 – surfboard segmentation with SAM 2 and board signals.
+#
+# Model: facebook/sam2.1-hiera-tiny (Apache-2.0), downloaded into models/hf on first use.
+# Needs the optional extra `video` (transformers + torch): uv sync --extra video
+
+enabled: true                  # off → no board.csv and no board tags
+model:
+  name: facebook/sam2.1-hiera-tiny
+  revision: de431c4043854a71d8101e17995dfe596bf101a5
+  cache_dir: models/hf
+  device: auto                 # auto = mps if available, else cpu
+  half_on_mps: true            # float16 on MPS: 0.61 → 0.39 s per frame on the Mac, same masks
+
+crop:
+  scale: 1.2                   # square crop = this × the track crop window (M1)
+  size_px: 512                 # crop resolution fed to SAM 2
+
+stride: 2                      # segment one frame in N; the rest are interpolated
+max_interp_gap: 3              # interpolate the board geometry over gaps up to this many frames
+
+prompt:
+  below_feet: 0.12             # positive point this far past the ankles along hip→feet (leg lengths)
+  box_fallback: true           # no pose yet → positive point near the bottom of the surfer box
+  box_fallback_y: 0.85         # … at this height of the box (0 = top, 1 = bottom)
+
+quality:                       # a mask is "lost" when its area is out of range or it jumps
+  min_area: 0.01               # away from the last good mask; areas relative to the surfer box
+  max_area: 1.5
+  max_jump: 0.6                # centre moved more than this × sqrt(box area) (frame motion
+                               # compensated by the crop), or …
+  max_area_change: 3.0         # … area changed more than this factor vs the last good mask
+  max_leg_overlap: 0.35        # share of the mask on the shins (pose knee → ankle) above this
+  leg_width: 0.35              # … shin drawn this thick (shin lengths)
+  lost_frames: 2               # lost this many processed frames in a row → re-prompt from pose
+  max_reprompts: 20
+  chunk_frames: 150            # restart the memory every N processed frames (bounded RAM),
+                               # seeded with the last good mask
+
+foam:
+  ring_px: 12                  # ring around the board mask (crop pixels) …
+                               # … whose whitewater share is the board–foam contact
+
+airborne_margin: 0.1           # board's lowest end above the lip by this (box heights) = airborne
+
+debug:
+  tiles: 12                    # out/debug/board_overview.png

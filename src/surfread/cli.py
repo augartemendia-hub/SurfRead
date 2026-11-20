@@ -11,6 +11,7 @@ from typing import Any, cast
 from dotenv import load_dotenv
 
 from surfread import __version__
+from surfread.board import BoardResult, board_signals, make_board_segmenter, run_board
 from surfread.coach.analyst import JsonRequester, run_analyst
 from surfread.coach.templates import template_analyses, write_coach_json
 from surfread.coach.traits import run_traits
@@ -95,6 +96,13 @@ def build_parser() -> argparse.ArgumentParser:
         "(default: analyst.use_vlm in config/coach.yaml, off).",
     )
     analyze.add_argument(
+        "--board",
+        choices=["on", "off"],
+        default=None,
+        help="Segment the surfboard with SAM 2 (R2; extra 'video') for the board tags "
+        "(default: enabled in config/board.yaml; skipped if the extra is missing).",
+    )
+    analyze.add_argument(
         "--mode",
         choices=["ride", "clip"],
         default="ride",
@@ -151,6 +159,7 @@ def cmd_analyze(
     mode: str = "ride",
     maneuver: str | None = None,
     maneuver_model: str | None = None,
+    board: str | None = None,
 ) -> int:
     """Run the analysis pipeline on ``video`` and write the report to ``out``."""
     if maneuver is not None and mode != "clip":
@@ -169,6 +178,7 @@ def cmd_analyze(
         report_cfg = load_config("report")
         coach_cfg = load_config("coach")
         norms = load_config("norms")
+        board_cfg = load_config("board")
         models = None
         if maneuver_model is not None and maneuver_model != "rules" and not clip:
             raise ValueError(f"--maneuver-model {maneuver_model} needs --mode clip")
@@ -178,6 +188,12 @@ def cmd_analyze(
         # The blob detector only exists for the synthetic clip: use its ground-truth pose.
         pose_choice = pose or ("synthetic" if backend.name == "blob" else None)
         pose_backend = make_pose_backend(pose_cfg, pose_choice)
+        # The synthetic clip has no board to segment.
+        board_seg = (
+            make_board_segmenter(board_cfg, board)
+            if backend.name != "blob" or board == "on"
+            else None
+        )
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -195,6 +211,15 @@ def cmd_analyze(
             pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
         stance = pose_result.stance.label if pose_result is not None else None
         wave_result = run_wave(info, out, wave_cfg, tracking.main, stance)
+        board_result: BoardResult | None = None
+        board_sig = None
+        if board_seg is not None:
+            board_result = run_board(
+                info, out, board_cfg, wave_cfg, tracking.main, pose_result, board_seg
+            )
+            board_sig = board_signals(
+                board_result, wave_result, tracking.main, board_cfg, info.fps or 25.0
+            )
         queue = resolve_repo_path(str(vlm_cfg["merge"]["review_queue"]))
         man_result = run_maneuvers(
             info, out, rules_cfg, vlm_cfg, tracking.main, wave_result, pose_result,
@@ -217,7 +242,7 @@ def cmd_analyze(
             traits_result = run_traits(
                 out, coach_cfg, phase_result, pose_result, phase_result.signals, base_hip,
                 ride_signals(info, tracking.main, wave_result, pose_result).travel_sign,
-                info.fps or 25.0, norms,
+                info.fps or 25.0, norms, board_result, board_sig,
             )  # fmt: skip
             templates = template_analyses(phase_result, traits_result, wave_result.side, coach_cfg)
             client = (
@@ -279,6 +304,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.mode,
             args.maneuver,
             args.maneuver_model,
+            args.board,
         )
     return 1  # pragma: no cover
 

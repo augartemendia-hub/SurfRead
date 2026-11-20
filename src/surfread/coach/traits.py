@@ -16,7 +16,13 @@ peso                      cadera_dentro_de_curva · peso_fuera_de_curva
 mirada                    mirada_tarde
 bombeo                    bombeo_largo
 giro                      giro_cortado
+tabla_direccion           tabla_cruzada_final                          (R2, needs board)
+tabla_centro              aterriza_centrado · aterriza_atras           (R2, needs board)
+tabla_espuma              cutback_con_rebote                           (R2, needs board)
 ========================  ==========================================================
+
+The board groups (R2) use the SAM 2 board mask (:mod:`surfread.board`); without it they
+yield nothing at all, so a run without board segmentation reads as before.
 
 A group that cannot be judged (its keypoints are missing or below the confidence
 threshold in too many frames, the stance is unknown, ...) yields ``no_evaluable``.
@@ -41,6 +47,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
+from surfread.board import BoardResult
 from surfread.phases import Phase, PhaseResult, PhaseSignals
 from surfread.pose import CORE, KP, PoseResult
 
@@ -76,6 +83,8 @@ class TraitContext:
     norms: dict[str, Any] | None = None  # config/norms.yaml (R1)
     maniobra: str = "otra"  # coach manoeuvre of the sequence being judged
     fase: str = ""  # phase being judged
+    board: BoardResult | None = None  # R2, aligned with ``pose.frames``
+    board_sig: dict[str, FloatArray] | None = None  # R2 :func:`surfread.board.board_signals`
 
     @property
     def start(self) -> int:
@@ -445,6 +454,94 @@ def judge_giro(ctx: TraitContext, turn_sl: slice) -> Trait:
     return Trait("giro", "", 0.0, "giro completo", m)
 
 
+def _no_board(group: str) -> Trait:
+    return Trait(group, "", 0.0, "sin tabla")
+
+
+def judge_tabla_direccion(ctx: TraitContext, sl: slice) -> Trait:
+    """Board crossed to the travel direction at the end of the window (the exit)."""
+    g = ctx.cfg["traits"]["groups"]["tabla_direccion"]
+    if ctx.board_sig is None:
+        return _no_board("tabla_direccion")
+    cross = ctx.board_sig["cruce_deg"][sl]
+    tail = cross[int(len(cross) * (1 - float(g["end_frac"]))) :]
+    ok = np.isfinite(tail)
+    if ok.sum() < int(g["min_frames"]):
+        return _no_board("tabla_direccion")
+    val = float(np.median(tail[ok]))
+    m = {"cruce_deg": round(val, 1)}
+    thr = float(g["crossed_deg"])
+    if val >= thr:
+        cov = float(ok.mean())
+        return _tag("tabla_direccion", "tabla_cruzada_final", cov, val, thr, float(g["span_deg"]),
+                    g["max_conf"], m)  # fmt: skip
+    return Trait("tabla_direccion", "", 0.0, "tabla alineada", m)
+
+
+def com_on_board(ctx: TraitContext, sl: slice) -> FloatArray:
+    """Hip (centre-of-mass proxy) projected on the board axis, in half board lengths from
+    the board centre; + = towards the nose (the end away from the rear ankle). NaN where
+    the board, the hip or the stance is unknown."""
+    board = ctx.board
+    sides = _sides(ctx)
+    n = len(ctx.pose.frames[sl])
+    if board is None or sides is None:
+        return np.full(n, np.nan)
+    rear = _pt(ctx, sl, f"{sides[1]}ankle")
+    hip = _pt(ctx, sl, "hip")
+    c, ends, length = board.center[sl], board.ends[sl], board.length[sl]
+    d0 = np.linalg.norm(ends[:, 0] - rear, axis=1)
+    d1 = np.linalg.norm(ends[:, 1] - rear, axis=1)
+    nose = np.where((d0 > d1)[:, None], ends[:, 0], ends[:, 1])
+    u = nose - c
+    with np.errstate(invalid="ignore", divide="ignore"):
+        u = u / np.linalg.norm(u, axis=1, keepdims=True)
+        off = np.sum((hip - c) * u, axis=1) / (length / 2)
+    return np.asarray(np.where(board.ok[sl], off, np.nan), dtype=np.float64)
+
+
+def judge_tabla_centro(ctx: TraitContext, sl: slice) -> Trait:
+    """Centre of mass over the middle of the board (good) or over the tail (bad)."""
+    g = ctx.cfg["traits"]["groups"]["tabla_centro"]
+    if ctx.board is None:
+        return _no_board("tabla_centro")
+    if unreliable_pose(ctx, sl) is not None:
+        return _no_board("tabla_centro")
+    off = com_on_board(ctx, sl)
+    ok = np.isfinite(off)
+    if ok.sum() < int(g["min_frames"]):
+        return _no_board("tabla_centro")
+    val = float(np.median(off[ok]))
+    cov = float(ok.mean())
+    m = {"cdm_en_tabla": round(val, 2)}
+    span = float(g["span"])
+    if val <= float(g["back"]):
+        return _tag("tabla_centro", "aterriza_atras", cov, val, float(g["back"]), span,
+                    g["max_conf"], m)  # fmt: skip
+    if abs(val) <= float(g["centred"]):
+        return _tag("tabla_centro", "aterriza_centrado", cov, abs(val), float(g["centred"]),
+                    span, g["max_conf"], m)  # fmt: skip
+    return Trait("tabla_centro", "", 0.0, "peso algo descentrado", m)
+
+
+def judge_tabla_espuma(ctx: TraitContext, sl: slice) -> Trait:
+    """The board reaches the whitewater during the cutback transition (roundhouse)."""
+    g = ctx.cfg["traits"]["groups"]["tabla_espuma"]
+    if ctx.board_sig is None:
+        return _no_board("tabla_espuma")
+    foam = ctx.board_sig["espuma"][sl]
+    ok = np.isfinite(foam)
+    if ok.sum() < int(g["min_frames"]):
+        return _no_board("tabla_espuma")
+    val = float(np.max(foam[ok]))
+    m = {"espuma_max": round(val, 2)}
+    thr = float(g["contact"])
+    if val >= thr:
+        return _tag("tabla_espuma", "cutback_con_rebote", float(ok.mean()), val, thr,
+                    float(g["span"]), g["max_conf"], m)  # fmt: skip
+    return Trait("tabla_espuma", "", 0.0, "sin contacto con la espuma", m)
+
+
 JUDGES = {
     "compresion": judge_compresion,
     "recepcion": judge_recepcion,
@@ -454,6 +551,9 @@ JUDGES = {
     "peso": judge_peso,
     "mirada": judge_mirada,
     "bombeo": judge_bombeo,
+    "tabla_direccion": judge_tabla_direccion,
+    "tabla_centro": judge_tabla_centro,
+    "tabla_espuma": judge_tabla_espuma,
 }
 
 
@@ -556,6 +656,8 @@ def run_traits(
     travel_sign: float,
     fps: float,
     norms: dict[str, Any] | None = None,
+    board: BoardResult | None = None,
+    board_sig: dict[str, FloatArray] | None = None,
 ) -> TraitsResult:
     """Judge every phase of every sequence and write ``traits.json``.
 
@@ -568,7 +670,16 @@ def run_traits(
                 by_phase[(s.index, p.numero)] = [_not_eval(gname, "sin pose") for gname in groups]
     else:
         ctx = TraitContext(
-            pose, sig, baseline_hip, pose.stance.label, travel_sign, fps, cfg, norms=norms
+            pose,
+            sig,
+            baseline_hip,
+            pose.stance.label,
+            travel_sign,
+            fps,
+            cfg,
+            norms=norms,
+            board=board,
+            board_sig=board_sig,
         )
         for s in phases.sequences:
             ctx.maniobra = s.maniobra

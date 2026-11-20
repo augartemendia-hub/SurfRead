@@ -23,7 +23,8 @@
 #   brazo_delantero_alto, brazo_delantero_eje, brazo_trasero_atras, contrarrotacion,
 #   rotacion_conjunta, peso_fuera_de_curva, cadera_dentro_de_curva, mirada_tarde,
 #   recepcion_compacta, piernas_rectas_en_recepcion, bombeo_largo, giro_cortado,
-#   recepcion_completada (R3: recepción no visible, de pie antes y después).
+#   recepcion_completada (R3: recepción no visible, de pie antes y después),
+#   tabla_cruzada_final, aterriza_centrado, aterriza_atras, cutback_con_rebote (R2: tabla).
 # =============================================================================
 
 version: 1
@@ -38,6 +39,23 @@ comun:
     has_hecho: "La recepción queda tapada, pero antes y después vas de pie y estable."
     deberia: "La maniobra se completa; con un plano más limpio se podría valorar cómo recibes."
     bien: "Completas la maniobra y sigues surfeando"
+  tabla_cruzada_final:
+    has_hecho: ["Sales del giro con la tabla cruzada.", "La tabla termina de lado respecto a tu dirección."]
+    deberia: "La punta tiene que mirar hacia donde vas para no frenar."
+    consejo: ["Termina el giro con la punta apuntando a tu siguiente línea.", "Suelta el canto solo cuando la tabla ya apunte hacia donde vas."]
+  aterriza_centrado:
+    has_hecho: "Recibes con el cuerpo encima del centro de la tabla."
+    deberia: "Así la tabla sigue debajo de ti y no se escapa."
+    bien: "Recibes con el peso centrado"
+  aterriza_atras:
+    has_hecho: ["Recibes con el cuerpo encima de la cola.", "Al recibir, el peso se te va a la cola."]
+    deberia: "Con el peso atrás la punta se levanta y la tabla se escapa hacia delante."
+    consejo: ["Al recibir, lleva la cadera encima del centro de la tabla.", "Cae con la cadera entre los pies, no detrás del pie trasero."]
+    ejercicio: "En seco, saltos cayendo con la cadera entre los pies."
+  cutback_con_rebote:
+    has_hecho: "Llevas la tabla hasta la espuma y rebotas en ella."
+    deberia: "Es el cierre completo del cutback: vuelves a la pared con velocidad."
+    bien: "Buen rebote en la espuma"
   piernas_rectas_en_recepcion:
     has_hecho: ["Llegas abajo con las piernas casi estiradas.", "Recibes con las rodillas bloqueadas."]
     deberia: "Hay que recibir con tobillos, rodillas y cadera flexionados a la vez, como un muelle."

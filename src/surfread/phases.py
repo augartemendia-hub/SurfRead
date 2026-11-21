@@ -18,6 +18,12 @@ fastest drop = landing, ...). Phase boundaries are the midpoints between keyfram
 When a signal is missing (no pose, no lip), the keyframe falls back to an even split
 and is flagged ``fallback``.
 
+Turning points (``surfread.turns``) come first where they apply: coaches anchor a
+manoeuvre on its low point, its high point and the board's change of direction, and
+those are found from the surfer's own track even when the lip is not detected. A
+window also grows (``turns.extend_s``) to reach the low point before the manoeuvre
+and the landing after it, so clips and phases are not cut short.
+
 Tables and thresholds live in ``config/coach.yaml``; nothing here is user-facing text.
 """
 
@@ -37,6 +43,7 @@ from surfread.maneuvers import ManeuverResult, ride_signals
 from surfread.maneuvers.rules import _fill_nan, wave_velocities, zigzag
 from surfread.pose import PoseResult
 from surfread.track import MainTrack, crop_frame, gaussian_smooth, montage
+from surfread.turns import ALTO, BAJO, GIRO, TurnResult, run_turns
 from surfread.video import Frame, VideoInfo, iter_frames
 from surfread.wave import WaveResult
 
@@ -82,9 +89,18 @@ class PhaseSignals:
     along: FloatArray  # along-the-wave speed, + = ride direction
     hip: FloatArray  # hip height (torso lengths); NaN without pose
     torso: FloatArray  # torso angle from vertical (deg); NaN without pose
+    lows: list[int] = field(default_factory=list)  # ride indices of turning points
+    highs: list[int] = field(default_factory=list)
+    flips: list[int] = field(default_factory=list)  # horizontal changes of direction
 
     def __len__(self) -> int:
         return len(self.lip)
+
+    def set_turns(self, turns: TurnResult) -> None:
+        """Copy the turning points as ride-relative indices."""
+        self.lows = [f - self.start for f in turns.of(BAJO)]
+        self.highs = [f - self.start for f in turns.of(ALTO)]
+        self.flips = [f - self.start for f in turns.of(GIRO)]
 
 
 @dataclass
@@ -95,6 +111,7 @@ class PhaseResult:
     json_path: Path | None = None
     debug: list[Path] = field(default_factory=list)
     signals: PhaseSignals | None = None
+    turns: TurnResult | None = None
 
 
 # --------------------------------------------------------------------------- signals
@@ -192,7 +209,39 @@ def widen_windows(
         s.start, s.end = lo, max(lo, hi)
 
 
-# --------------------------------------------------------------------------- keyframes
+def extend_to_turns(
+    seqs: list[Sequence],
+    man: ManeuverResult,
+    sig: PhaseSignals,
+    fps: float,
+    cfg: dict[str, Any],
+) -> None:
+    """Grow each window to the low point before its manoeuvre and the one after it.
+
+    Only when the window has no low point on that side of the manoeuvre's peak, only up
+    to ``turns.extend_s`` and never into a neighbouring sequence.
+    """
+    ext = round(float(cfg["turns"]["extend_s"]) * fps)
+    margin = max(1, round(float(cfg["turns"]["margin_s"]) * fps))
+    off = sig.start
+    last = off + len(sig) - 1
+    for k, s in enumerate(seqs):
+        peak = man.items[s.m4_items[-1] - 1].rule.peak
+        lows = [off + i for i in sig.lows]
+        lo, hi = s.start, s.end
+        if not any(lo <= f < peak for f in lows):
+            before = [f for f in lows if lo - ext <= f < lo]
+            if before:
+                lo = max(off, before[-1] - margin)
+        if not any(peak < f <= hi for f in lows):
+            after = [f for f in lows if hi < f <= hi + ext]
+            if after:
+                hi = min(last, after[0] + margin)
+        if k > 0:
+            lo = max(lo, seqs[k - 1].end + 1)
+        if k + 1 < len(seqs):
+            hi = min(hi, seqs[k + 1].start - 1)
+        s.start, s.end = min(lo, s.start), max(hi, s.end)
 
 
 def _pick(x: FloatArray, a: int, b: int, mode: str) -> int | None:
@@ -203,6 +252,20 @@ def _pick(x: FloatArray, a: int, b: int, mode: str) -> int | None:
     if not np.isfinite(seg).any():
         return None
     return a + int(np.nanargmax(seg) if mode == "max" else np.nanargmin(seg))
+
+
+def _turn(points: list[int], a: int, b: int, near: int | None = None) -> int | None:
+    """The turning point in ``[a, b]`` closest to ``near`` (default: the first one)."""
+    inside = [p for p in points if a <= p <= b]
+    if not inside:
+        return None
+    return inside[0] if near is None else min(inside, key=lambda p: (abs(p - near), p))
+
+
+def _last_turn(points: list[int], a: int, b: int) -> int | None:
+    """The last turning point in ``[a, b]``."""
+    inside = [p for p in points if a <= p <= b]
+    return inside[-1] if inside else None
 
 
 def _interior_max(x: FloatArray, a: int, b: int) -> int | None:
@@ -249,29 +312,45 @@ def _ordered(
 def _find_snap(ctx: _Ctx) -> list[tuple[str, int | None, str]]:
     s, g = ctx.sig, ctx.gap
     kb = ctx.bottom_peak
+    if kb is not None:  # the absorbed bottom turn: its own low point if there is one
+        own = _turn(s.lows, ctx.lo, ctx.main_peak - g, kb)
+        kb = kb if own is None else own
     approach = True
     if kb is None:
         # No bottom turn grouped with this manoeuvre: only keep compression / bottom turn
         # phases if a real low point is visible well before the top of the manoeuvre.
-        kb = _pick(s.lip, ctx.lo, ctx.main_peak, "max")
+        kb = _last_turn(s.lows, ctx.lo, ctx.main_peak - g)
+        kb = kb if kb is not None else _pick(s.lip, ctx.lo, ctx.main_peak, "max")
         min_run = max(g, round(ctx.min_approach_s * s.fps))
         approach = kb is not None and kb - ctx.lo >= min_run and ctx.main_peak - kb >= min_run
     kb = ctx.lo if kb is None else kb
     # The turn happens near the lip: only frames within ``giro_lip_band`` body heights of
     # the manoeuvre's highest point count (a deep lean mid-face is still the bottom turn).
-    top_lip = s.lip[ctx.main_peak] if np.isfinite(s.lip[ctx.main_peak]) else np.nanmin(s.lip)
+    if np.isfinite(s.lip[ctx.main_peak]):
+        top_lip = s.lip[ctx.main_peak]
+    else:
+        top_lip = np.nanmin(s.lip) if np.isfinite(s.lip).any() else np.nan
     with np.errstate(invalid="ignore"):
         near_lip = np.where(s.lip <= top_lip + ctx.giro_lip_band, s.torso, np.nan)
-    giro = _interior_max(near_lip, max(kb + g, (kb + ctx.main_peak) // 2), ctx.main_end)
+    top = _turn(s.highs, kb + g, ctx.hi, ctx.main_peak)
+    giro = (
+        top
+        if top is not None
+        else _interior_max(near_lip, max(kb + g, (kb + ctx.main_peak) // 2), ctx.main_end)
+    )
     giro = ctx.main_peak if giro is None else giro
+    giro_sig = "punto_alto" if top is not None else "torso_mas_inclinado"
+    landing = _turn(s.lows, giro + g, ctx.hi)
     return _ordered(ctx, [
         ("compresion", lambda a: _pick(s.hip, a, kb - g, "min") if approach else None,
          "cadera_minima"),
         ("bottom_turn", lambda a: kb if approach and kb >= a else None, "punto_mas_bajo"),
         ("subida_al_labio", lambda a: _pick(s.up, a, giro - g, "max"), "subida_mas_rapida"),
         ("giro", lambda a: giro if giro >= a else _pick(s.torso, a, ctx.main_end, "max"),
-         "torso_mas_inclinado"),
-        ("recepcion", lambda a: _pick(-s.up, a, ctx.hi, "max"), "bajada_mas_rapida"),
+         giro_sig),
+        ("recepcion", lambda a: landing if landing is not None and landing >= a
+         else _pick(-s.up, a, ctx.hi, "max"),
+         "punto_bajo" if landing is not None else "bajada_mas_rapida"),
     ])  # fmt: skip
 
 
@@ -280,6 +359,13 @@ def _find_bottom_turn(
 ) -> tuple[list[tuple[str, int | None, str]], float]:
     s, g = ctx.sig, ctx.gap
     arco = ctx.bottom_peak if ctx.bottom_peak is not None else ctx.main_peak
+    own = _turn(s.lows, ctx.lo, ctx.hi, arco)
+    arco = arco if own is None else own
+    nxt_high = _turn(s.highs, arco + g, ctx.hi)
+    # The board's change of direction once it heads up; one right at the bottom is the
+    # arc itself (or camera wobble), not the orientation to the lip.
+    min_run = max(g, round(ctx.min_approach_s * s.fps))
+    flip = _turn(s.flips, arco + min_run, nxt_high if nxt_high is not None else ctx.hi)
     comp = _pick(s.hip, ctx.lo, arco - g, "min")
     # Pumping: small up/down swings on the face before the compression.
     pumps_end = (comp if comp is not None else arco) - g
@@ -295,24 +381,42 @@ def _find_bottom_turn(
          "ultimo_bombeo"),
         ("compresion", lambda a: _pick(s.hip, a, arco - g, "min"), "cadera_minima"),
         ("arco_en_la_base", lambda a: arco if arco >= a else None, "punto_mas_bajo"),
-        ("orientacion_al_labio", lambda a: _pick(s.up, a, ctx.hi, "max"), "subida_mas_rapida"),
+        ("orientacion_al_labio", lambda a: flip if flip is not None and flip >= a
+         else _pick(s.up, a, ctx.hi, "max"),
+         "cambio_de_direccion" if flip is not None else "subida_mas_rapida"),
     ])  # fmt: skip
     return steps, n_pumps
 
 
 def _find_cutback(ctx: _Ctx) -> list[tuple[str, int | None, str]]:
-    s = ctx.sig
+    # Coach reading: leaves the bottom (low point), turns (change of direction), rebounds
+    # in the foam (high point), comes down and recentres (next low point).
+    s, g = ctx.sig, ctx.gap
+    bottom = _last_turn(s.lows, ctx.lo, ctx.main_peak - g)
+    a0 = bottom + g if bottom is not None else ctx.lo
+    flip = _turn(s.flips, a0, ctx.hi, ctx.main_peak)
+    rebound = _turn(s.highs, (flip if flip is not None else a0) + g, ctx.hi)
+    down = _turn(s.lows, (rebound if rebound is not None else a0) + g, ctx.hi)
+
+    def first(k: int | None, fn: Callable[[int], int | None]) -> Callable[[int], int | None]:
+        return lambda a: k if k is not None and k >= a else fn(a)
+
     return _ordered(ctx, [
-        ("salida_del_bottom", lambda a: _pick(s.up, a, ctx.main_peak, "max"), "subida_mas_rapida"),
-        ("rotacion", lambda a: _pick(s.along, a, ctx.main_end, "min"), "maximo_retroceso"),
-        ("finalizacion", lambda a: _pick(-s.up, a, ctx.hi, "max"), "bajada_mas_rapida"),
-        ("transicion", lambda a: _pick(-np.abs(s.up), a, ctx.hi, "max"), "trayectoria_estable"),
+        ("salida_del_bottom", first(bottom, lambda a: _pick(s.up, a, ctx.main_peak, "max")),
+         "punto_bajo" if bottom is not None else "subida_mas_rapida"),
+        ("rotacion", first(flip, lambda a: _pick(s.along, a, ctx.main_end, "min")),
+         "cambio_de_direccion" if flip is not None else "maximo_retroceso"),
+        ("finalizacion", first(rebound, lambda a: _pick(-s.up, a, ctx.hi, "max")),
+         "punto_alto" if rebound is not None else "bajada_mas_rapida"),
+        ("transicion", first(down, lambda a: _pick(-np.abs(s.up), a, ctx.hi, "max")),
+         "punto_bajo" if down is not None else "trayectoria_estable"),
     ])  # fmt: skip
 
 
 def _find_aereo(ctx: _Ctx) -> list[tuple[str, int | None, str]]:
     s, g = ctx.sig, ctx.gap
-    vuelo = _pick(s.lip, ctx.main_start, ctx.main_end, "min")
+    vuelo = _turn(s.highs, ctx.main_start, ctx.main_end, ctx.main_peak)
+    vuelo = _pick(s.lip, ctx.main_start, ctx.main_end, "min") if vuelo is None else vuelo
     vuelo = ctx.main_peak if vuelo is None else vuelo
     return _ordered(ctx, [
         ("aproximacion", lambda a: _pick(s.lip, a, vuelo - 2 * g, "max"), "punto_mas_bajo"),
@@ -486,11 +590,14 @@ def run_phases(
     """C1 end to end: sequences, phases, ``phases.json`` and debug images."""
     fps = info.fps or 25.0
     sig = phase_signals(info, main, wave, pose, rules_cfg, cfg)
+    turns = run_turns(main, wave, cfg, fps, out_dir)
+    sig.set_turns(turns)
     seqs = group_sequences(man, fps, cfg)
     widen_windows(seqs, main.start, main.end, fps, cfg)
+    extend_to_turns(seqs, man, sig, fps, cfg)
     for s in seqs:
         detect_phases(s, man, sig, cfg)
-    res = PhaseResult(seqs, signals=sig)
+    res = PhaseResult(seqs, signals=sig, turns=turns)
     res.json_path = out_dir / "phases.json"
     res.json_path.write_text(
         json.dumps(phases_dict(res), indent=2, ensure_ascii=False), encoding="utf-8"

@@ -49,6 +49,21 @@ signals:
                        # bottom-turn phases only if its low point is this far from both ends
   giro_lip_band: 1.0  # body heights below the manoeuvre's highest point where the turn may be
 
+# Turning points of the ride (surfread.turns): coaches anchor manoeuvres on the lowest
+# point, the highest point and the board's change of direction. Phases and their
+# keyframes are placed on them when they fall inside the phase's search range.
+turns:
+  source: image       # image | stab (camera-compensated; drifts on hand-held footage)
+  point: center       # center | feet (the box bottom moves when the legs bend or spray hides
+                      # them; the centre found every low/high the owner marked)
+  smooth_s: 0.15      # moving average before looking for extremes
+  min_swing: 0.4      # box heights the feet must move back to confirm a low / high
+  min_reversal: 0.5   # box heights of sideways travel back to confirm a change of direction
+  extend_s: 1.5       # a manoeuvre window may grow up to this far to reach the low point
+                      # before it and the low point (landing) after it
+  margin_s: 0.35      # … plus this much around those low points (compression before the
+                      # bottom, settling after the landing)
+
 debug:
   tile_px: 220
   context_scale: 3.5

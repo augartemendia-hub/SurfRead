@@ -11,13 +11,16 @@ so the coach judges blind) and, for each tag the phase's groups can give
 anotador): put it in ``data/labels/`` (one file per coach, or concatenated). Answers are
 kept in the browser while the page is open.
 
-Only own or consented footage may be shown to external coaches (CLAUDE.md); a page built
-from third-party clips is for internal use only. No API calls.
+The keyframes are embedded in the page, so ``index.html`` works on its own (sent to a
+phone, by mail…); ``img/`` keeps a copy. Only own or consented footage may be shown to
+external coaches (CLAUDE.md); a page built from third-party clips is for internal use only.
+No API calls.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import html
 import json
@@ -99,8 +102,11 @@ def main() -> int:
                     continue
                 fr = int(p["keyframe"])
                 name = f"{clip}_{s['index']:02d}_{p['numero']}_{fr:05d}.jpg"
-                cv2.imwrite(str(img_dir / name), keyframe(video, fr, track, args.size))
-                cards.append((clip, s["index"], p["nombre"], fr, f"img/{name}", tags))
+                img = keyframe(video, fr, track, args.size)
+                cv2.imwrite(str(img_dir / name), img)
+                _, jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])
+                src = "data:image/jpeg;base64," + base64.b64encode(jpg.tobytes()).decode()
+                cards.append((clip, s["index"], p["nombre"], fr, src, tags))
     rows = []
     for clip, seq, fase, fr, img, tags in cards:
         buttons = "".join(
@@ -112,7 +118,7 @@ def main() -> int:
             for t in tags
         )  # fmt: skip
         rows.append(
-            f'<section><img src="{img}" loading="lazy"><div><h3>{html.escape(clip)} · '
+            f'<section><img src="{img}" alt=""><div><h3>{html.escape(clip)} · '
             f"maniobra {seq} · {html.escape(fase.replace('_', ' '))}</h3>{buttons}</div></section>"
         )
     page = PAGE.replace("{{ROWS}}", "\n".join(rows)).replace("{{N}}", str(len(cards)))

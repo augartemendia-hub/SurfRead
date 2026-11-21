@@ -31,7 +31,7 @@ shots:                         # scene-cut detection (edited clips with several 
 
 stitching:                     # join tracker ids that belong to the same surfer
   max_gap_frames: 15
-  max_overlap_dist: 0.5        # centre distance / box height at the hand-off frame
+  max_overlap_dist: 0.5        # centre distance / box size (longer side) at the hand-off
   max_gap_dist: 0.6            # same, across a gap of 1 frame …
   gap_dist_per_frame: 0.1      # … plus this per extra missing frame
   max_size_ratio: 1.6          # box height ratio at the hand-off

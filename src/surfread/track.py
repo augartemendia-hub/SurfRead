@@ -365,9 +365,13 @@ def build_tracklets(per_frame: list[list[Box]], shots: list[int]) -> list[Trackl
 
 
 def _box_dist(a: Box, b: Box) -> float:
-    """Centre distance normalised by the mean box height."""
+    """Centre distance normalised by the mean box size (longer side of each box).
+
+    The longer side, not the height: in a turn with spray the box gets wide and short,
+    and a height-only scale broke a surfer's track in two.
+    """
     (ax, ay), (bx, by) = a.center, b.center
-    scale = max((a.size[1] + b.size[1]) / 2, 1e-6)
+    scale = max((max(a.size) + max(b.size)) / 2, 1e-6)
     return math.hypot(ax - bx, ay - by) / scale
 
 

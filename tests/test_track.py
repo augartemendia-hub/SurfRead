@@ -193,3 +193,15 @@ def test_stitching_survives_truncated_boxes_before_a_jump(cfg: dict[str, object]
         per_frame[f].append(Box(2, 100 - 2 * f, 62, 125 - 2 * f, 94, 0.8, 1.0))
     chosen = select_main_track(per_frame, cfg)
     assert chosen is not None and [s[0] for s in chosen.segments] == [1, 2]
+
+
+def test_stitching_survives_a_wide_box_in_a_turn(cfg: dict[str, object]) -> None:
+    """In a turn with spray the next id's box is wide and short (w 212, h 115 after
+    h 155): measured against box height alone the hand-off looked too far (own video)."""
+    per_frame: list[list[Box]] = [[] for _ in range(60)]
+    for f in range(0, 30):  # upright surfer, ~155 x 160
+        per_frame[f].append(Box(1, 320 + f, 620, 480 + f, 775, 0.8, 1.0))
+    for f in range(31, 60):  # same surfer turning: wide, short box, centre shifted
+        per_frame[f].append(Box(2, 374 + f, 587, 586 + f, 702, 0.8, 1.0))
+    chosen = select_main_track(per_frame, cfg)
+    assert chosen is not None and [s[0] for s in chosen.segments] == [1, 2]

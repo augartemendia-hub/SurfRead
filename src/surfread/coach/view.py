@@ -51,6 +51,11 @@ def frame_views(pose: PoseResult, cfg: dict[str, Any]) -> npt.NDArray[np.str_]:
     out[wide & (face >= float(c["front_face"]))] = FRENTE
     mirrored = pt("l_shoulder")[:, 0] < pt("r_shoulder")[:, 0]
     out[wide & (face <= float(c["back_face"])) & mirrored] = ESPALDAS
+    if pose.lr_checked:
+        # Left/right verified with the owner's stance (--stance): the shoulder order alone
+        # tells front from back. The model's face confidence stays high from behind too.
+        out[wide & mirrored] = ESPALDAS
+        out[wide & ~mirrored] = FRENTE
     return out
 
 

@@ -32,7 +32,7 @@ import importlib.util
 import math
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -389,6 +389,79 @@ def estimate_stance(kps: FloatArray, valid: npt.NDArray[np.bool_], cfg: dict[str
     return Stance("goofy", 1.0 - share_left, votes)
 
 
+def lr_permutation() -> list[int]:
+    """Keypoint order with every ``l_*`` and ``r_*`` pair swapped."""
+
+    def other(name: str) -> str:
+        if name.startswith("l_"):
+            return "r_" + name[2:]
+        if name.startswith("r_"):
+            return "l_" + name[2:]
+        return name
+
+    return [KP[other(k)] for k in KEYPOINTS]
+
+
+def lead_share(
+    kps: FloatArray, valid: npt.NDArray[np.bool_], direction: str, cfg: dict[str, Any]
+) -> tuple[float, int]:
+    """Share of frames where the keypoint called *left* ankle leads in the ride direction.
+
+    ``direction`` is the wave (``right`` = right-hander: from the shore the surfer travels
+    image-left). Frames with the feet too close together (turning, crouched) do not vote.
+    Returns ``(share, votes)``; NaN share without votes or with an unknown direction.
+    """
+    if direction not in ("right", "left"):
+        return math.nan, 0
+    fc = cfg["front_foot"]
+    sign = -1.0 if direction == "right" else 1.0
+    with np.errstate(invalid="ignore"):
+        torso = np.linalg.norm(
+            _mid(kps, "l_shoulder", "r_shoulder") - _mid(kps, "l_hip", "r_hip"), axis=1
+        )
+        dx = (_pt(kps, "l_ankle")[:, 0] - _pt(kps, "r_ankle")[:, 0]) * sign
+        ok = valid & np.isfinite(dx) & (np.abs(dx) >= float(fc["min_feet_apart"]) * torso)
+    votes = int(ok.sum())
+    return (float((dx[ok] > 0).mean()) if votes else math.nan), votes
+
+
+def apply_known_stance(
+    res: PoseResult, stance: str, direction: str, cfg: dict[str, Any]
+) -> tuple[PoseResult, bool]:
+    """Use the stance the owner gave and undo a left/right mirror of the pose model.
+
+    Seen from the back (frontside, filmed from the shore) the pose model often labels the
+    body as if it faced the camera, so *left* and *right* are swapped. With the stance and
+    the wave direction known, the front foot must lead: if the keypoint the model calls
+    the front ankle trails in at least ``front_foot.mirror_share`` of the voting frames,
+    every left/right pair is swapped for the whole ride. Returns the result and whether
+    it was mirrored.
+    """
+    share, votes = lead_share(res.keypoints, res.valid, direction, cfg)
+    fc = cfg["front_foot"]
+    known = Stance(stance, 1.0, votes)
+    if stance not in ("regular", "goofy") or votes < int(fc["min_votes"]) or not np.isfinite(share):
+        return replace(res, stance=known), False
+    front_leads = share if stance == "regular" else 1.0 - share
+    if front_leads >= float(fc["mirror_share"]):
+        # Not clearly mirrored; checked only when the front foot clearly leads.
+        checked = front_leads > 1.0 - float(fc["mirror_share"])
+        return replace(res, stance=known, lr_checked=checked), False
+    perm = lr_permutation()
+    kps = res.keypoints[:, perm]
+    mirrored = replace(
+        res,
+        raw=res.raw[:, perm],
+        conf=res.conf[:, perm],
+        keypoints=kps,
+        signals=compute_signals(kps, float(cfg["signals"]["rotation_min_line"])),
+        stance=known,
+        interpolated=None if res.interpolated is None else res.interpolated[:, perm],
+        lr_checked=True,
+    )
+    return mirrored, True
+
+
 # --------------------------------------------------------------------------- output
 
 
@@ -483,6 +556,7 @@ class PoseResult:
     signals: dict[str, FloatArray]
     stance: Stance
     interpolated: npt.NDArray[np.bool_] | None = None  # (N, 26) filled by gap interpolation
+    lr_checked: bool = False  # left/right verified against a known stance (--stance)
     pose_csv: Path | None = None
     signals_csv: Path | None = None
     signals_png: Path | None = None
@@ -544,6 +618,14 @@ def _write_signals_csv(path: Path, res: PoseResult, fps: float) -> None:
                 for s in SIGNALS
             ]
             w.writerow([int(idx), f"{idx / fps:.3f}" if fps > 0 else "", int(res.valid[k]), *vals])
+
+
+def rewrite_pose_csvs(res: PoseResult, fps: float) -> None:
+    """Write ``pose.csv`` / ``signals.csv`` again (after :func:`apply_known_stance`)."""
+    if res.pose_csv is not None:
+        _write_pose_csv(res.pose_csv, res)
+    if res.signals_csv is not None:
+        _write_signals_csv(res.signals_csv, res, fps)
 
 
 def run_pose(

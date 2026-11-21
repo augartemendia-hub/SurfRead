@@ -34,6 +34,11 @@ signals:
 front_foot:
   min_head_offset: 0.12        # |nose - ears| (in torso lengths) needed for a look-direction vote
   min_votes: 10                # fewer votes → stance "unknown"
+  # --stance given (the owner knows it): the front ankle must lead in the ride direction.
+  min_feet_apart: 0.15         # ankles at least this far apart along x (torso lengths) to vote
+  mirror_share: 0.4            # the model's front ankle leads in at most this share of votes
+                               # → it sees the surfer from the back as if facing the camera:
+                               # left/right are swapped for the whole ride
 
 render:
   video_size_px: 512           # side of the skeleton-on-crop video (pose.mp4)

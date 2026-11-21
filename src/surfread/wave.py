@@ -279,19 +279,36 @@ class WaveResult:
 
 
 def decide_direction(
-    stab_center: FloatArray, box_h: float, foam_side: float, cfg: dict[str, Any]
+    stab_center: FloatArray,
+    box_h: float,
+    foam_side: float,
+    cfg: dict[str, Any],
+    foam_share: float = math.nan,
 ) -> WaveDirection:
     """Wave direction from net stabilised travel, else from the foam side.
 
     ``foam_side`` is the mean signed horizontal offset of nearby foam relative to the
     surfer (+ = foam on the image right). The surfer rides away from the foam.
+    ``foam_share`` is the share of frames with foam on that same side: when it reaches
+    ``direction.foam_overrides_share`` and the net travel says the opposite, the foam
+    wins. In a short clip full of manoeuvres (a cutback travels back towards the foam
+    for seconds) and with a drifting camera estimate, net travel is the weaker cue.
     """
     finite = stab_center[np.isfinite(stab_center).all(axis=1)]
     travel = 0.0
     if len(finite) >= 2:
         travel = float(finite[-1, 0] - finite[0, 0]) / max(box_h, 1e-6)
+    foam_label = (
+        ("right" if foam_side > 0 else "left")
+        if np.isfinite(foam_side) and foam_side != 0
+        else None
+    )
     if abs(travel) >= float(cfg["direction"]["min_travel_box_heights"]):
-        return WaveDirection("right" if travel < 0 else "left", "motion", travel)
+        motion_label = "right" if travel < 0 else "left"
+        sure = float(cfg["direction"]["foam_overrides_share"])
+        if foam_label not in (None, motion_label) and foam_share >= sure:
+            return WaveDirection(foam_label, "foam", travel)
+        return WaveDirection(motion_label, "motion", travel)
     if np.isfinite(foam_side) and foam_side != 0:
         # Foam on the image right → surfer travels image-left → right-hander.
         return WaveDirection("right" if foam_side > 0 else "left", "foam", travel)
@@ -428,7 +445,9 @@ def run_wave(
 
     box_h = float(np.median(main.size[:, 1]))
     fs = foam_side[np.isfinite(foam_side)]
-    direction = decide_direction(stab, box_h, float(fs.mean()) if fs.size else math.nan, cfg)
+    fs_mean = float(fs.mean()) if fs.size else math.nan
+    fs_share = float(np.mean(np.sign(fs) == np.sign(fs_mean))) if fs.size else math.nan
+    direction = decide_direction(stab, box_h, fs_mean, cfg, fs_share)
     res = WaveResult(
         main.frames, lips, horizon, camera, inliers, stab, lip_y, lip_dist, foam_near,
         direction, frontside_backside(direction.label, stance),

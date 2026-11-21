@@ -70,6 +70,8 @@ direction:
   # Camera assumed on the shore looking out to sea: a surfer travelling image-left
   # rides a right-hander (the wave breaks to the surfer's right).
   min_travel_box_heights: 1.0   # net stabilised travel needed to decide from motion
+  foam_overrides_share: 0.65    # foam on one side of the surfer in at least this share of
+                                # frames beats net travel that says the opposite
 
 render:
   video_width_px: 360           # width of wave.mp4

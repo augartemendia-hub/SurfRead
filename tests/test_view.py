@@ -76,3 +76,15 @@ def test_unmeasurable_groups_say_camera_angle(cfg: dict[str, Any]) -> None:
     front = TraitContext(_pose(0.8, 0.9), None, 1.0, "regular", -1.0, 30.0, cfg)
     rec = {t.grupo: t for t in judge_phase(front, Phase(1, "recepcion", 0, N - 1, 15, "t"))}
     assert rec["recepcion"].etiqueta == NO_EVALUABLE and "ángulo" in rec["recepcion"].motivo
+
+
+def test_checked_left_right_trusts_the_shoulders(cfg: dict[str, Any]) -> None:
+    """With --stance the left/right labels are verified: mirrored shoulders are a back
+    view even though the model is sure about the face (it always is)."""
+    from dataclasses import replace
+
+    sl = slice(0, N)
+    back = replace(_pose(0.8, 0.9, mirrored=True), lr_checked=True)
+    assert phase_view(frame_views(back, cfg), sl, cfg) == ESPALDAS
+    front = replace(_pose(0.8, 0.3), lr_checked=True)
+    assert phase_view(frame_views(front, cfg), sl, cfg) == FRENTE

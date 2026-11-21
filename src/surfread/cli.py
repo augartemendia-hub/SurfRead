@@ -24,7 +24,13 @@ from surfread.maneuvers.models import ManeuverModels
 from surfread.maneuvers.rules import LABELS
 from surfread.maneuvers.vlm import make_vlm
 from surfread.phases import run_phases
-from surfread.pose import PoseResult, make_pose_backend, run_pose
+from surfread.pose import (
+    PoseResult,
+    apply_known_stance,
+    make_pose_backend,
+    rewrite_pose_csvs,
+    run_pose,
+)
 from surfread.report import render_report
 from surfread.report.coach_video import render_coach_video
 from surfread.report.gif import write_peak_overlays, write_ride_gif
@@ -122,6 +128,14 @@ def build_parser() -> argparse.ArgumentParser:
         "config/coach.yaml, rules).",
     )
     analyze.add_argument(
+        "--stance",
+        choices=["auto", "regular", "goofy"],
+        default="auto",
+        help="The surfer's stance if you know it (regular = left foot forward). Fixes "
+        "frontside/backside and undoes the pose model's left/right mirror when the surfer "
+        "is seen from the back (default: auto, estimated from the pose).",
+    )
+    analyze.add_argument(
         "--mode",
         choices=["ride", "clip"],
         default="ride",
@@ -181,6 +195,7 @@ def cmd_analyze(
     board: str | None = None,
     wave_sam: str | None = None,
     traits: str | None = None,
+    stance: str = "auto",
 ) -> int:
     """Run the analysis pipeline on ``video`` and write the report to ``out``."""
     if maneuver is not None and mode != "clip":
@@ -236,8 +251,17 @@ def cmd_analyze(
     if tracking.main is not None:
         if pose_backend is not None:
             pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
-        stance = pose_result.stance.label if pose_result is not None else None
-        wave_result = run_wave(info, out, wave_cfg, tracking.main, stance, wave_seg)
+        known = stance if stance in ("regular", "goofy") else None
+        est = pose_result.stance.label if pose_result is not None else None
+        wave_result = run_wave(info, out, wave_cfg, tracking.main, known or est, wave_seg)
+        if known is not None and pose_result is not None:
+            pose_result, mirrored = apply_known_stance(
+                pose_result, known, wave_result.direction.label, pose_cfg
+            )
+            if mirrored:
+                rewrite_pose_csvs(pose_result, info.fps or 25.0)
+                print("note: pose seen from the back, left/right swapped (--stance)",
+                      file=sys.stderr)  # fmt: skip
         board_result: BoardResult | None = None
         board_sig = None
         if board_seg is not None:
@@ -348,6 +372,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.board,
             args.wave_sam,
             args.traits,
+            args.stance,
         )
     return 1  # pragma: no cover
 

@@ -95,6 +95,12 @@ def test_decide_direction(cfg: dict[str, object]) -> None:
     still = np.column_stack([np.full(20, 300.0), np.full(20, 300.0)])
     assert decide_direction(still, 50, -1.0, cfg).label == "left"  # foam on the left
     assert decide_direction(still, 50, np.nan, cfg).label == "unknown"
+    # A clip full of manoeuvres: net travel says left-hander, but foam sits on the image right
+    # (→ the surfer rides image-left, a right-hander) in 75 % of frames: foam wins.
+    assert decide_direction(left_travel * -1, 50, 0.35, cfg, 0.75) == WaveDirection(
+        "right", "foam", 8.0
+    )
+    assert decide_direction(left_travel * -1, 50, 0.35, cfg, 0.55).source == "motion"
 
 
 def test_run_wave_on_panning_clip(tmp_path: Path, cfg: dict[str, object]) -> None:

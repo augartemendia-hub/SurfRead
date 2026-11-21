@@ -24,7 +24,7 @@ ALLOWED = {
     "brazo_delantero_alto", "brazo_delantero_eje", "brazo_trasero_atras",
     "peso_fuera_de_curva", "cadera_dentro_de_curva", "mirada_tarde", "bombeo_largo",
     "giro_cortado", "recepcion_completada", "tabla_cruzada_final", "aterriza_centrado",
-    "aterriza_atras", "cutback_con_rebote", NO_EVALUABLE,
+    "aterriza_atras", "cutback_con_rebote", "giro_con_potencia", "giro_sin_agua", NO_EVALUABLE,
 }  # fmt: skip
 
 

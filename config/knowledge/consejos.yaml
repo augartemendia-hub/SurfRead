@@ -24,7 +24,8 @@
 #   rotacion_conjunta, peso_fuera_de_curva, cadera_dentro_de_curva, mirada_tarde,
 #   recepcion_compacta, piernas_rectas_en_recepcion, bombeo_largo, giro_cortado,
 #   recepcion_completada (R3: recepción no visible, de pie antes y después),
-#   tabla_cruzada_final, aterriza_centrado, aterriza_atras, cutback_con_rebote (R2: tabla).
+#   tabla_cruzada_final, aterriza_centrado, aterriza_atras, cutback_con_rebote (R2: tabla),
+#   giro_con_potencia, giro_sin_agua (R6: velocidad y agua).
 # =============================================================================
 
 version: 1
@@ -56,6 +57,15 @@ comun:
     has_hecho: "Llevas la tabla hasta la espuma y rebotas en ella."
     deberia: "Es el cierre completo del cutback: vuelves a la pared con velocidad."
     bien: "Buen rebote en la espuma"
+  giro_con_potencia:
+    has_hecho: ["Entras rápido y la tabla lanza agua en el giro.", "Giras con velocidad y mueves mucha agua."]
+    deberia: "Es la señal de que el canto trabaja y el giro tiene fuerza."
+    bien: "Giras con velocidad y mueves agua"
+  giro_sin_agua:
+    has_hecho: ["La tabla apenas levanta agua en el giro.", "Giras sin mover agua."]
+    deberia: "Un giro con fuerza hunde el canto y empuja agua con la cola."
+    consejo: ["Carga el peso en el canto durante todo el giro.", "Llega con más velocidad y aprieta el canto hasta el final del giro."]
+    ejercicio: "En la pared, busca que salga un abanico de agua de la cola en cada giro."
   piernas_rectas_en_recepcion:
     has_hecho: ["Llegas abajo con las piernas casi estiradas.", "Recibes con las rodillas bloqueadas."]
     deberia: "Hay que recibir con tobillos, rodillas y cadera flexionados a la vez, como un muelle."

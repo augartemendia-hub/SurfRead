@@ -19,6 +19,7 @@ giro                      giro_cortado
 tabla_direccion           tabla_cruzada_final                          (R2, needs board)
 tabla_centro              aterriza_centrado · aterriza_atras           (R2, needs board)
 tabla_espuma              cutback_con_rebote                           (R2, needs board)
+potencia                  giro_con_potencia · giro_sin_agua            (R6, speed + spray)
 ========================  ==========================================================
 
 The board groups (R2) use the SAM 2 board mask (:mod:`surfread.board`); without it they
@@ -85,6 +86,8 @@ class TraitContext:
     fase: str = ""  # phase being judged
     board: BoardResult | None = None  # R2, aligned with ``pose.frames``
     board_sig: dict[str, FloatArray] | None = None  # R2 :func:`surfread.board.board_signals`
+    power_sig: dict[str, FloatArray] | None = None  # R6 coach.outcome.power_signals
+    phase_start: int = 0  # ride frame where the judged phase starts (R6 water baseline)
 
     @property
     def start(self) -> int:
@@ -542,6 +545,37 @@ def judge_tabla_espuma(ctx: TraitContext, sl: slice) -> Trait:
     return Trait("tabla_espuma", "", 0.0, "sin contacto con la espuma", m)
 
 
+def judge_potencia(ctx: TraitContext, sl: slice) -> Trait:
+    """Speed through the turn and new water thrown around the board (spray), over the
+    whole turn (previous → next phase keyframe): both high = power; almost no new water on
+    an open face (little foam before the turn) = a turn that does not move water."""
+    g = ctx.cfg["traits"]["groups"]["potencia"]
+    if ctx.power_sig is None:
+        return Trait("potencia", "", 0.0, "sin señales de potencia")
+    vel = ctx.power_sig["velocidad"][sl]
+    agua = ctx.power_sig["agua"]
+    pre = max(1, round(float(g["baseline_s"]) * ctx.fps))
+    b0 = max(0, ctx.phase_start - pre)
+    base = agua[b0 : max(b0 + 1, ctx.phase_start)]
+    win = agua[sl]
+    okv, okw, okb = np.isfinite(vel), np.isfinite(win), np.isfinite(base)
+    if okv.sum() < int(g["min_frames"]) or okw.sum() < int(g["min_frames"]) or not okb.any():
+        return Trait("potencia", "", 0.0, "potencia no medible")
+    speed = float(np.median(vel[okv]))
+    spray = float(np.max(win[okw]) - np.median(base[okb]))
+    m = {"velocidad": round(speed, 2), "agua_nueva": round(spray, 2)}
+    cov = float(min(okv.mean(), okw.mean()))
+    if speed >= float(g["fast"]) and spray >= float(g["spray"]):
+        clar = min(_clarity(speed, float(g["fast"]), float(g["fast_span"])),
+                   _clarity(spray, float(g["spray"]), float(g["spray_span"])))  # fmt: skip
+        return Trait("potencia", "giro_con_potencia", _conf(cov, clar, float(g["max_conf"])),
+                     medidas=m)  # fmt: skip
+    if spray <= float(g["dry"]) and float(np.median(base[okb])) <= float(g["max_base"]):
+        return _tag("potencia", "giro_sin_agua", cov, spray, float(g["dry"]),
+                    float(g["spray_span"]), g["max_conf"], m)  # fmt: skip
+    return Trait("potencia", "", 0.0, "potencia normal", m)
+
+
 JUDGES = {
     "compresion": judge_compresion,
     "recepcion": judge_recepcion,
@@ -554,6 +588,7 @@ JUDGES = {
     "tabla_direccion": judge_tabla_direccion,
     "tabla_centro": judge_tabla_centro,
     "tabla_espuma": judge_tabla_espuma,
+    "potencia": judge_potencia,
 }
 
 
@@ -567,6 +602,7 @@ def judge_phase(
     tc = ctx.cfg["traits"]
     groups: list[str] = list(tc["phase_groups"].get(phase.nombre, []))
     ctx.fase = phase.nombre
+    ctx.phase_start = max(0, phase.start - ctx.start)
     half = max(1, round(float(tc["window_s"]) * ctx.fps))
     k = phase.keyframe - ctx.start
     lo = max(phase.start - ctx.start, k - half)
@@ -579,6 +615,8 @@ def judge_phase(
     for grp in groups:
         if grp == "giro":
             t = judge_giro(ctx, turn_sl)
+        elif grp == "potencia":
+            t = judge_potencia(ctx, turn_sl)
         elif grp == "bombeo":
             ctx.n_pumps = float(phase.extra.get("bombeos", 0.0))
             t = judge_bombeo(ctx, sl)
@@ -658,6 +696,7 @@ def run_traits(
     norms: dict[str, Any] | None = None,
     board: BoardResult | None = None,
     board_sig: dict[str, FloatArray] | None = None,
+    power_sig: dict[str, FloatArray] | None = None,
 ) -> TraitsResult:
     """Judge every phase of every sequence and write ``traits.json``.
 
@@ -680,6 +719,7 @@ def run_traits(
             norms=norms,
             board=board,
             board_sig=board_sig,
+            power_sig=power_sig,
         )
         for s in phases.sequences:
             ctx.maniobra = s.maniobra

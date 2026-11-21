@@ -209,6 +209,16 @@ etiquetas:
     deteccion: "Proporción de espuma alrededor de la máscara de la tabla en la transición."
     umbral: coach.yaml#tabla_espuma.contact
     fiabilidad_2d: media
+  giro_con_potencia:
+    descripcion: "Giro con velocidad que levanta agua (spray): el canto trabaja."
+    deteccion: "Velocidad del surfista (cámara compensada, alturas de cuerpo/s) y espuma nueva alrededor de la tabla (R2) respecto a antes del giro."
+    umbral: coach.yaml#potencia.fast
+    fiabilidad_2d: baja
+  giro_sin_agua:
+    descripcion: "Giro que apenas mueve agua: el canto no se hunde."
+    deteccion: "Casi sin espuma nueva alrededor de la tabla durante el giro."
+    umbral: coach.yaml#potencia.dry
+    fiabilidad_2d: baja
   tobillo_delantero_flexionado:
     descripcion: "Tobillo delantero en dorsiflexión al aterrizar (rodilla por delante del pie)."
     deteccion: "Ángulo tibia–pie delantero (rodilla–tobillo–big_toe/heel) cerrado en el contacto."

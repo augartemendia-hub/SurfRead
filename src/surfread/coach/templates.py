@@ -47,6 +47,7 @@ def user_texts(analysis: dict[str, Any]) -> list[str]:
         out += [str(f[k]) for k in TEXT_FIELDS if k in f]
         out += [str(d["etiqueta"]) for d in f.get("dibujar", []) if "etiqueta" in d]
     r = analysis.get("resumen", {})
+    out += [str(r["resultado_texto"])] if "resultado_texto" in r else []
     out += [str(x) for x in r.get("lo_que_haces_bien", [])]
     out += [str(r[k]) for k in ("clave_para_mejorar", "ejercicio_proxima_sesion") if k in r]
     return out
@@ -203,6 +204,62 @@ def template_analyses(
 ) -> list[dict[str, Any]]:
     """Template analysis for every sequence."""
     return [sequence_analysis(s, traits, side, cfg) for s in phases.sequences]
+
+
+def outcome_text(resultado: str, fase: str, cfg: dict[str, Any]) -> str:
+    """User text of an outcome (R6), e.g. "Caída en la recepción"."""
+    tc = cfg["templates"]
+    art = dict(tc.get("fase_articulo") or {}).get(fase) or f"la {fase.replace('_', ' ')}"
+    return str(tc["resultado"][resultado]).format(fase=art)
+
+
+def _phase_strengths(
+    seq: Sequence, fase: str, traits: TraitsResult | None, side: str | None, cfg: dict[str, Any]
+) -> set[str]:
+    """The "bien" texts of the tags of phase ``fase`` of ``seq`` (any variant)."""
+    out: set[str] = set()
+    if traits is None:
+        return out
+    for p in seq.phases:
+        if p.nombre != fase:
+            continue
+        for t in traits.by_phase.get((seq.index, p.numero), []):
+            for k in range(8):  # every deterministic variant of the text
+                txt = resolve_tag(t.etiqueta, p.nombre, seq.maniobra, side, cfg, k).get("bien")
+                if txt:
+                    out.add(str(txt))
+    return out
+
+
+def apply_outcomes(
+    analyses: list[dict[str, Any]],
+    phases: PhaseResult,
+    outcomes: dict[int, Any],
+    cfg: dict[str, Any],
+    traits: TraitsResult | None = None,
+    side: str | None = None,
+) -> None:
+    """R6: put each sequence's outcome first in its summary (in place, any source).
+
+    After a fall, strengths that claim the manoeuvre was completed, and those that come
+    from the phase where the surfer falls (``traits``), are dropped."""
+    tc = cfg["templates"]
+    for seq, a in zip(phases.sequences, analyses, strict=True):
+        out = outcomes.get(seq.index)
+        if out is None:
+            continue
+        r = a.setdefault("resumen", {})
+        texto = outcome_text(out.resultado, out.fase, cfg)
+        rest = {k: v for k, v in r.items() if k not in ("resultado", "resultado_texto")}
+        if out.resultado == "caida":
+            drop = _phase_strengths(seq, out.fase, traits, side, cfg)
+            good = [
+                g for g in rest.get("lo_que_haces_bien", [])
+                if "ompleta" not in str(g) and str(g) not in drop
+            ]  # fmt: skip
+            rest["lo_que_haces_bien"] = good or [str(tc["default_strength_caida"])]
+        a["resumen"] = {"resultado": out.resultado, "resultado_texto": texto, **rest}
+        validate(a)
 
 
 def write_coach_json(

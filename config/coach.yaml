@@ -68,13 +68,13 @@ traits:
   phase_groups:
     bombeo: [bombeo]
     compresion: [compresion, brazo_delantero]
-    bottom_turn: [peso, brazo_delantero]
-    arco_en_la_base: [peso, brazo_delantero]
+    bottom_turn: [peso, brazo_delantero, potencia]
+    arco_en_la_base: [peso, brazo_delantero, potencia]
     subida_al_labio: [brazo_delantero]
     orientacion_al_labio: [brazo_delantero]
     salida_del_bottom: [peso]
-    giro: [rotacion, brazo_trasero, mirada, giro, peso]
-    rotacion: [rotacion, brazo_trasero, mirada, peso]
+    giro: [rotacion, brazo_trasero, mirada, giro, peso, potencia]
+    rotacion: [rotacion, brazo_trasero, mirada, peso, potencia]
     finalizacion: [recepcion, tabla_direccion, tabla_centro]
     transicion: [recepcion, tabla_espuma, tabla_centro]
     recepcion: [recepcion, tabla_direccion, tabla_centro]
@@ -120,6 +120,19 @@ traits:
       span: 0.3
       min_frames: 2
       max_conf: 0.6
+    # R6 – power: speed through the turn (camera-compensated, box heights/s) and new water
+    # thrown around the board (R2 foam contact; else M3 foam around the surfer) vs. the
+    # baseline just before the phase. Qualitative only: no numbers reach the user.
+    potencia:
+      fast: 2.0             # median speed ≥ (own footage: median 1.4-1.5, top decile 2.8) …
+      fast_span: 1.0
+      spray: 0.2            # … and new water ≥ → giro_con_potencia
+      spray_span: 0.2
+      dry: 0.03             # new water ≤ → giro_sin_agua …
+      max_base: 0.15        # … only on an open face (foam around the board before the turn ≤)
+      baseline_s: 0.5
+      min_frames: 3
+      max_conf: 0.5
     rotacion:               # change of the shoulder line vs. the hip line across the window
       min_change_deg: 8
       min_line_frac: 0.2    # line shorter than this (torso lengths) = side-on, angle undefined
@@ -146,6 +159,20 @@ traits:
       max_conf: 0.6
 
 # Template mode (C4 now, C3 fallback): Spanish texts per tag. NEVER put numbers here.
+# R6 – outcome of each manoeuvre (src/surfread/coach/outcome.py), on the frames right after it.
+outcome:
+  post_s: 0.8               # window after the manoeuvre (its last frames if the ride ends there)
+  min_frames: 4
+  fall_torso_deg: 60        # torso this far from vertical = not standing
+  fall_share: 0.6           # … (or no pose) in this share of the window → caída
+  standing_deg: 35
+  stand_share: 0.6          # standing in this share of the window → completada
+  max_board_gap: 0.6        # feet this far from the board (leg lengths) = separated (R2) …
+  gap_share: 0.5            # … in this share of the frames where both are seen → caída
+  foam_end: 0.3             # track ends inside the window in foam this dense → caída
+  end_s: 0.2                # ride ends with the manoeuvre: its last frames must be mostly not
+                            # standing and the very last one down (≥ fall_torso_deg) or gone
+
 templates:
   min_conf_show: 0.35       # tags below this confidence are not shown
   consejos: config/knowledge/consejos.yaml   # per manoeuvre/phase/side texts; "" = generic tags only
@@ -188,6 +215,14 @@ templates:
       cabeza: No se ve bien la cabeza en este momento, así que no lo juzgo.
   nothing_to_fix:
     explicacion: En esta fase no se ve nada que corregir.
+  # R6 – the summary starts with the outcome of the manoeuvre (coach/outcome.py).
+  resultado:
+    completada: Maniobra completada
+    caida: Caída en {fase}       # {fase} = phase name with its article (fase_articulo)
+    no_se_ve: No se ve cómo termina la maniobra
+  fase_articulo: {recepcion: la recepción, finalizacion: la finalización, transicion: la transición,
+                  giro: el giro, rotacion: la rotación, vuelo: el vuelo, maniobra: la maniobra}
+  default_strength_caida: Te atreves con la maniobra
   default_strength: Completas la maniobra de principio a fin
   default_key: Sigue así y busca llegar con más velocidad a la base para que el giro tenga aún más fuerza.
   default_exercise: Grábate de nuevo desde el mismo sitio para comparar la próxima sesión.
@@ -310,6 +345,19 @@ templates:
       explicacion: Llevas la tabla hasta la espuma y rebotas en ella para volver a la pared.
       dibujar: [{tipo: resaltar_tabla, parte: tabla, color: verde}]
       bien: Cierras el cutback rebotando en la espuma
+    giro_con_potencia:
+      titulo: GIRO CON POTENCIA
+      veredicto: bien
+      explicacion: Entras rápido y la tabla lanza agua durante el giro.
+      dibujar: [{tipo: resaltar_tabla, parte: rail, color: verde}]
+      bien: Giras con velocidad y mueves agua
+    giro_sin_agua:
+      titulo: GIRO SIN AGUA
+      veredicto: mejorable
+      explicacion: La tabla apenas levanta agua en el giro, así que el canto no llega a hundirse.
+      como_mejorar: Carga el peso sobre el canto durante todo el giro para que la tabla empuje agua.
+      dibujar: [{tipo: resaltar_tabla, parte: rail, color: amarillo}]
+      ejercicio: Practica giros en la pared buscando que salga un abanico de agua de la cola.
     giro_cortado:
       titulo: GIRO CORTADO
       veredicto: mejorable

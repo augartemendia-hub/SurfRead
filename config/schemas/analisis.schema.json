@@ -89,6 +89,8 @@
       "required": ["clave_para_mejorar"],
       "additionalProperties": false,
       "properties": {
+        "resultado": { "type": "string", "enum": ["completada", "caida", "no_se_ve"] },
+        "resultado_texto": { "type": "string", "maxLength": 80 },
         "lo_que_haces_bien": { "type": "array", "items": { "type": "string", "maxLength": 150 }, "maxItems": 3 },
         "clave_para_mejorar": { "type": "string", "maxLength": 250 },
         "ejercicio_proxima_sesion": { "type": "string", "maxLength": 200 }

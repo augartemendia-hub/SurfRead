@@ -13,7 +13,8 @@ from dotenv import load_dotenv
 from surfread import __version__
 from surfread.board import BoardResult, board_signals, make_board_segmenter, run_board
 from surfread.coach.analyst import JsonRequester, run_analyst
-from surfread.coach.templates import template_analyses, write_coach_json
+from surfread.coach.outcome import outcomes, power_signals, write_outcomes
+from surfread.coach.templates import apply_outcomes, template_analyses, write_coach_json
 from surfread.coach.traits import run_traits
 from surfread.config import load_config, resolve_repo_path
 from surfread.maneuvers import ManeuverResult, describe_context, ride_signals, run_maneuvers
@@ -253,10 +254,11 @@ def cmd_analyze(
                 if pose_result is not None and not clip
                 else float("nan")
             )
+            power = power_signals(tracking.main, wave_result, board_sig, info.fps or 25.0)
             traits_result = run_traits(
                 out, coach_cfg, phase_result, pose_result, phase_result.signals, base_hip,
                 ride_signals(info, tracking.main, wave_result, pose_result).travel_sign,
-                info.fps or 25.0, norms, board_result, board_sig,
+                info.fps or 25.0, norms, board_result, board_sig, power,
             )  # fmt: skip
             templates = template_analyses(phase_result, traits_result, wave_result.side, coach_cfg)
             client = (
@@ -272,6 +274,12 @@ def cmd_analyze(
                 print(f"coach: {note}", file=sys.stderr)
             if analyst.n_review:
                 print(f"{analyst.n_review} coach phase(s) need review: {queue}", file=sys.stderr)
+            ends = outcomes(phase_result, pose_result, tracking.main, wave_result, board_result,
+                            info.fps or 25.0, coach_cfg)  # fmt: skip
+            write_outcomes(out / "outcome.json", ends)
+            apply_outcomes(
+                analyst.analyses, phase_result, ends, coach_cfg, traits_result, wave_result.side
+            )
             write_coach_json(
                 out / "coach.json", phase_result, analyst.analyses, analyst.sources,
                 analyst.usage, analyst.notes,

@@ -550,6 +550,13 @@ def end_card(img: Frame, title: str, analysis: dict[str, Any]) -> Frame:
     head = font(int(0.038 * s))
     lh = int(0.034 * s * 1.4)
     blocks: list[tuple[str, tuple[int, int, int], list[str]]] = []
+    if r.get("resultado_texto"):  # R6: the outcome comes first
+        col = {"completada": RGB["verde"], "caida": RGB["rojo"]}.get(
+            str(r.get("resultado")), (200, 200, 200)
+        )
+        blocks.append(
+            ("RESULTADO", col, wrap(clean_text(str(r["resultado_texto"])), body, width, 2))
+        )
     good = [f"✓ {clean_text(str(x))}" for x in r.get("lo_que_haces_bien", [])]
     if good:
         blocks.append(

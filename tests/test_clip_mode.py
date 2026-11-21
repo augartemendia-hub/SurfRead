@@ -91,6 +91,31 @@ def test_clip_reversal_is_a_cutback(rules: dict[str, Any]) -> None:
     assert detect_reversal(sig(np.full(n, np.nan), back_first), [], rules) is None
 
 
+def test_clip_reversal_replaces_a_top_turn(rules: dict[str, Any]) -> None:
+    """A top turn seen by the lip zig-zag, but the surfer then travels back for long:
+    the sustained horizontal reversal is the cutback (R5)."""
+    n = 90
+    x = np.concatenate([np.linspace(0, 4, 40), np.linspace(4, 2.5, 30), np.linspace(2.5, 3, 20)])
+    s = sig(np.full(n, np.nan), x)
+    top = Maneuver("top_turn", "top", 35, 45, 55)
+    assert detect_reversal(s, [top], rules) is not None
+    rules["clip"]["reversal_overrides"] = []
+    assert detect_reversal(s, [top], rules) is None
+
+
+def test_sam_overrides_only_for_sam_waves(rules: dict[str, Any]) -> None:
+    from types import SimpleNamespace
+
+    from surfread.maneuvers import rules_for_wave
+
+    colour = rules_for_wave(rules, SimpleNamespace(sam_share=None))  # type: ignore[arg-type]
+    assert colour is rules
+    sam = rules_for_wave(rules, SimpleNamespace(sam_share={"face": 1.0}))  # type: ignore[arg-type]
+    assert sam["cutback"]["max_foam"] == rules["sam_overrides"]["cutback"]["max_foam"]
+    assert sam["cutback"]["min_reverse_s"] == rules["cutback"]["min_reverse_s"]
+    assert rules["cutback"]["max_foam"] != sam["cutback"]["max_foam"]  # original untouched
+
+
 def test_clip_fade_needs_a_takeoff(rules: dict[str, Any]) -> None:
     n = 90
     x = np.concatenate([np.linspace(0, -1.5, 40), np.linspace(-1.5, 3, 50)])

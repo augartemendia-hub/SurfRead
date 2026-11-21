@@ -46,6 +46,17 @@ class ManeuverResult:
     counts: dict[str, int] = field(default_factory=dict)
 
 
+def rules_for_wave(cfg: dict[str, Any], wave: WaveResult) -> dict[str, Any]:
+    """The rule thresholds for this wave: ``sam_overrides`` applied when its masks came
+    from SAM 2 (R5), the config as is otherwise."""
+    if wave.sam_share is None or not cfg.get("sam_overrides"):
+        return cfg
+    out = {k: dict(v) if isinstance(v, dict) else v for k, v in cfg.items()}
+    for section, values in cfg["sam_overrides"].items():
+        out[section] = {**out.get(section, {}), **values}
+    return out
+
+
 def ride_signals(
     info: VideoInfo, main: MainTrack, wave: WaveResult, pose: PoseResult | None
 ) -> RideSignals:
@@ -118,6 +129,7 @@ def run_maneuvers(
 
     ``clip``: the whole clip is one manoeuvre (R1); ``forced`` sets its type; ``models``
     (R4, clip mode) lets a learned classifier label it."""
+    rules_cfg = rules_for_wave(rules_cfg, wave)
     sig = ride_signals(info, main, wave, pose)
     rule_items = label_ride(sig, rules_cfg, clip)
     if clip:

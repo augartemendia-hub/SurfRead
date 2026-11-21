@@ -9,8 +9,10 @@ wrong: grey or shaded faces, foam in shadow, holes.
   distance-transform peaks of its heuristic mask, ``neg_points`` negative points at the
   peaks of the other one, plus a negative point on the surfer.
 - **Checks** (per object, every processed frame): enough area, it still covers most of
-  the heuristic mask (``min_cover``), and it does not swallow the other heuristic mask
-  (``max_conflict``). Failing ``lost_frames`` processed frames in a row → re-prompt that
+  the heuristic mask (``min_cover``), it does not swallow the other heuristic mask
+  (``max_conflict``) and, for the face, not the open sea behind the lip (``max_behind``;
+  that sea also gets ``behind_points`` negative points), which would put the lip at the
+  top of the image. Failing ``lost_frames`` processed frames in a row → re-prompt that
   object from the heuristic. Until it passes again the heuristic mask is used.
 - ``stride``: SAM runs on one frame in N; frames in between reuse the last SAM masks.
 - ``chunk_frames``: the session restarts (re-prompted) to bound memory on long rides.
@@ -66,6 +68,16 @@ def peaks(mask: BoolArray, n: int, min_dist_frac: float = 0.15) -> list[tuple[fl
     return out
 
 
+def behind_lip(face: BoolArray, foam: BoolArray, margin_px: int) -> BoolArray:
+    """Open sea behind the wave: above the colour face's top edge (more than
+    ``margin_px``) in the columns where that edge is known, minus the foam."""
+    has = np.asarray(face.any(axis=0), dtype=bool)
+    top = np.asarray(np.argmax(face, axis=0), dtype=np.int64)
+    rows = np.arange(face.shape[0])[:, None]
+    out = has[None, :] & (rows < (top - margin_px)[None, :])
+    return np.asarray(out & ~foam)
+
+
 def _resize(mask: BoolArray, w: int, h: int) -> BoolArray:
     return np.asarray(
         cv2.resize(mask.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
@@ -102,6 +114,8 @@ class SamWave:
                 continue
             pos = peaks(heur[o], int(self.c["points"]))
             neg = peaks(heur[other], int(self.c["neg_points"]))
+            if o == FACE:  # keep the sea behind the lip out of the face
+                neg += peaks(self._behind(heur), int(self.c["behind_points"]))
             if surfer is not None:
                 neg.append(surfer)
             out[o] = Prompt([(x * scale, y * scale) for x, y in pos],
@@ -116,7 +130,15 @@ class SamWave:
         if h.sum() > 0 and float((m & h).sum()) / float(h.sum()) < float(self.c["min_cover"]):
             return False
         other = heur[FOAM if o == FACE else FACE]
-        return float((m & other).sum()) / float(m.sum()) <= float(self.c["max_conflict"])
+        if float((m & other).sum()) / float(m.sum()) > float(self.c["max_conflict"]):
+            return False
+        if o == FACE:
+            behind = float((m & self._behind(heur)).sum()) / float(m.sum())
+            return behind <= float(self.c["max_behind"])
+        return True
+
+    def _behind(self, heur: dict[int, BoolArray]) -> BoolArray:
+        return behind_lip(heur[FACE], heur[FOAM], int(self.c["behind_margin_px"]))
 
     def segment(
         self,

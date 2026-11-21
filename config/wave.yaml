@@ -20,8 +20,9 @@ face:                           # the unbroken wave face: green/teal, saturated
 # them through the ride (grey/shaded faces, foam in shadow). The colour masks stay as the
 # prompts and the fallback. Off, or without the `video` extra → colour only.
 # Off by default: on HF test (R5) the masks look better but labelling does not improve
-# (fusion 91 → 91 %, pose model 86 → 87 %) and the rules drop 19 → 15 % (cutback 53 → 36 %)
-# because their foam thresholds were tuned on the colour masks. Turn on with --wave-sam on.
+# (fusion 91 → 91 %, pose model 86 → 87 %; rules 19 → 18 % with the SAM foam thresholds of
+# config/rules.yaml `sam_overrides`) and the analysis takes about 2.5x longer.
+# Turn on with --wave-sam on.
 sam:
   enabled: false
   sam_width_px: 1024           # frames are resized to this width for SAM
@@ -31,6 +32,9 @@ sam:
   min_area_frac: 0.02          # an object (and its colour mask, to prompt) needs this share
   min_cover: 0.3               # SAM mask must cover this share of its colour mask …
   max_conflict: 0.3            # … and at most this share of it may be the other colour mask
+  behind_points: 2             # face: negative points in the sea behind the colour lip …
+  max_behind: 0.05             # … and at most this share of the SAM face may lie there
+  behind_margin_px: 4          # (work pixels above the colour face's top edge)
   lost_frames: 2               # failing that this many processed frames → re-prompt
   chunk_frames: 150            # restart the session every N processed frames (memory)
 

@@ -124,4 +124,18 @@ clip:                           # R1 clip mode: the whole clip is one manoeuvre
              roundhouse_cutback, cutback, carve, bottom_turn, fade, bombeo, turn, caida]
   fallback: other               # nothing recognised
   end_swing: 0.15               # the clip ends mid-turn: a last retrace this big closes it
+  reversal_overrides: [top_turn, snap]  # a sustained horizontal reversal (cutback) replaces
+                                # these lip turns: their window is too short to see it
   min_forward_before_s: 0.3     # horizontal-reversal cutback: with-the-wave travel needed before
+
+# R5 – thresholds used instead of the ones above when the wave masks come from SAM 2
+# (config/wave.yaml `sam`, --wave-sam on). SAM marks whole foam regions, so foam shares sit
+# on another scale (the lip does not: same scale as colour, r = 0.94). Values = the colour
+# thresholds mapped by quantile matching of the same frames (HF test, no labels used).
+# HF test (broad): colour 19 % · SAM with the colour thresholds 17 % · SAM with these 18 %.
+sam_overrides:
+  cutback: {max_foam: 0.2}
+  floater: {min_foam: 0.48}
+  tube: {min_foam: 0.48}
+  closeout: {min_foam_end: 0.58}
+  roundhouse: {min_foam_end: 0.48}

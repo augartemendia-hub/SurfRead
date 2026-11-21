@@ -751,6 +751,10 @@ def label_ride(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> lis
     if clip and to is None:  # after a take-off, reverse travel is the fade
         rv = detect_reversal(sig, turns, cfg)
         if rv is not None:
+            # A sustained reversal is the cutback even where the lip zig-zag saw a turn
+            # at the top (its own window is too short to see the reverse travel).
+            over = set(cfg["clip"].get("reversal_overrides", []))
+            out = [m for m in out if not (m.label in over and _overlaps(m, rv))]
             out.append(rv)
     out += detect_pumping(sig, turns, cfg)
     out += detect_tubes(sig, cfg)
@@ -761,6 +765,10 @@ def label_ride(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> lis
     return out
 
 
+def _overlaps(a: Maneuver, b: Maneuver) -> bool:
+    return a.start <= b.end and a.end >= b.start
+
+
 def detect_reversal(
     sig: RideSignals, turns: list[Maneuver], cfg: dict[str, Any]
 ) -> Maneuver | None:
@@ -768,8 +776,8 @@ def detect_reversal(
 
     Short clips often lack a usable lip (close framing, no horizon), so the vertical
     zig-zag finds no turn. If the surfer first travels with the wave and then back
-    against it for ``cutback.min_reverse_s`` (and no turn already covers it), that is
-    a cutback."""
+    against it for ``cutback.min_reverse_s`` (and no turn already covers it, except the
+    ``clip.reversal_overrides`` turns at the top, which it replaces), that is a cutback."""
     c, cc = cfg["cutback"], cfg["clip"]
     fps = sig.fps if sig.fps > 0 else 1.0
     along, _up = wave_velocities(sig, cfg)
@@ -787,7 +795,8 @@ def detect_reversal(
             j += 1
         if j - k >= need and int(fwd[:k].sum()) >= before:
             lo, hi = k, j - 1
-            if any(m.start <= sig.frames[hi] and m.end >= sig.frames[lo] and m.label != "turn"
+            over = {"turn", *cfg["clip"].get("reversal_overrides", [])}
+            if any(m.start <= sig.frames[hi] and m.end >= sig.frames[lo] and m.label not in over
                    for m in turns):  # fmt: skip
                 return None
             dur = (hi - lo + 1) / fps

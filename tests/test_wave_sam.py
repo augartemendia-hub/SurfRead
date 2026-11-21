@@ -58,7 +58,7 @@ def cfg() -> dict[str, Any]:
 def _heur() -> tuple[np.ndarray, np.ndarray]:
     """Colour masks: only parts of the regions (a shaded face is missed by colour)."""
     face = np.zeros((H, W), bool)
-    face[45:, :60] = True
+    face[32:, :60] = True
     foam = np.zeros((H, W), bool)
     foam[5:25, 70:110] = True
     return face, foam
@@ -88,7 +88,7 @@ def test_sam_grows_the_colour_masks(cfg: dict[str, Any]) -> None:
     assert set(p) == {FACE, FOAM}
     # Prompts are in SAM pixels (2x work size), with the surfer as a negative point.
     assert (120.0, 60.0) in p[FACE].neg
-    assert all(y >= 45 * 2 for _x, y in p[FACE].pos)
+    assert all(y >= 32 * 2 for _x, y in p[FACE].pos)
     assert sw.share_used() == {"face": 1.0, "foam": 1.0}
 
 
@@ -123,3 +123,17 @@ def test_no_colour_mask_no_sam(cfg: dict[str, Any]) -> None:
     empty = np.zeros((H, W), bool)
     face, foam = sw.segment(_frame(), empty, empty, 0)
     assert not face.any() and not foam.any() and fake.n == 0
+
+
+def test_face_spilling_behind_the_lip_is_rejected(cfg: dict[str, Any]) -> None:
+    """SAM merging the face with the open sea behind it would put the lip at the top."""
+    from surfread.wave_sam import behind_lip
+
+    hf, hw = _heur()
+    behind = behind_lip(hf, hw, 4)
+    assert behind[:28, :60].all() and not behind[30:].any()
+    sw = SamWave(FakeSam(), cfg)
+    spill = hf.copy()
+    spill[:, :60] = True
+    assert not sw._good(FACE, spill, {FACE: hf, FOAM: hw})
+    assert sw._good(FACE, hf, {FACE: hf, FOAM: hw})

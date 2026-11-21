@@ -22,6 +22,10 @@ tabla_espuma              cutback_con_rebote                           (R2, need
 potencia                  giro_con_potencia · giro_sin_agua            (R6, speed + spray)
 ========================  ==========================================================
 
+R7: the camera view of each phase (:mod:`surfread.coach.view`) decides which groups can
+be measured in 2-D (``vista.medible``); the others yield ``no_evaluable`` with the
+reason "ángulo de cámara" instead of a wrong judgement.
+
 The board groups (R2) use the SAM 2 board mask (:mod:`surfread.board`); without it they
 yield nothing at all, so a run without board segmentation reads as before.
 
@@ -49,6 +53,7 @@ import numpy as np
 import numpy.typing as npt
 
 from surfread.board import BoardResult
+from surfread.coach.view import frame_views, measurable, phase_view
 from surfread.phases import Phase, PhaseResult, PhaseSignals
 from surfread.pose import CORE, KP, PoseResult
 
@@ -88,6 +93,8 @@ class TraitContext:
     board_sig: dict[str, FloatArray] | None = None  # R2 :func:`surfread.board.board_signals`
     power_sig: dict[str, FloatArray] | None = None  # R6 coach.outcome.power_signals
     phase_start: int = 0  # ride frame where the judged phase starts (R6 water baseline)
+    views: npt.NDArray[np.str_] | None = None  # R7 per-frame camera view (coach.view)
+    vista: str = "desconocida"  # R7 view of the phase being judged
 
     @property
     def start(self) -> int:
@@ -611,8 +618,15 @@ def judge_phase(
     turn_lo = (prev.keyframe if prev is not None else phase.start) - ctx.start
     turn_hi = (nxt.keyframe if nxt is not None else phase.end) - ctx.start
     turn_sl = slice(max(0, turn_lo), turn_hi + 1)
+    if "vista" in ctx.cfg:
+        if ctx.views is None:
+            ctx.views = frame_views(ctx.pose, ctx.cfg)
+        ctx.vista = phase_view(ctx.views, sl, ctx.cfg)
     out: list[Trait] = []
     for grp in groups:
+        if "vista" in ctx.cfg and not measurable(grp, ctx.vista, ctx.cfg):
+            out.append(_not_eval(grp, f"ángulo de cámara: de {ctx.vista}"))
+            continue
         if grp == "giro":
             t = judge_giro(ctx, turn_sl)
         elif grp == "potencia":
@@ -622,7 +636,7 @@ def judge_phase(
             t = judge_bombeo(ctx, sl)
         else:
             t = JUDGES[grp](ctx, sl)
-        if grp == "recepcion" and t.etiqueta == NO_EVALUABLE:
+        if grp == "recepcion" and t.etiqueta == NO_EVALUABLE and "ángulo" not in t.motivo:
             t = infer_landing(ctx, sl) or t
         if t.etiqueta:
             out.append(_interp_discount(ctx, sl, t))
@@ -681,6 +695,7 @@ class TraitsResult:
     """Traits per sequence and phase (C2 output)."""
 
     by_phase: dict[tuple[int, int], list[Trait]]  # (sequence index, phase number) → traits
+    views: dict[tuple[int, int], str] = field(default_factory=dict)  # R7 camera view per phase
     json_path: Path | None = None
 
 
@@ -702,6 +717,7 @@ def run_traits(
 
     ``baseline_hip`` NaN (clip mode) → compression is judged against ``norms``."""
     by_phase: dict[tuple[int, int], list[Trait]] = {}
+    views: dict[tuple[int, int], str] = {}
     if pose is None:
         for s in phases.sequences:
             for p in s.phases:
@@ -727,7 +743,8 @@ def run_traits(
                 prev = s.phases[i - 1] if i > 0 else None
                 nxt = s.phases[i + 1] if i + 1 < len(s.phases) else None
                 by_phase[(s.index, p.numero)] = judge_phase(ctx, p, prev, nxt)
-    res = TraitsResult(by_phase)
+                views[(s.index, p.numero)] = ctx.vista
+    res = TraitsResult(by_phase, views)
     res.json_path = out_dir / "traits.json"
     payload = json.dumps(traits_dict(res, phases), indent=2, ensure_ascii=False)
     res.json_path.write_text(payload, encoding="utf-8")
@@ -746,6 +763,7 @@ def traits_dict(res: TraitsResult, phases: PhaseResult) -> dict[str, Any]:
                         "numero": p.numero,
                         "nombre": p.nombre,
                         "keyframe": p.keyframe,
+                        "vista": res.views.get((s.index, p.numero), "desconocida"),
                         "etiquetas": [
                             {
                                 "grupo": t.grupo,

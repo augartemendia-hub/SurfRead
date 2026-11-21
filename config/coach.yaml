@@ -158,6 +158,25 @@ traits:
       short_deg: 90         # < → giro_cortado
       max_conf: 0.6
 
+# R7 – camera view of the surfer per phase (src/surfread/coach/view.py) and which trait
+# groups can be measured in 2-D from each view. Groups not listed are always measured
+# (trajectory, board, speed); an undecided view (three-quarter, few frames) never blocks.
+vista:
+  side_max: 0.35            # shoulder+hip width ≤ this (torso lengths) → lado
+  front_min: 0.5            # ≥ this → frente or espaldas, by the face:
+  front_face: 0.6           # nose/eyes confidence ≥ → frente
+  back_face: 0.45           # ≤ → espaldas
+  min_frames: 3
+  min_share: 0.6            # the phase view must hold in this share of the decided frames
+  medible:
+    compresion: [frente, lado, espaldas]   # hip height: visible from any side
+    recepcion: [lado]                      # knee angle: foreshortened from front/back
+    rotacion: [frente, espaldas]           # shoulder vs hip lines collapse side-on
+    brazo_delantero: [frente, lado, espaldas]
+    brazo_trasero: [lado]                  # "behind the body" is depth from front/back
+    peso: [frente, lado, espaldas]
+    mirada: [frente, lado]                 # the face is not seen from behind
+
 # Template mode (C4 now, C3 fallback): Spanish texts per tag. NEVER put numbers here.
 # R6 – outcome of each manoeuvre (src/surfread/coach/outcome.py), on the frames right after it.
 outcome:
@@ -212,6 +231,7 @@ templates:
       muñecas: No se distinguen bien los brazos en este momento, así que no los juzgo.
       brazo: No se distinguen bien los brazos en este momento, así que no los juzgo.
       perfil: De perfil no se distingue bien el giro de hombros y cadera.
+      ángulo: Desde este ángulo de cámara esto no se puede medir bien, así que no lo juzgo.
       cabeza: No se ve bien la cabeza en este momento, así que no lo juzgo.
   nothing_to_fix:
     explicacion: En esta fase no se ve nada que corregir.

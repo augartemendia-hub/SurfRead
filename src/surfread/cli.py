@@ -13,11 +13,13 @@ from dotenv import load_dotenv
 from surfread import __version__
 from surfread.board import BoardResult, board_signals, make_board_segmenter, run_board
 from surfread.coach.analyst import JsonRequester, run_analyst
+from surfread.coach.learned_traits import load_learned
 from surfread.coach.outcome import outcomes, power_signals, write_outcomes
 from surfread.coach.templates import apply_outcomes, template_analyses, write_coach_json
 from surfread.coach.traits import run_traits
 from surfread.config import load_config, resolve_repo_path
 from surfread.maneuvers import ManeuverResult, describe_context, ride_signals, run_maneuvers
+from surfread.maneuvers.merge import replace_queue_entries
 from surfread.maneuvers.models import ManeuverModels
 from surfread.maneuvers.rules import LABELS
 from surfread.maneuvers.vlm import make_vlm
@@ -112,6 +114,14 @@ def build_parser() -> argparse.ArgumentParser:
         "(default: sam.enabled in config/wave.yaml; colour only if the extra is missing).",
     )
     analyze.add_argument(
+        "--traits",
+        choices=["rules", "learned", "hybrid"],
+        default=None,
+        help="Coach traits (R9): geometric rules, models learned from coach annotations "
+        "(models/traits, scripts/train_traits.py) or both (default: traits.mode in "
+        "config/coach.yaml, rules).",
+    )
+    analyze.add_argument(
         "--mode",
         choices=["ride", "clip"],
         default="ride",
@@ -170,6 +180,7 @@ def cmd_analyze(
     maneuver_model: str | None = None,
     board: str | None = None,
     wave_sam: str | None = None,
+    traits: str | None = None,
 ) -> int:
     """Run the analysis pipeline on ``video`` and write the report to ``out``."""
     if maneuver is not None and mode != "clip":
@@ -189,6 +200,7 @@ def cmd_analyze(
         coach_cfg = load_config("coach")
         norms = load_config("norms")
         board_cfg = load_config("board")
+        learned = load_learned(coach_cfg, traits)
         models = None
         if maneuver_model is not None and maneuver_model != "rules" and not clip:
             raise ValueError(f"--maneuver-model {maneuver_model} needs --mode clip")
@@ -258,8 +270,15 @@ def cmd_analyze(
             traits_result = run_traits(
                 out, coach_cfg, phase_result, pose_result, phase_result.signals, base_hip,
                 ride_signals(info, tracking.main, wave_result, pose_result).travel_sign,
-                info.fps or 25.0, norms, board_result, board_sig, power,
+                info.fps or 25.0, norms, board_result, board_sig, power, learned,
+                info.path.stem,
             )  # fmt: skip
+            if learned is not None:
+                n_rev = replace_queue_entries(queue, info.path, "rasgos", learned.review,
+                                              ("secuencia", "fase", "grupo"))  # fmt: skip
+                if n_rev:
+                    print(f"{n_rev} trait(s) where rules and models disagree: {queue}",
+                          file=sys.stderr)  # fmt: skip
             templates = template_analyses(phase_result, traits_result, wave_result.side, coach_cfg)
             client = (
                 cast(JsonRequester, vlm_labeller)
@@ -328,6 +347,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.maneuver_model,
             args.board,
             args.wave_sam,
+            args.traits,
         )
     return 1  # pragma: no cover
 

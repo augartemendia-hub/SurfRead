@@ -65,6 +65,18 @@ traits:
   inverted_torso_deg: 120   # torso further than this from vertical → pose not trusted (no_evaluable)
   wrists_collapsed: 0.2     # both wrists closer than this (torso lengths) → arm keypoints not trusted
   # Which trait groups are judged in which phase.
+  # R9 – rules | learned | hybrid (--traits). Rules until learned/hybrid beat them on the
+  # coach annotations (R8). Models: scripts/train_traits.py → models/traits/<tag>.json.
+  mode: rules
+  learned:
+    dir: models/traits
+    kinds: [threshold, logistic, tree]   # tried in this order; ties → the earlier (simpler)
+    folds: 5                # cross-validation grouped by clip
+    min_examples: 10        # fewer labelled phases for a tag → no model for it
+    max_conf: 0.9
+    agree_bonus: 0.15       # hybrid: rule and model agree → confidence up
+    override_p: 0.8         # hybrid: the model beats the rule only this sure …
+    disagree_factor: 0.5    # … otherwise the rule stays, less confident, and goes to review
   phase_groups:
     bombeo: [bombeo]
     compresion: [compresion, brazo_delantero]

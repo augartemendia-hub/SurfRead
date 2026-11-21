@@ -62,6 +62,23 @@ BoolArray = npt.NDArray[np.bool_]
 
 NO_EVALUABLE = "no_evaluable"
 
+# Tags each group can give (the annotation page and the learned models use this).
+GROUP_TAGS: dict[str, tuple[str, ...]] = {
+    "compresion": ("buena_compresion", "cadera_alta_en_compresion"),
+    "recepcion": ("recepcion_compacta", "piernas_rectas_en_recepcion", "recepcion_completada"),
+    "rotacion": ("contrarrotacion", "rotacion_conjunta"),
+    "brazo_delantero": ("brazo_delantero_alto", "brazo_delantero_eje"),
+    "brazo_trasero": ("brazo_trasero_atras",),
+    "peso": ("cadera_dentro_de_curva", "peso_fuera_de_curva"),
+    "mirada": ("mirada_tarde",),
+    "bombeo": ("bombeo_largo",),
+    "giro": ("giro_cortado",),
+    "tabla_direccion": ("tabla_cruzada_final",),
+    "tabla_centro": ("aterriza_centrado", "aterriza_atras"),
+    "tabla_espuma": ("cutback_con_rebote",),
+    "potencia": ("giro_con_potencia", "giro_sin_agua"),
+}
+
 
 @dataclass(frozen=True)
 class Trait:
@@ -95,6 +112,9 @@ class TraitContext:
     phase_start: int = 0  # ride frame where the judged phase starts (R6 water baseline)
     views: npt.NDArray[np.str_] | None = None  # R7 per-frame camera view (coach.view)
     vista: str = "desconocida"  # R7 view of the phase being judged
+    learned: Any = None  # R9 coach.learned_traits.LearnedTraits (traits.mode learned|hybrid)
+    clip: str = ""  # R9 clip id (features, review queue)
+    seq_index: int = 0  # R9 sequence being judged
 
     @property
     def start(self) -> int:
@@ -605,7 +625,19 @@ def judge_phase(
     """All trait groups configured for this phase; tags only (empty verdicts dropped).
 
     ``prev`` / ``nxt`` are the neighbouring phases (the turn is measured between their
-    keyframes)."""
+    keyframes). With learned trait models (R9, ``ctx.learned``) the verdicts are
+    combined with theirs according to ``traits.mode``."""
+    raw = judge_groups(ctx, phase, prev, nxt)
+    if ctx.learned is not None:
+        raw = [ctx.learned.combine(t, ctx, phase) for t in raw]
+    return [t for t in raw if t.etiqueta]
+
+
+def judge_groups(
+    ctx: TraitContext, phase: Phase, prev: Phase | None = None, nxt: Phase | None = None
+) -> list[Trait]:
+    """Every group's verdict for this phase, including the empty ones (no tag) with their
+    measures: the features of the learned trait models (R9)."""
     tc = ctx.cfg["traits"]
     groups: list[str] = list(tc["phase_groups"].get(phase.nombre, []))
     ctx.fase = phase.nombre
@@ -638,8 +670,8 @@ def judge_phase(
             t = JUDGES[grp](ctx, sl)
         if grp == "recepcion" and t.etiqueta == NO_EVALUABLE and "ángulo" not in t.motivo:
             t = infer_landing(ctx, sl) or t
-        if t.etiqueta:
-            out.append(_interp_discount(ctx, sl, t))
+        t = _interp_discount(ctx, sl, t) if t.etiqueta else _interp_measure(ctx, sl, t)
+        out.append(t)
     return out
 
 
@@ -671,6 +703,16 @@ def infer_landing(ctx: TraitContext, sl: slice) -> Trait | None:
                  "inferida: de pie y estable antes y después", meas)  # fmt: skip
 
 
+def _interp_measure(ctx: TraitContext, sl: slice, t: Trait) -> Trait:
+    """The interpolated share as a measure, for verdicts without a tag (R9 features)."""
+    mask = ctx.pose.interpolated
+    if mask is None or not t.medidas:
+        return t
+    win = mask[sl][:, [KP[n] for n in CORE]]
+    frac = float(win.mean()) if win.size else 0.0
+    return replace(t, medidas={**t.medidas, "interpolado": round(frac, 2)})
+
+
 def _interp_discount(ctx: TraitContext, sl: slice, t: Trait) -> Trait:
     """R3: lower the confidence of a tag measured on interpolated keypoints.
 
@@ -696,6 +738,8 @@ class TraitsResult:
 
     by_phase: dict[tuple[int, int], list[Trait]]  # (sequence index, phase number) → traits
     views: dict[tuple[int, int], str] = field(default_factory=dict)  # R7 camera view per phase
+    raw: dict[tuple[int, int], list[Trait]] = field(default_factory=dict)  # R9 all verdicts
+    features_path: Path | None = None
     json_path: Path | None = None
 
 
@@ -712,12 +756,15 @@ def run_traits(
     board: BoardResult | None = None,
     board_sig: dict[str, FloatArray] | None = None,
     power_sig: dict[str, FloatArray] | None = None,
+    learned: Any = None,
+    clip: str = "",
 ) -> TraitsResult:
     """Judge every phase of every sequence and write ``traits.json``.
 
     ``baseline_hip`` NaN (clip mode) → compression is judged against ``norms``."""
     by_phase: dict[tuple[int, int], list[Trait]] = {}
     views: dict[tuple[int, int], str] = {}
+    raw: dict[tuple[int, int], list[Trait]] = {}
     if pose is None:
         for s in phases.sequences:
             for p in s.phases:
@@ -736,19 +783,50 @@ def run_traits(
             board=board,
             board_sig=board_sig,
             power_sig=power_sig,
+            learned=learned,
+            clip=clip,
         )
         for s in phases.sequences:
             ctx.maniobra = s.maniobra
+            ctx.seq_index = s.index
             for i, p in enumerate(s.phases):
                 prev = s.phases[i - 1] if i > 0 else None
                 nxt = s.phases[i + 1] if i + 1 < len(s.phases) else None
-                by_phase[(s.index, p.numero)] = judge_phase(ctx, p, prev, nxt)
+                raw_p = judge_groups(ctx, p, prev, nxt)
+                raw[(s.index, p.numero)] = raw_p
+                if ctx.learned is not None:
+                    raw_p = [ctx.learned.combine(t, ctx, p) for t in raw_p]
+                by_phase[(s.index, p.numero)] = [t for t in raw_p if t.etiqueta]
                 views[(s.index, p.numero)] = ctx.vista
-    res = TraitsResult(by_phase, views)
+    res = TraitsResult(by_phase, views, raw)
     res.json_path = out_dir / "traits.json"
     payload = json.dumps(traits_dict(res, phases), indent=2, ensure_ascii=False)
     res.json_path.write_text(payload, encoding="utf-8")
+    res.features_path = write_features(out_dir / "traits_features.csv", res, phases, clip)
     return res
+
+
+FEATURE_COLUMNS = ("clip", "secuencia", "maniobra", "fase", "fotograma", "vista", "grupo",
+                   "etiqueta_regla", "confianza", "medidas")  # fmt: skip
+
+
+def write_features(path: Path, res: TraitsResult, phases: PhaseResult, clip: str) -> Path:
+    """``traits_features.csv`` (R9): one row per sequence, phase and group with the rule
+    verdict and every measure (JSON), the inputs of the learned trait models."""
+    import csv
+
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(FEATURE_COLUMNS)
+        for s in phases.sequences:
+            for p in s.phases:
+                for t in res.raw.get((s.index, p.numero), []):
+                    w.writerow([
+                        clip, s.index, s.maniobra, p.nombre, p.keyframe,
+                        res.views.get((s.index, p.numero), "desconocida"), t.grupo,
+                        t.etiqueta, t.confianza, json.dumps(t.medidas, sort_keys=True),
+                    ])  # fmt: skip
+    return path
 
 
 def traits_dict(res: TraitsResult, phases: PhaseResult) -> dict[str, Any]:

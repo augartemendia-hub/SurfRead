@@ -54,9 +54,20 @@ def _kernel(px: int) -> npt.NDArray[np.uint8]:
 
 
 def whitewater_mask(hsv: Frame, cfg: dict[str, Any]) -> BoolArray:
-    """Foam/spray: bright and unsaturated, after opening (speckle) and closing (holes)."""
+    """Foam/spray: bright and unsaturated, after opening (speckle) and closing (holes).
+
+    With ``water_margin`` the brightness threshold is relative: at most ``min_value``,
+    and only ``water_margin`` above the median brightness of the water (saturated
+    pixels). Foam in shade or under a grey sky is grey, not white.
+    """
     c = cfg["whitewater"]
-    m = (hsv[..., 2] >= int(c["min_value"])) & (hsv[..., 1] <= int(c["max_saturation"]))
+    thr = float(c["min_value"])
+    margin = c.get("water_margin")
+    if margin is not None:
+        water = hsv[..., 1] >= int(c["water_min_saturation"])
+        if water.any():
+            thr = min(thr, float(np.median(hsv[..., 2][water])) + float(margin))
+    m = (hsv[..., 2] >= thr) & (hsv[..., 1] <= int(c["max_saturation"]))
     mu8 = np.asarray(m, dtype=np.uint8)
     opened = cv2.morphologyEx(mu8, cv2.MORPH_OPEN, _kernel(int(c["open_px"])))
     closed = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, _kernel(int(c["close_px"])))
@@ -102,6 +113,84 @@ def lip_profile(
                 out[x] = np.nan
     if exclude is not None:
         out[max(0, exclude[0]) : max(0, exclude[1])] = np.nan
+    return np.asarray(out, dtype=np.float64)
+
+
+def foam_bands(foam: BoolArray, x0: int, x1: int, cfg: dict[str, Any]) -> list[tuple[int, int]]:
+    """Horizontal foam bands in columns ``[x0, x1)``: runs of rows where foam covers at
+    least ``bands.min_row_cover`` of the columns (gaps up to ``bands.merge_px`` merged).
+
+    Filmed from the shore, the water or the air, waves are horizontal lines: the wave
+    behind, the surfer's wave and the broken wave in front each make their own band.
+    """
+    c = cfg["bands"]
+    if x1 <= x0:
+        return []
+    rows = foam[:, x0:x1].mean(axis=1) >= float(c["min_row_cover"])
+    out: list[tuple[int, int]] = []
+    start: int | None = None
+    for y, r in enumerate(rows):
+        if r and start is None:
+            start = y
+        elif not r and start is not None:
+            out.append((start, y - 1))
+            start = None
+    if start is not None:
+        out.append((start, len(rows) - 1))
+    merged: list[tuple[int, int]] = []
+    for b in out:
+        if merged and b[0] - merged[-1][1] <= int(c["merge_px"]):
+            merged[-1] = (merged[-1][0], b[1])
+        else:
+            merged.append(b)
+    return merged
+
+
+def surfer_band(
+    bands: list[tuple[int, int]], box: tuple[float, float, float, float], cfg: dict[str, Any]
+) -> tuple[int, int] | None:
+    """The surfer's band: the one overlapping the surfer most, else the nearest one above
+    the feet (within ``bands.max_above``). Bands thinner than ``bands.min_height`` box
+    heights (a line of spray) do not count."""
+    c = cfg["bands"]
+    _x1, y1, _x2, y2 = box
+    bh = max(y2 - y1, 1.0)
+    bs = [b for b in bands if b[1] - b[0] + 1 >= float(c["min_height"]) * bh]
+    touch = [b for b in bs if b[0] <= y2 and b[1] >= y1]
+    if touch:
+        return max(touch, key=lambda b: min(b[1], y2) - max(b[0], y1))
+    above = [b for b in bs if b[1] < y2 and y2 - b[1] <= float(c["max_above"]) * bh]
+    return above[-1] if above else None
+
+
+def keep_surfer_band(
+    foam: BoolArray, box: tuple[float, float, float, float], cfg: dict[str, Any]
+) -> tuple[BoolArray, tuple[int, int] | None]:
+    """Foam of the surfer's wave only (components touching its band, inside the band
+    rows); foam of the waves behind and in front is dropped. Without a band the foam
+    is returned as it is."""
+    x1, y1, x2, y2 = box
+    bh = max(y2 - y1, 1.0)
+    w = float(cfg["bands"]["window"]) * bh
+    cx = (x1 + x2) / 2
+    x0, xe = max(0, int(cx - w)), min(foam.shape[1], int(cx + w))
+    band = surfer_band(foam_bands(foam, x0, xe, cfg), box, cfg)
+    if band is None:
+        return foam, None
+    _n, labels = cv2.connectedComponents(foam.astype(np.uint8), connectivity=8)
+    ids = np.unique(labels[band[0] : band[1] + 1, x0:xe])
+    keep = np.isin(labels, ids[ids > 0])
+    keep[: band[0]] = False  # a component reaching up into the wave behind stops here
+    return np.asarray(keep), band
+
+
+def band_lip_profile(foam: BoolArray, band: tuple[int, int]) -> FloatArray:
+    """Top row of the surfer's foam band in every column (NaN where it has no foam):
+    the crest of a breaking wave."""
+    seg = foam[band[0] : band[1] + 1]
+    has = seg.any(axis=0)
+    out = (np.argmax(seg, axis=0) + band[0]).astype(np.float64)
+    out[~has] = np.nan
     return np.asarray(out, dtype=np.float64)
 
 
@@ -369,10 +458,18 @@ def run_wave(
         gray = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), dtype=np.uint8)
         foam = whitewater_mask(hsv, cfg)
         face = face_mask(hsv, cfg)
+        bx1, by1, bx2, by2 = (float(v) * s for v in _box(main, k))
+        wbox = (bx1, by1, bx2, by2)
+        band: tuple[int, int] | None = None
+        use_bands = bool(cfg["bands"]["enabled"])
+        if use_bands:
+            foam, band = keep_surfer_band(foam, wbox, cfg)
         if sam is not None:
             hf, hw = face, foam
             cx, cy = main.center[k] * s
             face, foam = sam.segment(frame, face, foam, k, (float(cx), float(cy)))
+            if use_bands:
+                foam, band = keep_surfer_band(foam, wbox, cfg)
             if k in sam_keys:
                 sam_tiles.append(
                     _compare_tile(np.asarray(small, np.uint8), hf, hw, face, foam, idx)
@@ -390,6 +487,17 @@ def run_wave(
         gx = margin * (x2 - x1)
         hidden = (int(x1 - gx), math.ceil(x2 + gx))
         lip = fit_lip(lip_profile(face, foam, int(cfg["lip"]["foam_cover_px"]), hidden), cfg)
+        if band is not None:
+            # The colour face is often the sea behind the wave (same blue): a face lip
+            # well above the surfer's foam band belongs to another wave. The crest of
+            # the surfer's breaking wave is the top of its band.
+            mid_x = (x1 + x2) / 2
+            above = (
+                lip is not None
+                and float(lip(mid_x)) < band[0] - float(cfg["bands"]["max_lip_above"]) * bh
+            )
+            if lip is None or above:
+                lip = fit_lip(band_lip_profile(foam, band), cfg)
         lips.append(None if lip is None else lip.scaled(s))
         wx1, wy1 = max(0, int(x1 - win * bh)), max(0, int(y1 - win * bh))
         wx2, wy2 = min(ww, int(x2 + win * bh)), min(wh, int(y2 + win * bh))

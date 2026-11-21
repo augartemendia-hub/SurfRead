@@ -63,6 +63,10 @@ def _turn(kind: str, **feats: float) -> Maneuver:
     ("top", {"lip_at_peak": -0.2, "core_s": 0.3}, "snap"),
     ("top", {"lip_at_peak": 0.3, "reverse_s": 0.8, "foam": 0.02}, "cutback"),
     ("top", {"lip_at_peak": 0.3, "reverse_s": 0.8, "foam": 0.3}, "top_turn"),
+    # Travels back towards the foam long after the turn core: cutback, even in foam.
+    ("top", {"lip_at_peak": 0.3, "reverse_s": 0.3, "foam": 0.3, "reverse_after_s": 1.2},
+     "cutback"),
+    ("top", {"lip_at_peak": -0.2, "core_s": 0.3, "reverse_after_s": 0.2}, "snap"),
     ("top", {"lip_at_peak": -0.1, "foam": 0.4, "along_speed": 1.5}, "floater"),
     ("top", {"lip_at_peak": -1.2, "lip_min": -1.5}, "aerial"),
     ("top", {"lip_at_peak": -1.2, "lip_min": -1.5, "face": 0.1}, "aerial"),

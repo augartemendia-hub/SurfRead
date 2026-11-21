@@ -7,6 +7,22 @@ whitewater:                     # bright, unsaturated pixels = foam / spray
   max_saturation: 65
   open_px: 2                    # morphological opening (removes speckle), in work pixels
   close_px: 4
+  water_margin: 55              # relative threshold: min_value at most, and only this much
+                                # above the median brightness of the water (foam in shade
+                                # or under a grey sky is grey, not white); remove → fixed
+  water_min_saturation: 60      # pixels this saturated count as water for that median
+
+# Waves filmed from the shore, the water or the air are horizontal lines: foam rows near
+# the surfer form bands (the wave behind, the surfer's wave, the broken wave in front).
+# Only the surfer's band is kept; its top is the crest when no wave face gives the lip.
+bands:
+  enabled: true
+  window: 3.0                   # columns within this many box heights of the surfer
+  min_row_cover: 0.15           # a row is foam if this share of those columns is foam
+  merge_px: 3                   # gaps up to this many work rows inside a band are merged
+  min_height: 0.25              # bands thinner than this (box heights) are spray, not a wave
+  max_above: 2.5                # no band on the surfer: the nearest one above, this close
+  max_lip_above: 0.5            # a face lip this far above the band top is another wave
 
 face:                           # the unbroken wave face: green/teal, saturated
   hue_min: 78                   # OpenCV hue (0-179); open ocean behind the wave is ~103-112

@@ -137,3 +137,39 @@ def test_report_has_wave(sample_video: Path, tmp_path: Path) -> None:
     html = (out / "index.html").read_text(encoding="utf-8")
     assert "Wave direction" in html
     assert "wave.mp4" in html
+
+
+def test_foam_bands_keep_the_surfers_wave(cfg: dict[str, object]) -> None:
+    """Three horizontal foam bands: the wave behind (top), the surfer's wave and the
+    broken wave in front (bottom). Only the surfer's band survives; its top is the crest."""
+    from surfread.wave import band_lip_profile, foam_bands, keep_surfer_band
+
+    foam = np.zeros((200, 300), dtype=bool)
+    foam[10:30, :] = True  # wave behind
+    foam[70:95, 40:260] = True  # the surfer's wave, crest at row 70
+    foam[170:195, :] = True  # broken wave in front
+    box = (140.0, 90.0, 160.0, 130.0)  # just below the surfer's foam
+    assert len(foam_bands(foam, 0, 300, cfg)) == 3
+    kept, band = keep_surfer_band(foam, box, cfg)
+    assert band == (70, 94)
+    assert kept[80, 150] and not kept[20, 150] and not kept[180, 150]
+    prof = band_lip_profile(kept, band)
+    assert prof[150] == 70 and np.isnan(prof[10])
+    # A thin line of spray on the surfer is not a band; no band → foam unchanged.
+    spray = np.zeros_like(foam)
+    spray[110:112, :] = True
+    same, none = keep_surfer_band(spray, box, cfg)
+    assert none is None and np.array_equal(same, spray)
+
+
+def test_whitewater_threshold_follows_the_water(cfg: dict[str, object]) -> None:
+    """Grey foam over dark water counts once the threshold is relative to the water."""
+    import copy
+
+    hsv = np.zeros((40, 40, 3), dtype=np.uint8)
+    hsv[..., 0], hsv[..., 1], hsv[..., 2] = 105, 120, 60  # dark blue water
+    hsv[10:30, 10:30, 1], hsv[10:30, 10:30, 2] = 20, 140  # grey foam in shade
+    assert whitewater_mask(hsv, cfg)[20, 20]
+    fixed = copy.deepcopy(cfg)
+    del fixed["whitewater"]["water_margin"]  # type: ignore[attr-defined]
+    assert not whitewater_mask(hsv, fixed)[20, 20]

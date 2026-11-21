@@ -235,6 +235,20 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> 
             if fwd.size:
                 rebound = float(fwd[0] / fps)
         third = max(1, (hi - lo + 1) // 3)
+        # A cutback keeps travelling back towards the foam well after its turn core: the
+        # longest run against the wave that starts between the peak and the end of the
+        # segment, followed for up to ``cutback.after_window_s`` past it.
+        after_lim = min(n, hi + 1 + round(float(cfg["cutback"]["after_window_s"]) * fps))
+        rev_after, k2 = 0, i
+        while k2 <= hi:
+            if along[k2] <= -min_rev:
+                j2 = k2
+                while j2 < after_lim and along[j2] <= -min_rev:
+                    j2 += 1
+                rev_after = max(rev_after, j2 - k2)
+                k2 = j2
+            else:
+                k2 += 1
         feats = {
             "t_start": float(sig.t[lo]),
             "t_peak": float(sig.t[i]),
@@ -248,6 +262,7 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> 
             "turn_angle_deg": angle,
             "peak_rate_deg_s": float(rate[lo : hi + 1].max()),
             "reverse_s": float(rev),
+            "reverse_after_s": float(rev_after / fps),
             "foam": _nanmean(sig.foam[lo : hi + 1]),
             "foam_start": _nanmean(sig.foam[lo : lo + 2 * third]),
             "foam_end": _nanmean(sig.foam[hi + 1 - third : hi + 1]),
@@ -386,9 +401,11 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
         )
         return _layback(m, cfg)
     foam_start = f.get("foam_start", foam)
-    if f["reverse_s"] >= float(cb["min_reverse_s"]) and (
-        not np.isfinite(foam_start) or foam_start <= float(cb["max_foam"])
-    ):
+    rev_after = f.get("reverse_after_s", 0.0)
+    if (
+        f["reverse_s"] >= float(cb["min_reverse_s"])
+        and (not np.isfinite(foam_start) or foam_start <= float(cb["max_foam"]))
+    ) or rev_after >= float(cb["min_reverse_after_s"]):
         foam_end, rebound = f.get("foam_end", math.nan), f.get("rebound_s", math.nan)
         if (
             np.isfinite(foam_end) and foam_end >= float(rh["min_foam_end"])
@@ -402,10 +419,16 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
             )
             return _layback(m, cfg)
         m.label = "cutback"
-        r.append(
-            f"travels back towards the breaking section for {_f(f['reverse_s'])} s "
-            f"(≥ {cb['min_reverse_s']}) on the open shoulder (foam {_f(foam_start)})"
-        )
+        if rev_after >= float(cb["min_reverse_after_s"]):
+            r.append(
+                f"turns at the top and keeps travelling back towards the breaking section for "
+                f"{_f(rev_after)} s (≥ {cb['min_reverse_after_s']})"
+            )
+        else:
+            r.append(
+                f"travels back towards the breaking section for {_f(f['reverse_s'])} s "
+                f"(≥ {cb['min_reverse_s']}) on the open shoulder (foam {_f(foam_start)})"
+            )
         return _layback(m, cfg)
     if float(amb["cutback_min_reverse_s"]) <= f["reverse_s"] < float(cb["min_reverse_s"]) and (
         _carve_ok(f, cfg)
@@ -738,10 +761,9 @@ def label_ride(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> lis
     to = detect_takeoff(sig, cfg)
     if to is not None:
         turns = [m for m in turns if m.start > to.end]
-    # A clip starts mid-ride: reverse travel there is a cutback, unless the clip shows the take-off.
-    fade = (
-        None if (clip and to is None) else detect_fade(sig, to.end if to is not None else None, cfg)
-    )
+    # A video that starts mid-ride (clip, or a ride filmed after the take-off): reverse
+    # travel at its start is a cutback, not a fade. A fade needs the take-off on screen.
+    fade = detect_fade(sig, to.end, cfg) if to is not None else None
     if fade is not None:
         # A "cutback" right at the start of the ride is the fade itself.
         turns = [m for m in turns if not (m.label == "cutback" and m.start <= fade.end)]

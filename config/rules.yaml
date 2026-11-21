@@ -44,6 +44,11 @@ cutback:
   min_reverse_s: 0.5            # travelling back towards the breaking section this long
   min_reverse_speed: 0.5        # box heights/s against the ride direction
   max_foam: 0.1                 # on the open shoulder, away from whitewater
+  # A top turn followed by sustained travel back towards the foam is a cutback, whatever
+  # the foam around its start: the travel back goes on well after the turn core (owner's
+  # coach marks: 0.9-1.6 s on cutbacks, 0 s on snaps / re-entries).
+  min_reverse_after_s: 0.6
+  after_window_s: 2.0           # follow that travel back this far past the turn segment
 
 floater:
   max_lip: 0.0                  # on top of the lip / whitewater
@@ -124,8 +129,9 @@ clip:                           # R1 clip mode: the whole clip is one manoeuvre
              roundhouse_cutback, cutback, carve, bottom_turn, fade, bombeo, turn, caida]
   fallback: other               # nothing recognised
   end_swing: 0.15               # the clip ends mid-turn: a last retrace this big closes it
-  reversal_overrides: [top_turn, snap]  # a sustained horizontal reversal (cutback) replaces
-                                # these lip turns: their window is too short to see it
+  reversal_overrides: [top_turn, snap, bottom_turn, turn, carve]  # a sustained horizontal
+                                # reversal (cutback) replaces these lip turns: their window is
+                                # too short to see it (the bottom turn is the cutback's own)
   min_forward_before_s: 0.3     # horizontal-reversal cutback: with-the-wave travel needed before
 
 # R5 – thresholds used instead of the ones above when the wave masks come from SAM 2

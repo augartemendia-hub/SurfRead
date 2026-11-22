@@ -114,7 +114,8 @@ button.ns.on{background:#666;color:#fff}.st{color:#555;font-size:13px}h2{font-si
 <p><b>Solo la ola que surfea</b> el surfista:</p>
 <ul><li><b>Cara</b> (azul): su cara, el agua sin romper entre su cresta y su base.</li>
 <li><b>Espuma</b> (morado): su espuma y su labio rompiendo (también la espuma que cae por su cara).</li>
-<li>Lo que no marques es <b>resto</b>: cielo, mar plano y <b>las otras olas, también su espuma</b> (la ola de detrás, la ola rota de delante).</li></ul>
+<li>Lo que no marques es <b>resto</b>: cielo, mar plano y <b>las otras olas, también su espuma</b> (la ola de detrás, la ola rota de delante).</li>
+<li><b>El spray del surfista</b> (el agua que levanta con la tabla): como si no estuviera. Sobre la cara, márcalo como cara; por encima de la cresta, no lo marques. Solo si se confunde con el labio rompiendo, como espuma.</li></ul>
 Elige la clase y haz clic alrededor de la zona; <b>Cerrar</b> (o clic sobre el primer punto) termina
 el polígono. Puedes hacer varios polígonos por clase. Basta con 8-15 puntos por polígono.
 Al final, <b>Descargar JSON</b>. Se guarda en este navegador.</div>

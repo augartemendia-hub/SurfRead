@@ -38,7 +38,7 @@ import numpy.typing as npt
 from surfread.config import load_config
 from surfread.video import open_writer
 from surfread.wave import face_mask, whitewater_mask
-from surfread.wavecam import Horizon, HorizonTracker
+from surfread.wavecam import Horizon, HorizonTracker, surfed_wave
 
 Mask = npt.NDArray[np.bool_]
 Frame = npt.NDArray[np.uint8]
@@ -98,7 +98,33 @@ def metodo_cielo(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     return cara, espuma
 
 
-METODOS: dict[str, Metodo] = {"base": metodo_base, "cielo": metodo_cielo}
+def metodo_franja(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
+    """Stage 3: the surfed wave as a band around the surfer (+ its foam), sky removed;
+    without a surfer box, stage 2a."""
+    box = ctx.get("track", {}).get(ctx.get("k", -1))
+    if box is None:
+        return metodo_cielo(frame, ctx)
+    cfg = ctx.setdefault("cfg", load_config("wave"))
+    cam = ctx.setdefault("cam", load_config("wavecam"))
+    small, s = _work(frame, int(cfg["work_width_px"]))
+    sky = _horizon_sky(frame, ctx)
+    h, w = frame.shape[:2]
+    skys = None if sky is None else np.asarray(
+        cv2.resize(sky.astype(np.uint8), (small.shape[1], small.shape[0]),
+                   interpolation=cv2.INTER_NEAREST) > 0)  # fmt: skip
+    res = surfed_wave(small, (box[0] * s, box[1] * s, box[2] * s, box[3] * s), skys, cfg, cam)
+    if res is None:
+        return metodo_cielo(frame, ctx)
+
+    def up(m: Mask) -> Mask:
+        return np.asarray(
+            cv2.resize(m.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
+        )
+
+    return up(res[0]), up(res[1])
+
+
+METODOS: dict[str, Metodo] = {"base": metodo_base, "cielo": metodo_cielo, "franja": metodo_franja}
 
 
 # --------------------------------------------------------------------------- truth & metrics
@@ -154,8 +180,21 @@ def iou(a: Mask, b: Mask) -> float:
 # --------------------------------------------------------------------------- run
 
 
+def load_track(path: Path) -> dict[int, tuple[float, float, float, float]]:
+    """Surfer box per frame (``eval/preparar_tracks.py``), empty without a track."""
+    if not path.exists():
+        return {}
+    out = {}
+    with path.open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            cx, cy, w, h = (float(r[k]) for k in ("cx", "cy", "w", "h"))
+            out[int(r["frame"])] = (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+    return out
+
+
 def evaluate(anot: dict[str, Any], conjunto: dict[str, Any], metodo: Metodo,
-             out: Path | None = None) -> dict[str, Any]:  # fmt: skip
+             out: Path | None = None,
+             tracks: Path = Path("out/eval_ola/tracks")) -> dict[str, Any]:  # fmt: skip
     """Per-class IoU on annotated frames, temporal stability and time per frame."""
     by_clip: dict[str, dict[int, list[dict[str, Any]]]] = {}
     for a in anot["anotaciones"]:
@@ -166,7 +205,7 @@ def evaluate(anot: dict[str, Any], conjunto: dict[str, Any], metodo: Metodo,
         cid, ann = clip["id"], by_clip.get(clip["id"], {})
         cap = cv2.VideoCapture(clip["video"])
         fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
-        ctx: dict[str, Any] = {"fps": fps}
+        ctx: dict[str, Any] = {"fps": fps, "track": load_track(tracks / cid / "track.csv")}
         prev: dict[str, Mask] | None = None
         estab: list[float] = []
         writer = None
@@ -177,6 +216,7 @@ def evaluate(anot: dict[str, Any], conjunto: dict[str, Any], metodo: Metodo,
             if not ok:
                 break
             frame: Frame = np.asarray(raw, np.uint8)
+            ctx["k"] = k
             t0 = time.perf_counter()
             cara, espuma = metodo(frame, ctx)
             res["seg"].append(time.perf_counter() - t0)

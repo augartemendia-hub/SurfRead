@@ -1,4 +1,4 @@
-"""Stage 2 of the wave detection: horizon and sky.
+"""Stages 2 and 3 of the wave detection: horizon and sky; the surfed wave as a band.
 
 - **Horizon**: the sky/sea boundary. The sky is the run of smooth, bright, unsaturated
   rows at the top; the sea's texture starts at the horizon; a line through that point in
@@ -129,3 +129,44 @@ class HorizonTracker:
             float(np.median([h.y0 for h in self.recent])),
             float(np.median([h.slope for h in self.recent])),
         )
+
+
+def surfed_wave(
+    small: Frame,
+    box: tuple[float, float, float, float] | None,
+    sky: BoolArray | None,
+    wave_cfg: dict[str, Any],
+    cfg: dict[str, Any],
+) -> tuple[BoolArray, BoolArray] | None:
+    """Stage 3: (cara, espuma) of the wave being surfed, at the size of ``small``.
+
+    Waves filmed from the shore are horizontal bands, and the surfer rides inside the
+    one we want: the wave is the rows from ``franja.up`` box heights above the feet to
+    ``franja.down`` below them, across the frame, plus the foam of the surfer's foam band
+    up to ``franja.foam_up`` above the feet; espuma is that foam (bright, unsaturated,
+    ``espuma`` thresholds); cara the rest of the wave; never the sky. Owner's annotation:
+    the height relative to the feet separates wave from rest with AUC 0.91; optical flow
+    (0.56) and the vertical gradient (0.50) did not. None without a surfer box.
+    """
+    if box is None:
+        return None
+    from surfread.wave import keep_surfer_band, whitewater_mask
+
+    f, e = cfg["franja"], cfg["espuma"]
+    wc = {**wave_cfg, "whitewater": {**wave_cfg["whitewater"], "water_margin": e["water_margin"],
+                                      "max_saturation": e["max_saturation"]}}  # fmt: skip
+    foam = whitewater_mask(np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2HSV), np.uint8), wc)
+    kept, _band = keep_surfer_band(foam, box, wc)
+    _x1, y1, _x2, y2 = box
+    bh = max(y2 - y1, 1.0)
+    rows = np.arange(small.shape[0], dtype=np.float64)[:, None]
+    band = np.broadcast_to(
+        (rows >= y2 - float(f["up"]) * bh) & (rows <= y2 + float(f["down"]) * bh), foam.shape
+    )
+    in_rows = (rows >= y2 - float(f["foam_up"]) * bh) & (rows <= y2 + float(f["down"]) * bh)
+    espuma = np.asarray(kept & in_rows)
+    ola = np.asarray(band | espuma)
+    if sky is not None:
+        ola &= ~sky
+        espuma &= ~sky
+    return np.asarray(ola & ~espuma), espuma

@@ -1,4 +1,4 @@
-# Stage 2 of the wave detection (surfread.wavecam): horizon and sky.
+# Stages 2-3 of the wave detection (surfread.wavecam): horizon and sky; the surfed wave.
 
 horizon:
   strips: 8                 # vertical strips searched for the sky/sea boundary
@@ -15,3 +15,14 @@ horizon:
   track:                    # followed through the clip (HorizonTracker)
     window: 9               # median of the last N detections
     hold_s: 1.0             # kept this long when a frame finds none
+
+# Stage 3: the surfed wave is a horizontal band around the surfer (box heights from the
+# feet). Chosen on the owner's annotation (IoU ola 0.66; leaving each clip out 0.65).
+franja:
+  up: 1.0                   # wave rows from this far above the feet …
+  down: 1.0                 # … to this far below them
+  foam_up: 1.5              # the surfer's foam counts up to this far above the feet
+espuma:                     # foam of the surfed wave (HSV, relative to the water)
+  water_margin: 70          # brighter than the water's median by this
+  max_saturation: 50
+

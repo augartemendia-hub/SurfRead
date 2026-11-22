@@ -16,6 +16,8 @@ Cada etapa se mide igual (`eval/evaluar.py`, etapa 1) sobre el conjunto de evalu
 | 1 · Línea base: color (cara = blob verde/turquesa, espuma = brillante y poco saturada) | 0,36 | 0,36 | 0,90 | 23 ms | sí (referencia) |
 | 2a · + cielo como negativo (horizonte por frontera cielo/mar, seguido en el tiempo) | 0,38 | 0,40 | 0,90 | 49 ms | **sí** |
 | 2b · + estabilización (homografía ORB/RANSAC) y suavizado temporal de las máscaras | 0,37 (α 0,5: no actúa; α 0,35: ola hueca 0,58 → 0,50) | 0,39 | 0,90 (α 0,35: ola hueca 0,89 → 0,74) | 98 ms | **no** (eliminado) |
+| 3 · ola = franja alrededor de los pies del surfista (1 cuerpo arriba y abajo) + espuma de su franja (HSV margen 70, sat 50), sin cielo | 0,60 | 0,46 | 0,92 | 49 ms | **sí** |
+| 3 · flujo óptico (Farneback) y gradiente vertical | (AUC 0,56 y 0,50: no separan ola de resto) | | | | **no** (no se implementó en el pipeline) |
 
 ## Etapa 0 · Auditoría (2026-11-22)
 
@@ -93,3 +95,25 @@ los vídeos propios, los de competición y el contraluz son mar hasta arriba.
 |---|---|
 | Horizonte por Canny + Hough | Falsos horizontes en olas y fallos con bruma |
 | `Stabiliser`, `background_mask`, `smooth` (y su método de evaluación) | No mejoran IoU ni estabilidad; homografía en solo el 28 % de los fotogramas |
+
+## Etapa 3 · Separación clásica (2026-11-22)
+
+Seguimiento del surfista en los 7 clips (`eval/preparar_tracks.py`): encontrado en 6; en el
+contraluz el detector no lo ve (ahí se cae a la etapa 2).
+
+- **Espuma.** Rejilla de umbrales HSV y Lab sobre los 70 fotogramas con polígonos: Lab no
+  mejora a HSV; el mejor es HSV con margen de brillo 70 sobre el agua, saturación ≤ 50, y solo
+  la franja del surfista: IoU espuma 0,40 → 0,45.
+- **Señales por píxel** (AUC ola frente a resto en los fotogramas anotados): flujo óptico
+  relativo a la mediana 0,56, coherencia del flujo 0,48, gradiente vertical 0,50, brillo 0,52,
+  saturación 0,37, distancia al surfista 0,69, **altura respecto a los pies 0,91**. Con la cámara
+  siguiendo al surfista todo el mar se mueve: el flujo no distingue la ola. Lo que la distingue
+  es la geometría (la idea del dueño: las olas son franjas horizontales y el surfista va dentro
+  de la suya).
+- **Método.** Ola = filas desde 1 cuerpo por encima de los pies hasta 1 por debajo, en todo el
+  ancho, más la espuma de la franja del surfista hasta 1,5 cuerpos por encima; nunca el cielo.
+  Parámetros elegidos en rejilla; dejando cada clip fuera la IoU apenas cambia (0,66 → 0,65 en los
+  90 fotogramas con surfista), así que no es sobreajuste.
+- **Resultado** (todos los clips): ola 0,38 → **0,60**, espuma 0,40 → 0,46, estabilidad 0,92.
+  Cara en los vídeos propios: 0,14 → 0,60 (Video_3) y 0,00 → 0,53 (Video_4). Contraluz: 0 (sin surfista).
+- **Se queda:** `surfed_wave` en `surfread.wavecam`, sección `franja` y `espuma` de `config/wavecam.yaml`.

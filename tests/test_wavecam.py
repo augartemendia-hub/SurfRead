@@ -54,3 +54,25 @@ def test_tracker_holds_a_missed_frame(cfg: dict[str, Any]) -> None:
     for _ in range(40):  # longer than hold_s: dropped
         last = t.step(*none)
     assert last is None
+
+
+def test_surfed_wave_is_a_band_around_the_surfer(cfg: dict[str, Any]) -> None:
+    from surfread.wavecam import surfed_wave
+
+    wave_cfg = load_config("wave")
+    img = np.zeros((200, 300, 3), np.uint8)
+    img[:] = (120, 90, 40)  # dark blue sea
+    img[60:90] = (235, 235, 235)  # the surfer's foam band, just above him
+    box = (140.0, 90.0, 160.0, 130.0)  # 40 px tall, feet at 130
+    res = surfed_wave(img, box, None, wave_cfg, cfg)
+    assert res is not None
+    cara, espuma = res
+    assert cara[120, 20] and cara[165, 20]  # face rows across the frame (feet ± 1 box)
+    assert not cara[180, 20] and not cara[50, 20]  # beyond the band
+    assert espuma[75, 150] and not cara[75, 150]  # its foam, 1-1.5 boxes up
+    sky = np.zeros((200, 300), bool)
+    sky[:100] = True
+    cara_s, espuma_s = surfed_wave(img, box, sky, wave_cfg, cfg) or (None, None)
+    assert cara_s is not None and espuma_s is not None
+    assert not espuma_s[75, 150] and not cara_s[95, 20]  # never in the sky
+    assert surfed_wave(img, None, None, wave_cfg, cfg) is None

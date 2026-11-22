@@ -6,9 +6,9 @@
 For every clip of the set (``eval/conjunto.json``), ``fotogramas_por_clip`` frames spread
 over the clip are saved to ``data/eval_ola/frames/<clip>/<frame>.png`` (data/ is not
 committed: third-party clips stay internal) with ``data/eval_ola/frames.json``. The page
-shows them; the annotator draws polygons of two classes, **cara** (the face of the wave
-being surfed) and **espuma** (foam / breaking lip, of any wave); everything else is
-**resto** (sky, flat sea, other waves). "Descargar JSON" saves the polygons in original
+shows them; the annotator draws polygons of two classes of the wave being surfed only,
+**cara** (its unbroken face) and **espuma** (its foam / breaking lip); everything else is
+**resto** (sky, flat sea, other waves and their foam). "Descargar JSON" saves the polygons in original
 video pixels: put the file in ``data/labels/`` for ``eval/evaluar.py``. Drawings are kept
 in the browser. No API calls.
 """
@@ -111,9 +111,10 @@ button.ns.on{background:#666;color:#fff}.st{color:#555;font-size:13px}h2{font-si
 <button id="dl">Descargar JSON</button><span id="n" class="st"></span></header>
 <main>
 <div class="intro"><b>Qué hacer</b> ({{N}} fotogramas)
-<ul><li><b>Cara</b> (azul): la cara de la ola que surfea, el agua sin romper entre su cresta y su base.</li>
-<li><b>Espuma</b> (morado): toda la espuma y el labio rompiendo, de cualquier ola.</li>
-<li>Lo que no marques es <b>resto</b> (cielo, mar plano, otras olas sin romper).</li></ul>
+<p><b>Solo la ola que surfea</b> el surfista:</p>
+<ul><li><b>Cara</b> (azul): su cara, el agua sin romper entre su cresta y su base.</li>
+<li><b>Espuma</b> (morado): su espuma y su labio rompiendo (también la espuma que cae por su cara).</li>
+<li>Lo que no marques es <b>resto</b>: cielo, mar plano y <b>las otras olas, también su espuma</b> (la ola de detrás, la ola rota de delante).</li></ul>
 Elige la clase y haz clic alrededor de la zona; <b>Cerrar</b> (o clic sobre el primer punto) termina
 el polígono. Puedes hacer varios polígonos por clase. Basta con 8-15 puntos por polígono.
 Al final, <b>Descargar JSON</b>. Se guarda en este navegador.</div>

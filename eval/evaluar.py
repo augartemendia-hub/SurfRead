@@ -3,8 +3,9 @@
     uv run python eval/evaluar.py [--anotacion data/labels/anotacion_ola_Axier.json] \\
         [--lineas data/labels/ola_dibujada_Axier.csv] [--metodo base] [--out out/eval_ola]
 
-Classes: **ola** (the wave being surfed, face and foam on it), **cara** (its unbroken
-face), **espuma** (foam / breaking lip, any wave), **resto**. Truth comes from polygons
+Classes, all of the wave being surfed: **ola** (face and foam), **cara** (its unbroken
+face), **espuma** (its foam / breaking lip); **resto** is everything else (sky, flat sea,
+other waves and their foam). Truth comes from polygons
 (``scripts/anotar_ola.py``: cara and espuma; ola = their union) and/or from crest and base
 lines (``scripts/dibujar_ola.py``: ola = the band between them; clips matched by the
 ``alias`` of ``eval/conjunto.json``). For every annotated frame: IoU per class present in

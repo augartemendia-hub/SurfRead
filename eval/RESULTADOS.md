@@ -6,7 +6,7 @@ Cada etapa se mide igual (`eval/evaluar.py`, etapa 1) sobre el conjunto de evalu
 - **IoU ola**: la ola que surfea (cara + espuma sobre ella) frente a la banda entre la
   cresta y la base dibujadas por el dueño (`data/labels/ola_dibujada_Axier.csv`, 37
   fotogramas de 4 vídeos); con la anotación por polígonos, cara ∪ espuma.
-- **IoU espuma**: polígonos de espuma (`scripts/anotar_ola.py`), pendiente de anotar.
+- **IoU espuma**: la espuma de la ola que surfea (polígonos, `scripts/anotar_ola.py`), pendiente de anotar. La espuma de otras olas es "resto".
 - **Estabilidad temporal**: IoU medio entre las máscaras de fotogramas seguidos (1 = no
   parpadea). Ojo: un método que no detecta nada también es "estable".
 

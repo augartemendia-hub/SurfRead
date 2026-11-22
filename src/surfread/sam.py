@@ -98,11 +98,15 @@ class Sam2Video:
             )  # fmt: skip
             self.objects = sorted({*self.objects, *ids})
         if masks:
-            for i, mk in sorted(masks.items()):
-                self.proc.add_inputs_to_inference_session(
-                    inference_session=self.session, frame_idx=self.idx, obj_ids=i,
-                    input_masks=mk.astype(np.float32), original_size=size,
-                )  # fmt: skip
+            # Several objects go in one call (one by one, the model rejects the second).
+            ids = sorted(masks)
+            self.proc.add_inputs_to_inference_session(
+                inference_session=self.session, frame_idx=self.idx,
+                obj_ids=ids if len(ids) > 1 else ids[0],
+                input_masks=[masks[i].astype(np.float32) for i in ids] if len(ids) > 1
+                else masks[ids[0]].astype(np.float32),
+                original_size=size,
+            )  # fmt: skip
             self.objects = sorted({*self.objects, *masks})
         if not self.objects:
             return {}  # nothing to track yet: the frame is not fed to the session

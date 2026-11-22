@@ -124,7 +124,34 @@ def metodo_franja(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     return up(res[0]), up(res[1])
 
 
-METODOS: dict[str, Metodo] = {"base": metodo_base, "cielo": metodo_cielo, "franja": metodo_franja}
+def metodo_sam_espuma(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
+    """Stage 4: the wave is the stage 3 band; its foam comes from SAM 2 prompted with the
+    stage 3 masks and propagated (``surfread.wavesam``). Clipping it to the band was
+    measured and dropped (espuma 0.51 -> 0.49). Before the first key frame, and without a
+    surfer, stage 3 / 2a."""
+
+    from surfread.sam import Sam2Video
+    from surfread.wavesam import SurferGuidedSam
+
+    cam = ctx.setdefault("cam", load_config("wavecam"))
+    guide = ctx.get("sam")
+    if guide is None:
+        guide = ctx["sam"] = SurferGuidedSam(Sam2Video(), cam)
+    box = ctx.get("track", {}).get(ctx.get("k", -1))
+    stage3 = metodo_franja(frame, ctx)
+    sky = _horizon_sky(frame, ctx)
+    rgb = np.asarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), np.uint8)
+    res = guide.step(rgb, box, sky, stage3 if box is not None else None)
+    ctx["restarts"] = guide.restarts
+    return stage3 if res is None else (stage3[0] | stage3[1], res[1])
+
+
+METODOS: dict[str, Metodo] = {
+    "base": metodo_base,
+    "cielo": metodo_cielo,
+    "franja": metodo_franja,
+    "sam_espuma": metodo_sam_espuma,
+}
 
 
 # --------------------------------------------------------------------------- truth & metrics

@@ -18,6 +18,10 @@ Cada etapa se mide igual (`eval/evaluar.py`, etapa 1) sobre el conjunto de evalu
 | 2b · + estabilización (homografía ORB/RANSAC) y suavizado temporal de las máscaras | 0,37 (α 0,5: no actúa; α 0,35: ola hueca 0,58 → 0,50) | 0,39 | 0,90 (α 0,35: ola hueca 0,89 → 0,74) | 98 ms | **no** (eliminado) |
 | 3 · ola = franja alrededor de los pies del surfista (1 cuerpo arriba y abajo) + espuma de su franja (HSV margen 70, sat 50), sin cielo | 0,60 | 0,46 | 0,92 | 49 ms | **sí** |
 | 3 · flujo óptico (Farneback) y gradiente vertical | (AUC 0,56 y 0,50: no separan ola de resto) | | | | **no** (no se implementó en el pipeline) |
+| 4a · SAM 2 (tiny) con puntos desde la caja del surfista, propagado | 0,36 | 0,20 | 0,89 | 657 ms | **no** (eliminado) |
+| 4b · SAM 2 con las máscaras de la etapa 3 como prompt, cara y espuma de SAM | 0,57 | 0,51 | 0,91 | 672 ms | **no** (baja la ola) |
+| 4c · ola = franja de la etapa 3, espuma = SAM 2 (prompt: máscaras de la etapa 3) | 0,60 | **0,51** | 0,92 | 662 ms | **sí** (opcional: 13 × más lento) |
+| 4d · 4c con la espuma de SAM recortada a la franja | 0,59 | 0,49 | 0,91 | 666 ms | **no** (eliminado) |
 
 ## Etapa 0 · Auditoría (2026-11-22)
 
@@ -117,3 +121,36 @@ contraluz el detector no lo ve (ahí se cae a la etapa 2).
 - **Resultado** (todos los clips): ola 0,38 → **0,60**, espuma 0,40 → 0,46, estabilidad 0,92.
   Cara en los vídeos propios: 0,14 → 0,60 (Video_3) y 0,00 → 0,53 (Video_4). Contraluz: 0 (sin surfista).
 - **Se queda:** `surfed_wave` en `surfread.wavecam`, sección `franja` y `espuma` de `config/wavecam.yaml`.
+
+## Etapa 4 · SAM 2 guiado por el surfista (2026-11-22)
+
+SAM 2.1 tiny (`transformers`, predictor de vídeo en streaming), dos objetos: cara de la ola
+surfeada y su espuma. Se reinicia desde prompts nuevos cuando la IoU de la ola con el
+fotograma anterior baja de 0,5, cuando la máscara casi desaparece o cada 150 fotogramas.
+Sin surfista (contraluz) no hay prompt y se cae a la etapa 2.
+
+- **4a · SAM solo (puntos desde la caja):** cara delante y debajo de la tabla, labio encima,
+  negativos en el surfista, el cielo y el mar lejano. Ola 0,36: SAM se queda con trozos
+  (la cara oscura de Video_3: 0,11) o con todo el mar. **Eliminado.**
+- **4b · SAM + prompts de la etapa 3:** con las máscaras de la franja como prompt, SAM afina la
+  espuma (0,46 → 0,51) pero encoge la cara (0,60 → 0,43 en Video_3): ola 0,60 → 0,57. No se queda.
+- **4c · franja + espuma de SAM: se queda.** La ola sigue siendo la franja de la etapa 3 y la
+  espuma la da SAM. Ola 0,60 (igual), espuma 0,46 → 0,51, estabilidad 0,92 (igual). Por clip,
+  espuma: Video_4 0,58 → 0,68, mucha espuma 0,57 → 0,67, ola hueca 0,56 → 0,68, Video_1
+  0,51 → 0,57, Video_2 0,64 → 0,70; **empeora en Video_3** (0,38 → 0,26): SAM extiende la
+  espuma a la ola rota de detrás (el problema de mezclar olas que señaló el dueño).
+- **4d · recortar la espuma de SAM a la franja:** arregla Video_3 a medias (0,26 → 0,34) pero baja
+  el resto: espuma 0,49. **Eliminado.**
+- Coste: 13 × más lento que la etapa 3 (≈ 0,66 s por fotograma en CPU, Mac). Por eso es una
+  opción, no el camino por defecto: la etapa 3 sigue siendo la base rápida.
+
+### Código eliminado en la etapa 4
+
+| Qué | Por qué |
+|---|---|
+| Prompts de puntos desde la caja (`box_prompts`, `side`, `face_up`, `below`, `lip_up`, `far_sea` en `config/wavecam.yaml`, método `sam_caja`) | Ola 0,36 frente a 0,60 de la etapa 3 |
+| Cara de SAM (método `sam_etapa3`) | Encoge la cara: ola 0,60 → 0,57 |
+| Recorte de la espuma de SAM a la franja | Espuma 0,51 → 0,49 |
+
+Arreglo de paso: `Sam2Video.step(masks=...)` mete ahora todas las máscaras en una sola
+llamada (por separado, el modelo rechazaba el segundo objeto).

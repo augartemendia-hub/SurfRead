@@ -26,3 +26,9 @@ espuma:                     # foam of the surfed wave (HSV, relative to the wate
   water_margin: 70          # brighter than the water's median by this
   max_saturation: 50
 
+# Stage 4: SAM 2 guided by the surfer (surfread.wavesam), box heights from the surfer's box.
+sam:
+  reinit_iou: 0.5           # restart when the wave mask's IoU with the previous frame drops below
+  min_area_frac: 0.01       # … or when it covers less than this share of the frame
+  max_frames: 150           # and at least every N frames
+

@@ -9,6 +9,11 @@ Cada etapa se mide igual (`eval/evaluar.py`, etapa 1) sobre el conjunto de evalu
 - **IoU espuma**: la espuma de la ola que surfea (polígonos del dueño, `data/labels/anotacion_ola_Axier.json`, 70 fotogramas de 7 clips). La espuma de otras olas es "resto".
 - **Estabilidad temporal**: IoU medio entre las máscaras de fotogramas seguidos (1 = no
   parpadea). Ojo: un método que no detecta nada también es "estable".
+- **Saltos** (desde la etapa 5): % de fotogramas donde la ola cambia más de una décima
+  (IoU < 0,9) o su espuma más de la mitad (IoU < 0,5) respecto al anterior, y lo que cambia
+  ocupa más del 1 % de la imagen (las motas de espuma que parpadean no cuentan).
+- **Error líneas** (desde la etapa 5): distancia de la cresta y la base dibujadas por el dueño
+  al borde de arriba y de abajo de la ola predicha, en alturas del surfista (máx. 1).
 
 | Etapa | IoU ola | IoU espuma | Estabilidad temporal | Tiempo / frame | ¿Se queda? |
 |---|---|---|---|---|---|
@@ -22,6 +27,10 @@ Cada etapa se mide igual (`eval/evaluar.py`, etapa 1) sobre el conjunto de evalu
 | 4b · SAM 2 con las máscaras de la etapa 3 como prompt, cara y espuma de SAM | 0,57 | 0,51 | 0,91 | 672 ms | **no** (baja la ola) |
 | 4c · ola = franja de la etapa 3, espuma = SAM 2 (prompt: máscaras de la etapa 3) | 0,60 | **0,51** | 0,92 | 662 ms | **sí** (opcional: 13 × más lento) |
 | 4d · 4c con la espuma de SAM recortada a la franja | 0,59 | 0,49 | 0,91 | 666 ms | **no** (eliminado) |
+| 5 (ref.) · etapa 3 con las métricas nuevas: saltos 2 %, error líneas 0,47 | 0,60 | 0,46 | 0,92 | 51 ms | — |
+| 5a · cresta y base seguidas en el clip (bordes + Viterbi, escala del surfista suavizada); saltos 3 %, error líneas 0,32 | **0,65** | **0,49** | 0,91 | 68 ms | **sí** |
+| 5b · 5a + memoria de la espuma en el marco del surfista (peso 0,7); saltos 3 % | 0,65 | 0,48 | 0,91 | 68 ms | **no** (eliminado) |
+| 5c · 5a dejando la espuma 0,3 / 0,6 cuerpos sobre la cresta; saltos 4 % | 0,64 / 0,62 | 0,47 / 0,45 | 0,92 | 69 ms | **no** |
 
 ## Etapa 0 · Auditoría (2026-11-22)
 
@@ -154,3 +163,37 @@ Sin surfista (contraluz) no hay prompt y se cae a la etapa 2.
 
 Arreglo de paso: `Sam2Video.step(masks=...)` mete ahora todas las máscaras en una sola
 llamada (por separado, el modelo rechazaba el segundo objeto).
+
+## Etapa 5 · Descriptores geométricos y continuidad (2026-11-22)
+
+El dueño vio que la zona segmentada crece o encoge de golpe entre fotogramas. Medido en
+Video_4: la caja del surfista no salta, pero su altura va de 165 a 393 px (se agacha y se
+estira) y la franja de la etapa 3 escala con ella; la espuma parpadea (motas) y SAM salta en
+cada reinicio (fotogramas 150, 300, 339).
+
+- **La ola no está a una distancia fija de los pies.** En las anotaciones del dueño la
+  cresta y la base varían ≈ 45 % dentro de un clip, con cualquier escala (caja, mediana 1 s,
+  4 s, clip): el surfista sube y baja por la pared. Cresta y base se correlacionan
+  (-0,47): altura de ola ≈ 2,0 cuerpos (CV 0,27).
+- **Descriptores**: cresta y base, en alturas del surfista desde los pies; escala = mediana
+  de la altura del surfista en 1 s.
+- **Cresta**: perfil de bordes horizontales a 2 cuerpos a cada lado del surfista (sin él);
+  en todo el clip, el camino de bordes fuertes cerca de 1,05 cuerpos que menos se mueve entre
+  fotogramas (Viterbi). Error cresta 0,39 → 0,24 cuerpos; la espuma o la mezcla como perfil
+  no mejoran a los bordes.
+- **Base**: los bordes no la encuentran (0,39 → 0,45); se usa 0,5 · (2,0 − cresta) + 0,5 · 0,75.
+  Error base 0,40 → 0,35. Dejando cada clip fuera se eligen los mismos parámetros.
+- **Resultado**: ola 0,60 → **0,65** (Video_3 0,61 → 0,74, Video_4 0,63 → 0,77), espuma
+  0,46 → **0,49**, error líneas 0,47 → **0,32**. Saltos: vídeos propios 4 % → 2 % y 3 % → 2 %;
+  competición 1 % → 4 % y 2 % → 5 % (la espuma cortada en la cresta cambia al moverse la
+  cresta); total 2 % → 3 %. Se queda por la ola y las líneas.
+- **Se queda**: `surfread.wavelines` (`row_profile`, `smooth_scale`, `track_crest`,
+  `wave_lines`, `lines_wave`), sección `lineas` de `config/wavecam.yaml`. Es offline (mira
+  todo el clip), como el resto del análisis de vídeos grabados.
+
+### Código eliminado en la etapa 5
+
+| Qué | Por qué |
+|---|---|
+| Memoria de la espuma en el marco del surfista (`FoamMemory`, `foam_memory`) | Mismos saltos (3 %), espuma 0,49 → 0,48 |
+| Espuma por encima de la cresta (`foam_above` > 0) | Peor en todo; queda en 0 |

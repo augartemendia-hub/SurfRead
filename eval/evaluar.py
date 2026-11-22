@@ -146,11 +146,70 @@ def metodo_sam_espuma(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     return stage3 if res is None else (stage3[0] | stage3[1], res[1])
 
 
+def _clip_lines(ctx: dict[str, Any]) -> list[tuple[float, float] | None]:
+    """Stage 5 pre-pass: crest / base rows (work size) for every frame of the clip."""
+    from surfread.wavelines import row_profile, wave_lines
+
+    cfg = ctx.setdefault("cfg", load_config("wave"))
+    cam = ctx.setdefault("cam", load_config("wavecam"))
+    cap = cv2.VideoCapture(str(ctx["video"]))
+    profiles: list[Any] = []
+    boxes: list[Any] = []
+    h = 0
+    k = 0
+    while True:
+        ok, raw = cap.read()
+        if not ok:
+            break
+        small, s = _work(np.asarray(raw, np.uint8), int(cfg["work_width_px"]))
+        h = small.shape[0]
+        box = ctx["track"].get(k)
+        b = None if box is None else (box[0] * s, box[1] * s, box[2] * s, box[3] * s)
+        gray = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.uint8)
+        profiles.append(None if b is None else row_profile(gray, b, cam))
+        boxes.append(b)
+        k += 1
+    cap.release()
+    return wave_lines(profiles, boxes, float(ctx.get("fps", 25.0)), h, cam)
+
+
+def metodo_lineas(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
+    """Stage 5: the wave between the crest and base lines followed through the clip
+    (``surfread.wavelines``), its foam inside them, sky removed; without a surfer, 2a."""
+    from surfread.wavelines import lines_wave
+
+    if "lineas" not in ctx:
+        ctx["lineas"] = _clip_lines(ctx)
+    k = ctx.get("k", -1)
+    lines = ctx["lineas"][k] if 0 <= k < len(ctx["lineas"]) else None
+    box = ctx.get("track", {}).get(k)
+    if box is None or lines is None:
+        return metodo_cielo(frame, ctx)
+    cfg = ctx["cfg"]
+    cam = ctx["cam"]
+    small, s = _work(frame, int(cfg["work_width_px"]))
+    sky = _horizon_sky(frame, ctx)
+    h, w = frame.shape[:2]
+    skys = None if sky is None else np.asarray(
+        cv2.resize(sky.astype(np.uint8), (small.shape[1], small.shape[0]),
+                   interpolation=cv2.INTER_NEAREST) > 0)  # fmt: skip
+    b = (box[0] * s, box[1] * s, box[2] * s, box[3] * s)
+    cara, espuma = lines_wave(small, b, lines, skys, cfg, cam)
+
+    def up(m: Mask) -> Mask:
+        return np.asarray(
+            cv2.resize(m.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
+        )
+
+    return up(cara), up(espuma)
+
+
 METODOS: dict[str, Metodo] = {
     "base": metodo_base,
     "cielo": metodo_cielo,
     "franja": metodo_franja,
     "sam_espuma": metodo_sam_espuma,
+    "lineas": metodo_lineas,
 }
 
 
@@ -192,6 +251,32 @@ def load_lines(path: Path, conjunto: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"clip": c, "frame": f, "banda": d} for (c, f), d in sorted(acc.items())]
 
 
+def is_jump(pc: dict[str, Mask], prev: dict[str, Mask]) -> bool:
+    """A visible jump between consecutive frames: the wave changes by more than a tenth
+    (IoU < 0.9) or its foam by more than a half (IoU < 0.5), and the pixels that change
+    cover more than 1 % of the image (specks of foam flickering are not a jump)."""
+
+    def changed(c: str, limit: float) -> bool:
+        return iou(pc[c], prev[c]) < limit and float((pc[c] ^ prev[c]).mean()) > 0.01
+
+    return changed("ola", 0.9) or changed("espuma", 0.5)
+
+
+def line_errors(ola: Mask, banda: dict[str, list[list[int]]], bh: float) -> list[float]:
+    """Distance, in surfer heights, from each drawn crest / base point to the top / bottom
+    of the predicted wave in that column (a missing column counts as a 1-body miss)."""
+    w = ola.shape[1]
+    out: list[float] = []
+    for linea, top in (("cresta", True), ("base", False)):
+        for x, y in banda[linea]:
+            col = np.nonzero(ola[:, int(np.clip(x, 0, w - 1))])[0]
+            if not col.size:
+                out.append(1.0)
+                continue
+            out.append(min(abs(float(col[0] if top else col[-1]) - y) / max(bh, 1.0), 1.0))
+    return out
+
+
 def pred_classes(cara: Mask, espuma: Mask) -> dict[str, Mask]:
     """Exclusive classes from a method's masks (espuma wins over cara); ola = both."""
     c = cara & ~espuma
@@ -227,14 +312,21 @@ def evaluate(anot: dict[str, Any], conjunto: dict[str, Any], metodo: Metodo,
     for a in anot["anotaciones"]:
         if not a.get("no_se_ve"):
             by_clip.setdefault(a["clip"], {}).setdefault(int(a["frame"]), []).append(a)
-    res: dict[str, Any] = {"clips": {}, "iou": {k: [] for k in CLASES}, "estab": [], "seg": []}
+    res: dict[str, Any] = {
+        "clips": {}, "iou": {k: [] for k in CLASES}, "estab": [], "seg": [], "saltos": [],
+        "lineas": [],
+    }  # fmt: skip
     for clip in conjunto["clips"]:
         cid, ann = clip["id"], by_clip.get(clip["id"], {})
         cap = cv2.VideoCapture(clip["video"])
         fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
-        ctx: dict[str, Any] = {"fps": fps, "track": load_track(tracks / cid / "track.csv")}
+        ctx: dict[str, Any] = {
+            "fps": fps, "track": load_track(tracks / cid / "track.csv"), "video": clip["video"],
+        }  # fmt: skip
         prev: dict[str, Mask] | None = None
         estab: list[float] = []
+        saltos: list[float] = []
+        lineas: list[float] = []
         writer = None
         ious: dict[str, list[float]] = {k: [] for k in CLASES}
         k = 0
@@ -250,6 +342,7 @@ def evaluate(anot: dict[str, Any], conjunto: dict[str, Any], metodo: Metodo,
             pc = pred_classes(cara, espuma)
             if prev is not None:
                 estab.append(float(np.nanmean([iou(pc[c], prev[c]) for c in ("cara", "espuma")])))
+                saltos.append(float(is_jump(pc, prev)))
             prev = pc
             if out is not None:
                 if writer is None:
@@ -261,6 +354,9 @@ def evaluate(anot: dict[str, Any], conjunto: dict[str, Any], metodo: Metodo,
                 h, w = frame.shape[:2]
                 if "banda" in a:
                     tr = {"ola": band_mask(a["banda"]["cresta"], a["banda"]["base"], h, w)}
+                    box = ctx["track"].get(k)
+                    if box is not None:
+                        lineas += line_errors(pc["ola"], a["banda"], box[3] - box[1])
                 else:
                     tr = truth_masks(a["poligonos"], h, w)
                 for c in tr:
@@ -275,20 +371,26 @@ def evaluate(anot: dict[str, Any], conjunto: dict[str, Any], metodo: Metodo,
         res["clips"][cid] = {
             "iou": {c: _mean(v) for c, v in ious.items()},
             "estab": _mean(estab),
+            "saltos": _mean(saltos),
+            "lineas": _mean(lineas),
             "n_anotados": len(ann),
         }
         for c in CLASES:
             res["iou"][c] += ious[c]
         res["estab"] += estab
+        res["saltos"] += saltos
+        res["lineas"] += lineas
     res["resumen"] = {
         "iou_ola": _mean(res["iou"]["ola"]),
         "iou_cara": _mean(res["iou"]["cara"]),
         "iou_espuma": _mean(res["iou"]["espuma"]),
         "iou_resto": _mean(res["iou"]["resto"]),
         "estabilidad": _mean(res["estab"]),
+        "saltos": _mean(res["saltos"]),
+        "error_lineas": _mean(res["lineas"]),
         "ms_por_frame": 1000 * _mean(res["seg"]),
     }
-    del res["seg"]
+    del res["seg"], res["saltos"], res["lineas"]
     return res
 
 
@@ -336,11 +438,12 @@ def main() -> int:
     for cid, c in res["clips"].items():
         i = c["iou"]
         print(f"{cid:16s} ola {i['ola']:.2f}  cara {i['cara']:.2f}  espuma {i['espuma']:.2f}  "
-              f"resto {i['resto']:.2f}  estab {c['estab']:.2f}  "
-              f"({c['n_anotados']} anotados)")  # fmt: skip
+              f"resto {i['resto']:.2f}  estab {c['estab']:.2f}  saltos {c['saltos']:.0%}  "
+              f"lineas {c['lineas']:.2f}  ({c['n_anotados']} anotados)")  # fmt: skip
     r = res["resumen"]
     print(f"\n| {args.metodo} | {r['iou_ola']:.2f} | {r['iou_espuma']:.2f} | "
-          f"{r['estabilidad']:.2f} | {r['ms_por_frame']:.0f} ms | ? |")  # fmt: skip
+          f"{r['estabilidad']:.2f} | {r['saltos']:.0%} | {r['error_lineas']:.2f} | "
+          f"{r['ms_por_frame']:.0f} ms | ? |")  # fmt: skip
     return 0
 
 

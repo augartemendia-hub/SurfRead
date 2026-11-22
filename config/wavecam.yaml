@@ -26,6 +26,25 @@ espuma:                     # foam of the surfed wave (HSV, relative to the wate
   water_margin: 70          # brighter than the water's median by this
   max_saturation: 50
 
+# Stage 5: the surfed wave as crest and base lines followed through the clip
+# (surfread.wavelines). Heights in surfer heights from the feet. Chosen on the owner's
+# annotation: crest error 0.39 -> 0.24, base 0.40 -> 0.35 (same values leaving each clip out).
+lineas:
+  scale_window_s: 1.0       # surfer height = running median over this window
+  side: 2.0                 # edge profile across this many surfer heights each side
+  grid_min: 0.1             # crest searched from this far above the feet …
+  grid_max: 2.5             # … to this far
+  grid_n: 49
+  crest_prior: 1.05         # typical crest height (owner's annotation, median)
+  crest_sigma: 0.8          # how far the crest may wander from it
+  edge_weight: 3.0          # pull of a strong horizontal edge
+  outside_cost: 5.0         # crest rows outside the image
+  smooth: 80.0              # cost of moving the crest between frames (per height squared)
+  base_prior: 0.75          # typical depth of the base below the feet
+  wave_height: 2.0          # crest-to-base height (owner's annotation, mean)
+  base_mix: 0.5             # base = mix * (wave_height - crest) + (1 - mix) * base_prior
+  foam_above: 0.0           # the surfer's foam counts up to this far above the crest
+
 # Stage 4: SAM 2 guided by the surfer (surfread.wavesam), box heights from the surfer's box.
 sam:
   reinit_iou: 0.5           # restart when the wave mask's IoU with the previous frame drops below

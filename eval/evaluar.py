@@ -38,6 +38,7 @@ import numpy.typing as npt
 from surfread.config import load_config
 from surfread.video import open_writer
 from surfread.wave import face_mask, whitewater_mask
+from surfread.wavecam import Horizon, HorizonTracker
 
 Mask = npt.NDArray[np.bool_]
 Frame = npt.NDArray[np.uint8]
@@ -65,7 +66,39 @@ def metodo_base(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     return up(face_mask(hsv, cfg)), up(whitewater_mask(hsv, cfg))
 
 
-METODOS: dict[str, Metodo] = {"base": metodo_base}
+def _work(frame: Frame, width: int) -> tuple[Frame, float]:
+    h, w = frame.shape[:2]
+    s = width / w
+    return np.asarray(
+        cv2.resize(frame, (width, round(h * s)), interpolation=cv2.INTER_AREA), np.uint8
+    ), s
+
+
+def _horizon_sky(frame: Frame, ctx: dict[str, Any]) -> Mask | None:
+    """Stage 2: sky above the horizon at the frame size (None without a horizon)."""
+    cam = ctx.setdefault("cam", load_config("wavecam"))
+    small, s = _work(frame, 640)
+    tracker = ctx.setdefault("hz", HorizonTracker(cam, float(ctx.get("fps", 25.0))))
+    hz = tracker.step(
+        np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.uint8),
+        np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2HSV), np.uint8),
+    )
+    if hz is None:
+        return None
+    h, w = frame.shape[:2]
+    return Horizon(hz.y0 / s, hz.slope).sky(h, w)
+
+
+def metodo_cielo(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
+    """Stage 2a: the line base, nothing above the horizon (sky is never wave)."""
+    cara, espuma = metodo_base(frame, ctx)
+    sky = _horizon_sky(frame, ctx)
+    if sky is not None:
+        cara, espuma = cara & ~sky, espuma & ~sky
+    return cara, espuma
+
+
+METODOS: dict[str, Metodo] = {"base": metodo_base, "cielo": metodo_cielo}
 
 
 # --------------------------------------------------------------------------- truth & metrics
@@ -133,7 +166,7 @@ def evaluate(anot: dict[str, Any], conjunto: dict[str, Any], metodo: Metodo,
         cid, ann = clip["id"], by_clip.get(clip["id"], {})
         cap = cv2.VideoCapture(clip["video"])
         fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
-        ctx: dict[str, Any] = {}
+        ctx: dict[str, Any] = {"fps": fps}
         prev: dict[str, Mask] | None = None
         estab: list[float] = []
         writer = None

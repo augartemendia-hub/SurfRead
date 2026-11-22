@@ -1,0 +1,17 @@
+# Stage 2 of the wave detection (surfread.wavecam): horizon and sky.
+
+horizon:
+  strips: 8                 # vertical strips searched for the sky/sea boundary
+  min_strips: 4             # at least this many strips must find it
+  max_row_frac: 0.6         # only in the upper part of the frame
+  min_sky_frac: 0.04        # the sky band must be at least this tall
+  sky_max_texture: 0.35     # mean |Laplacian| of a sky row (smooth)
+  sky_min_brightness: 120   # and bright …
+  sky_max_saturation: 80    # … and unsaturated (dark smooth rows are sea, not sky)
+  window_frac: 0.03         # rows compared above / below a candidate horizon
+  min_jump: 1.0             # texture jump (relative) + brightness drop needed to accept it
+  max_residual_frac: 0.03   # strips farther than this from the line are dropped
+  max_tilt_deg: 8
+  track:                    # followed through the clip (HorizonTracker)
+    window: 9               # median of the last N detections
+    hold_s: 1.0             # kept this long when a frame finds none

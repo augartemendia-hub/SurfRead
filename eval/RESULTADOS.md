@@ -14,6 +14,8 @@ Cada etapa se mide igual (`eval/evaluar.py`, etapa 1) sobre el conjunto de evalu
 |---|---|---|---|---|---|
 | 0 · Auditoría y limpieza | — | — | — | — | — (sin métrica todavía) |
 | 1 · Línea base: color (cara = blob verde/turquesa, espuma = brillante y poco saturada) | 0,36 | 0,36 | 0,90 | 23 ms | sí (referencia) |
+| 2a · + cielo como negativo (horizonte por frontera cielo/mar, seguido en el tiempo) | 0,38 | 0,40 | 0,90 | 49 ms | **sí** |
+| 2b · + estabilización (homografía ORB/RANSAC) y suavizado temporal de las máscaras | 0,37 (α 0,5: no actúa; α 0,35: ola hueca 0,58 → 0,50) | 0,39 | 0,90 (α 0,35: ola hueca 0,89 → 0,74) | 98 ms | **no** (eliminado) |
 
 ## Etapa 0 · Auditoría (2026-11-22)
 
@@ -61,3 +63,33 @@ Con los polígonos del dueño (70 fotogramas) más las líneas (37), la línea b
 
 A contraluz no detecta nada (la espuma dorada no pasa los umbrales y la cara no es verde).
 En Video_4 la "cara" que encuentra es el mar de detrás: IoU cara 0,00.
+
+## Etapa 2 · Horizonte y cámara (2026-11-22)
+
+Solo 2 de los 7 clips muestran cielo (ola hueca y mucha espuma, ambos del dataset abierto);
+los vídeos propios, los de competición y el contraluz son mar hasta arriba.
+
+- **Horizonte.** Canny + Hough (primera versión) fallaba: no veía el horizonte con bruma y se
+  inventaba uno en olas (Video_3, Video_1). Se sustituyó por la frontera cielo/mar: en 8
+  franjas, el salto de textura más fuerte bajo una banda lisa, clara y poco saturada; recta
+  robusta. Resultado: horizonte en 52/81 y 14/21 fotogramas muestreados de los clips con
+  cielo, 0 falsos en los otros 5. Seguido en el tiempo (mediana de 9 detecciones, se
+  mantiene 1 s si falta) para que el recorte del cielo no parpadee.
+- **2a · cielo como negativo: se queda.** Ola 0,36 → 0,38, espuma 0,36 → 0,40, estabilidad
+  igual (0,90). Falsos positivos en el cuarto superior de la imagen (verdad = resto):
+  ola hueca 69 % → 16 %, mucha espuma 99 % → 20 %. En el clip de mucha espuma la línea queda
+  algo alta (bruma) y el mar lejano, claro y liso, sigue pareciendo espuma: es un problema
+  de la espuma por color (etapa 3).
+- **2b · estabilización + suavizado: eliminado.** ORB + RANSAC sobre la banda del horizonte o el
+  mar lejano solo encuentra homografía en el 28 % de los fotogramas (227/819): ni el mar lejano
+  está quieto. El suavizado sin compensar bien la cámara baja la ola (ola hueca 0,58 → 0,50) y
+  la estabilidad (0,89 → 0,74). Código quitado (`Stabiliser`, `background_mask`, `smooth`).
+- Coste: el horizonte duplica el tiempo (23 → 49 ms por fotograma, bucle en Python sin
+  optimizar).
+
+### Código eliminado en la etapa 2
+
+| Qué | Por qué |
+|---|---|
+| Horizonte por Canny + Hough | Falsos horizontes en olas y fallos con bruma |
+| `Stabiliser`, `background_mask`, `smooth` (y su método de evaluación) | No mejoran IoU ni estabilidad; homografía en solo el 28 % de los fotogramas |

@@ -1,12 +1,10 @@
-"""M3: wave reference (whitewater, lip, horizon), camera motion and wave direction.
+"""M3: wave reference (whitewater, lip), camera motion and wave direction.
 
 Everything is deliberately simple and explainable:
 
 - **Whitewater**: bright, unsaturated pixels (foam and spray), cleaned with morphology.
 - **Wave face**: the largest green/teal saturated blob. The **lip line** is the top
   edge of that blob, fitted with a robust low-order polynomial across the columns.
-- **Horizon** (optional): the first row below a band of texture-free sky. Telephoto
-  surf footage often shows no sky, in which case the horizon is ``None``.
 - **Camera motion**: corners tracked with Lucas-Kanade between consecutive frames,
   a RANSAC similarity transform (pan + zoom + roll) per frame, accumulated into a
   transform from each frame to the ride's first frame. Features come from the open
@@ -28,7 +26,7 @@ import csv
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import cv2
 import numpy as np
@@ -36,9 +34,6 @@ import numpy.typing as npt
 
 from surfread.track import MainTrack, gaussian_smooth, montage
 from surfread.video import Frame, VideoInfo, iter_frames, open_writer
-
-if TYPE_CHECKING:
-    from surfread.wave_sam import SamWave
 
 FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
@@ -242,25 +237,6 @@ def fit_lip(profile: FloatArray, cfg: dict[str, Any]) -> Lip | None:
     return Lip(np.asarray(coef, dtype=np.float64), float(xs[keep].min()), float(xs[keep].max()))
 
 
-def horizon_row(gray: Frame, cfg: dict[str, Any]) -> int | None:
-    """First textured row below a bright, texture-free band at the top (sky).
-
-    Returns None if there is no sky (common with telephoto surf footage).
-    """
-    c = cfg["horizon"]
-    tex = np.abs(cv2.Laplacian(gray.astype(np.float32), cv2.CV_32F)).mean(axis=1)
-    limit = int(float(c["max_row_frac"]) * len(tex))
-    min_sky = max(1, int(float(c["min_sky_rows_frac"]) * len(tex)))
-    if limit <= min_sky or tex[:min_sky].mean() > float(c["sky_max_texture"]):
-        return None
-    if float(gray[:min_sky].mean()) < float(c["sky_min_brightness"]):
-        return None
-    for r in range(min_sky, limit):
-        if tex[r] >= float(c["sea_min_texture"]):
-            return r
-    return None
-
-
 # --------------------------------------------------------------------------- camera
 
 
@@ -331,7 +307,6 @@ class WaveResult:
 
     frames: npt.NDArray[np.int64]
     lips: list[Lip | None]  # per frame, full-res pixels
-    horizon: list[int | None]  # per frame, full-res row
     camera: FloatArray  # (N, 3, 3) frame → reference (first ride frame) transform
     inliers: npt.NDArray[np.int64]
     stab_center: FloatArray  # (N, 2) surfer centre in reference-frame pixels
@@ -346,17 +321,13 @@ class WaveResult:
     overview: Path | None = None
     key_frames: list[Path] = field(default_factory=list)
     face_near: FloatArray | None = None  # (N,) unbroken wave face share around the surfer
-    sam_share: dict[str, float] | None = None  # R5: share of frames with SAM face / foam
+    foam_side: float = math.nan  # mean foam side (+ = image right of the surfer)
+    foam_side_share: float = math.nan  # share of frames with foam on that side
 
     @property
     def lip_found(self) -> float:
         """Share of ride frames with a lip estimate."""
         return float(np.mean([lp is not None for lp in self.lips])) if self.lips else 0.0
-
-    @property
-    def horizon_found(self) -> float:
-        """Share of ride frames with a horizon."""
-        return float(np.mean([h is not None for h in self.horizon])) if self.horizon else 0.0
 
     @property
     def camera_pan_px(self) -> float:
@@ -374,14 +345,15 @@ def decide_direction(
     cfg: dict[str, Any],
     foam_share: float = math.nan,
 ) -> WaveDirection:
-    """Wave direction from net stabilised travel, else from the foam side.
+    """Wave direction: from the foam side first, else from net stabilised travel.
 
     ``foam_side`` is the mean signed horizontal offset of nearby foam relative to the
-    surfer (+ = foam on the image right). The surfer rides away from the foam.
-    ``foam_share`` is the share of frames with foam on that same side: when it reaches
-    ``direction.foam_overrides_share`` and the net travel says the opposite, the foam
-    wins. In a short clip full of manoeuvres (a cutback travels back towards the foam
-    for seconds) and with a drifting camera estimate, net travel is the weaker cue.
+    surfer (+ = foam on the image right); ``foam_share`` the share of frames with foam on
+    that side. The surfer rides away from the foam: foam on the right → the wave peels to
+    the left. With the foam on one side in at least ``direction.foam_share`` of the
+    frames that decides; net travel (fooled by a cutback travelling back for seconds or a
+    drifting camera estimate) only when the foam is not that clear. Owner's answers on
+    the four own videos: foam right 4/4, net travel 2/4.
     """
     finite = stab_center[np.isfinite(stab_center).all(axis=1)]
     travel = 0.0
@@ -392,15 +364,13 @@ def decide_direction(
         if np.isfinite(foam_side) and foam_side != 0
         else None
     )
+    sure = float(cfg["direction"]["foam_share"])
+    if foam_label is not None and np.isfinite(foam_share) and foam_share >= sure:
+        return WaveDirection(foam_label, "foam", travel)
     if abs(travel) >= float(cfg["direction"]["min_travel_box_heights"]):
-        motion_label = "right" if travel < 0 else "left"
-        sure = float(cfg["direction"]["foam_overrides_share"])
-        if foam_label not in (None, motion_label) and foam_share >= sure:
-            return WaveDirection(foam_label, "foam", travel)
-        return WaveDirection(motion_label, "motion", travel)
-    if np.isfinite(foam_side) and foam_side != 0:
-        # Foam on the image right → surfer travels image-left → right-hander.
-        return WaveDirection("right" if foam_side > 0 else "left", "foam", travel)
+        return WaveDirection("right" if travel < 0 else "left", "motion", travel)
+    if foam_label is not None:
+        return WaveDirection(foam_label, "foam", travel)
     return WaveDirection("unknown", "none", travel)
 
 
@@ -424,16 +394,11 @@ def run_wave(
     cfg: dict[str, Any],
     main: MainTrack,
     stance: str | None = None,
-    sam: SamWave | None = None,
 ) -> WaveResult:
-    """Run M3 over the ride and write ``wave.csv``, ``wave.mp4`` and debug images.
-
-    With ``sam`` (R5) the face and foam masks come from SAM 2, prompted from the colour
-    heuristic (which stays as the fallback); ``debug/wave_sam.png`` compares both."""
+    """Run M3 over the ride and write ``wave.csv``, ``wave.mp4`` and debug images."""
     ww, wh, s = _work_size(info, cfg)
     n = main.end - main.start + 1
     lips: list[Lip | None] = []
-    horizon: list[int | None] = []
     camera = np.repeat(np.eye(3)[None], n, axis=0)
     inliers = np.zeros(n, dtype=np.int64)
     foam_near = np.full(n, np.nan)
@@ -442,8 +407,6 @@ def run_wave(
     # Masks kept for rendering, bit-packed (8x smaller) at work size.
     masks: list[tuple[npt.NDArray[np.uint8], npt.NDArray[np.uint8]]] = []
     prev_gray: Frame | None = None
-    sam_keys = {int(v) for v in np.linspace(0, n - 1, 6).round()} if sam is not None else set()
-    sam_tiles: list[Frame] = []
     margin = float(cfg["camera"]["surfer_margin"])
     win = float(cfg["surfer"]["foam_window"])
 
@@ -457,6 +420,7 @@ def run_wave(
         hsv = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2HSV), dtype=np.uint8)
         gray = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), dtype=np.uint8)
         foam = whitewater_mask(hsv, cfg)
+        foam_all = foam  # every wave's foam: which side of the surfer it lies (direction)
         face = face_mask(hsv, cfg)
         bx1, by1, bx2, by2 = (float(v) * s for v in _box(main, k))
         wbox = (bx1, by1, bx2, by2)
@@ -464,21 +428,9 @@ def run_wave(
         use_bands = bool(cfg["bands"]["enabled"])
         if use_bands:
             foam, band = keep_surfer_band(foam, wbox, cfg)
-        if sam is not None:
-            hf, hw = face, foam
-            cx, cy = main.center[k] * s
-            face, foam = sam.segment(frame, face, foam, k, (float(cx), float(cy)))
-            if use_bands:
-                foam, band = keep_surfer_band(foam, wbox, cfg)
-            if k in sam_keys:
-                sam_tiles.append(
-                    _compare_tile(np.asarray(small, np.uint8), hf, hw, face, foam, idx)
-                )
         masks.append(
             (np.asarray(np.packbits(foam), np.uint8), np.asarray(np.packbits(face), np.uint8))
         )
-        hz = horizon_row(gray, cfg)
-        horizon.append(None if hz is None else round(hz / s))
 
         # Surfer box in work pixels, and the foam around it.
         x1, y1, x2, y2 = (v * s for v in _box(main, k))
@@ -513,7 +465,9 @@ def run_wave(
         if region.size:
             foam_near[k] = float(region.mean())
             face_near[k] = float(face_region.mean())
-            _ys, xs = np.nonzero(region)
+            side_region = foam_all[wy1:wy2, wx1:wx2].copy()
+            side_region[inside] = False
+            _ys, xs = np.nonzero(side_region)
             if xs.size:
                 foam_side[k] = float(np.mean(xs + wx1 - (x1 + x2) / 2) / bh)
 
@@ -557,18 +511,15 @@ def run_wave(
     fs_share = float(np.mean(np.sign(fs) == np.sign(fs_mean))) if fs.size else math.nan
     direction = decide_direction(stab, box_h, fs_mean, cfg, fs_share)
     res = WaveResult(
-        main.frames, lips, horizon, camera, inliers, stab, lip_y, lip_dist, foam_near,
+        main.frames, lips, camera, inliers, stab, lip_y, lip_dist, foam_near,
         direction, frontside_backside(direction.label, stance),
     )  # fmt: skip
     res.face_near = face_near
+    res.foam_side, res.foam_side_share = fs_mean, fs_share
 
     out_dir.mkdir(parents=True, exist_ok=True)
     debug_dir = out_dir / "debug"
     debug_dir.mkdir(parents=True, exist_ok=True)
-    if sam is not None:
-        res.sam_share = sam.share_used()
-        if sam_tiles:
-            cv2.imwrite(str(debug_dir / "wave_sam.png"), montage(sam_tiles, cols=2, width=1440))
     res.wave_csv = out_dir / "wave.csv"
     _write_csv(res.wave_csv, res, info.fps)
     res.trajectory_png = debug_dir / "trajectory.png"
@@ -608,27 +559,12 @@ def _smooth_nan(x: FloatArray, sigma: float) -> FloatArray:
     return y
 
 
-def _compare_tile(
-    small: Frame, hface: BoolArray, hfoam: BoolArray, face: BoolArray, foam: BoolArray, idx: int
-) -> Frame:
-    """Heuristic (left) vs final (right) masks: face green, foam magenta."""
-    tiles = []
-    for name, f, w in (("color", hface, hfoam), ("SAM 2", face, foam)):
-        img = small.copy()
-        img[f] = (0.5 * img[f] + 0.5 * np.array([60, 200, 60])).astype(np.uint8)
-        img[w] = (0.5 * img[w] + 0.5 * np.array([255, 0, 255])).astype(np.uint8)
-        cv2.putText(img, f"#{idx} {name}", (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
-                    (255, 255, 255), 1)  # fmt: skip
-        tiles.append(img)
-    return np.asarray(np.hstack(tiles), dtype=np.uint8)
-
-
 def _write_csv(path: Path, res: WaveResult, fps: float) -> None:
     with path.open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(
             ["frame", "time_s", "stab_x", "stab_y", "lip_y", "lip_dist", "foam_near",
-             "face_near", "horizon_y", "cam_inliers", "cam_a", "cam_b", "cam_tx", "cam_ty"]
+             "face_near", "cam_inliers", "cam_a", "cam_b", "cam_tx", "cam_ty"]
         )  # fmt: skip
         for k, idx in enumerate(res.frames):
             m = res.camera[k]
@@ -641,7 +577,7 @@ def _write_csv(path: Path, res: WaveResult, fps: float) -> None:
                  fmt(res.stab_center[k, 0]), fmt(res.stab_center[k, 1]), fmt(res.lip_y[k]),
                  fmt(res.lip_dist[k]), fmt(res.foam_near[k], 3),
                  "" if res.face_near is None else fmt(res.face_near[k], 3),
-                 "" if res.horizon[k] is None else res.horizon[k], int(res.inliers[k]),
+                 int(res.inliers[k]),
                  fmt(m[0, 0], 4), fmt(m[1, 0], 4), fmt(m[0, 2]), fmt(m[1, 2])]
             )  # fmt: skip
 
@@ -700,7 +636,7 @@ def _render(
     s: float,
 ) -> None:
     """Write ``wave.mp4`` and key frames: foam (magenta), face (green tint), lip (red),
-    horizon (yellow), surfer box (white), compensated path (cyan)."""
+    surfer box (white), compensated path (cyan)."""
     rc = cfg["render"]
     vw = min(int(rc["video_width_px"]), info.width)
     vs = vw / info.width
@@ -739,9 +675,6 @@ def _render(
                 xs = np.arange(0, info.width, 4, dtype=np.float64)
                 pts = np.column_stack([xs * vs, lip(xs) * vs]).round().astype(np.int32)
                 cv2.polylines(img, [pts.reshape(-1, 1, 2)], False, (0, 0, 255), 2)
-            hz = res.horizon[k]
-            if hz is not None:
-                cv2.line(img, (0, round(hz * vs)), (vw, round(hz * vs)), (0, 255, 255), 1)
             x1, y1, x2, y2 = (v * vs for v in _box(main, k))
             cv2.rectangle(img, (int(x1), int(y1)), (int(x2), int(y2)), (255, 255, 255), 1)
             # Compensated path drawn in the current frame: reference → frame k.

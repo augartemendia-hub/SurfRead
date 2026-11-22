@@ -207,7 +207,6 @@
       <tr><th>Wave direction</th><td><strong>{{ wave.direction.label }}</strong> (from {{ wave.direction.source }}{% if wave.direction.source == "motion" %}, net travel {{ "%.1f"|format(wave.direction.travel_box_heights|abs) }} body heights{% endif %})</td></tr>
       <tr><th>Surfing</th><td><strong>{{ wave.side }}</strong></td></tr>
       <tr><th>Lip found</th><td>{{ "%.0f"|format(100 * wave.lip_found) }} % of ride frames</td></tr>
-      <tr><th>Horizon visible</th><td>{{ "%.0f"|format(100 * wave.horizon_found) }} % of ride frames</td></tr>
       <tr><th>Camera pan</th><td>{{ "%.0f"|format(wave.camera_pan_px) }} px over the ride (compensated)</td></tr>
       <tr><th>Files</th><td><a href="{{ wave_links.video }}">wave.mp4</a> · <a href="{{ wave_links.csv }}">wave.csv</a></td></tr>
     </table>
@@ -216,7 +215,7 @@
       <video src="{{ wave_links.video }}" controls muted loop playsinline style="max-height:60vh"></video>
       {% if wave_links.overview %}<img src="{{ wave_links.overview }}" alt="Wave key frames">{% endif %}
     </div>
-    <p class="muted">Magenta: whitewater · green: wave face · red: lip line · yellow: horizon · cyan: camera-compensated path.</p>
+    <p class="muted">Magenta: whitewater · green: wave face · red: lip line · cyan: camera-compensated path.</p>
     <p><img src="{{ wave_links.trajectory }}" alt="Surfer path and position on the wave"></p>
     {% endif %}
   </details>

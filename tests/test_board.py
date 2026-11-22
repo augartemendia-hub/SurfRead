@@ -169,7 +169,7 @@ def test_run_board_tracks_and_reprompts(tmp_path: Path, bcfg: dict[str, Any]) ->
 
 def _wave(n: int) -> WaveResult:
     z = np.zeros(n)
-    return WaveResult(np.arange(n), [None] * n, [None] * n, np.repeat(np.eye(3)[None], n, 0),
+    return WaveResult(np.arange(n), [None] * n, np.repeat(np.eye(3)[None], n, 0),
                       np.zeros(n, np.int64), np.zeros((n, 2)), np.full(n, np.nan), z, z,
                       WaveDirection("right", "motion", 1.0), "frontside")  # fmt: skip
 

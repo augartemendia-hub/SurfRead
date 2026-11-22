@@ -18,7 +18,6 @@ from surfread.wave import (
     face_mask,
     fit_lip,
     frontside_backside,
-    horizon_row,
     lip_profile,
     run_wave,
     whitewater_mask,
@@ -37,9 +36,9 @@ def _work(frame: np.ndarray, cfg: dict[str, object]) -> tuple[np.ndarray, np.nda
     return cv2.cvtColor(small, cv2.COLOR_BGR2HSV), cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), s
 
 
-def test_masks_lip_and_horizon_on_synthetic(cfg: dict[str, object]) -> None:
+def test_masks_and_lip_on_synthetic(cfg: dict[str, object]) -> None:
     frame = render_frame(10, 48, 320, 180)
-    hsv, gray, s = _work(frame, cfg)
+    hsv, _gray, s = _work(frame, cfg)
     face = face_mask(hsv, cfg)
     foam = whitewater_mask(hsv, cfg)
     assert face.mean() > 0.3
@@ -49,14 +48,6 @@ def test_masks_lip_and_horizon_on_synthetic(cfg: dict[str, object]) -> None:
     # Lip drawn at 40 % of the height, away from the white crest.
     y = float(lip.scaled(s)(60.0))
     assert y == pytest.approx(0.40 * 180, abs=4)
-    hz = horizon_row(gray, cfg)
-    assert hz is not None and hz / s == pytest.approx(0.25 * 180, abs=3)
-
-
-def test_no_horizon_without_sky(cfg: dict[str, object]) -> None:
-    rng = np.random.default_rng(0)
-    sea = rng.integers(60, 140, size=(200, 360)).astype(np.uint8)
-    assert horizon_row(sea, cfg) is None
 
 
 def test_lip_is_flat_outside_fitted_range(cfg: dict[str, object]) -> None:
@@ -100,7 +91,9 @@ def test_decide_direction(cfg: dict[str, object]) -> None:
     assert decide_direction(left_travel * -1, 50, 0.35, cfg, 0.75) == WaveDirection(
         "right", "foam", 8.0
     )
-    assert decide_direction(left_travel * -1, 50, 0.35, cfg, 0.55).source == "motion"
+    assert decide_direction(left_travel * -1, 50, 0.35, cfg, 0.5).source == "motion"
+    # Clear foam decides even when the travel is short.
+    assert decide_direction(still, 50, 0.3, cfg, 0.8) == WaveDirection("right", "foam", 0.0)
 
 
 def test_run_wave_on_panning_clip(tmp_path: Path, cfg: dict[str, object]) -> None:

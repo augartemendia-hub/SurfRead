@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
+import numpy as np
 from dotenv import load_dotenv
 
 from surfread import __version__
@@ -38,7 +40,6 @@ from surfread.technique import TechniqueResult, TipWriter, baseline_metrics, run
 from surfread.track import make_backend, run_tracking
 from surfread.video import probe
 from surfread.wave import WaveResult, run_wave
-from surfread.wave_sam import make_wave_sam
 
 
 def _switch(raw: object, what: str) -> bool:
@@ -61,6 +62,39 @@ def use_coach_vlm(coach_cfg: dict[str, Any], choice: str | None = None) -> bool:
     """Whether the C3 analyst asks the VLM (default: off, consejos table only)."""
     raw = choice if choice is not None else coach_cfg.get("analyst", {}).get("use_vlm", False)
     return _switch(raw, "coach VLM")
+
+
+def write_diagnostics(
+    out: Path,
+    wave: WaveResult,
+    pose: PoseResult | None,
+    known_stance: str | None,
+    mirrored: bool,
+) -> Path:
+    """``diagnostico.json``: how the wave direction, side and stance were decided (read by
+    ``scripts/diagnostico.py``)."""
+    d = wave.direction
+    data = {
+        "ola": {
+            "direccion": d.label,
+            "fuente": d.source,
+            "desplazamiento_cuerpos": round(d.travel_box_heights, 2),
+            "espuma_lado": None if not np.isfinite(wave.foam_side) else round(wave.foam_side, 2),
+            "espuma_mismo_lado": None
+            if not np.isfinite(wave.foam_side_share)
+            else round(wave.foam_side_share, 2),
+            "lado": wave.side,
+        },
+        "stance": {
+            "valor": known_stance or (pose.stance.label if pose is not None else "unknown"),
+            "fuente": "usuario" if known_stance else "estimado",
+            "confianza": None if pose is None or known_stance else round(pose.stance.confidence, 2),
+            "espejo_corregido": mirrored,
+        },
+    }
+    path = out / "diagnostico.json"
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    return path
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -111,13 +145,6 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Segment the surfboard with SAM 2 (R2; extra 'video') for the board tags "
         "(default: enabled in config/board.yaml; skipped if the extra is missing).",
-    )
-    analyze.add_argument(
-        "--wave-sam",
-        choices=["on", "off"],
-        default=None,
-        help="Wave face and foam with SAM 2 (R5; extra 'video') instead of colour only "
-        "(default: sam.enabled in config/wave.yaml; colour only if the extra is missing).",
     )
     analyze.add_argument(
         "--traits",
@@ -193,7 +220,6 @@ def cmd_analyze(
     maneuver: str | None = None,
     maneuver_model: str | None = None,
     board: str | None = None,
-    wave_sam: str | None = None,
     traits: str | None = None,
     stance: str = "auto",
 ) -> int:
@@ -225,12 +251,7 @@ def cmd_analyze(
         # The blob detector only exists for the synthetic clip: use its ground-truth pose.
         pose_choice = pose or ("synthetic" if backend.name == "blob" else None)
         pose_backend = make_pose_backend(pose_cfg, pose_choice)
-        # The synthetic clip has no board to segment nor a real wave.
-        wave_seg = (
-            make_wave_sam(wave_cfg, wave_sam)
-            if backend.name != "blob" or wave_sam == "on"
-            else None
-        )
+        # The synthetic clip has no board to segment.
         board_seg = (
             make_board_segmenter(board_cfg, board)
             if backend.name != "blob" or board == "on"
@@ -253,7 +274,8 @@ def cmd_analyze(
             pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
         known = stance if stance in ("regular", "goofy") else None
         est = pose_result.stance.label if pose_result is not None else None
-        wave_result = run_wave(info, out, wave_cfg, tracking.main, known or est, wave_seg)
+        wave_result = run_wave(info, out, wave_cfg, tracking.main, known or est)
+        mirrored = False
         if known is not None and pose_result is not None:
             pose_result, mirrored = apply_known_stance(
                 pose_result, known, wave_result.direction.label, pose_cfg
@@ -262,6 +284,7 @@ def cmd_analyze(
                 rewrite_pose_csvs(pose_result, info.fps or 25.0)
                 print("note: pose seen from the back, left/right swapped (--stance)",
                       file=sys.stderr)  # fmt: skip
+        write_diagnostics(out, wave_result, pose_result, known, mirrored)
         board_result: BoardResult | None = None
         board_sig = None
         if board_seg is not None:
@@ -370,7 +393,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.maneuver,
             args.maneuver_model,
             args.board,
-            args.wave_sam,
             args.traits,
             args.stance,
         )

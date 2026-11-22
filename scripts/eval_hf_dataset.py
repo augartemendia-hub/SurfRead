@@ -43,9 +43,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--no-report", action="store_true", help="only fill the per-clip cache (R4 features)"
     )
-    ap.add_argument(
-        "--wave-sam", action="store_true", help="R5: wave face/foam with SAM 2 (extra 'video')"
-    )
     ap.add_argument("--out", type=Path, help="output folder (default: config `out`)")
     args = ap.parse_args(argv)
     shard_i, shard_n = (int(v) for v in args.shard.split("/"))
@@ -82,7 +79,6 @@ def main(argv: list[str] | None = None) -> int:
             continue
         r = analyze_clip(
             split, clase, path, cfg["root"], cdir, backend, pose_backend, cfgs, width,
-            wave_sam=args.wave_sam,
         )  # fmt: skip
         results.append(r)
         el = time.perf_counter() - t0

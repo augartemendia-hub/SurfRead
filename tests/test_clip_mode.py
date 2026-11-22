@@ -103,19 +103,6 @@ def test_clip_reversal_replaces_a_top_turn(rules: dict[str, Any]) -> None:
     assert detect_reversal(s, [top], rules) is None
 
 
-def test_sam_overrides_only_for_sam_waves(rules: dict[str, Any]) -> None:
-    from types import SimpleNamespace
-
-    from surfread.maneuvers import rules_for_wave
-
-    colour = rules_for_wave(rules, SimpleNamespace(sam_share=None))  # type: ignore[arg-type]
-    assert colour is rules
-    sam = rules_for_wave(rules, SimpleNamespace(sam_share={"face": 1.0}))  # type: ignore[arg-type]
-    assert sam["cutback"]["max_foam"] == rules["sam_overrides"]["cutback"]["max_foam"]
-    assert sam["cutback"]["min_reverse_s"] == rules["cutback"]["min_reverse_s"]
-    assert rules["cutback"]["max_foam"] != sam["cutback"]["max_foam"]  # original untouched
-
-
 def test_clip_fade_needs_a_takeoff(rules: dict[str, Any]) -> None:
     n = 90
     x = np.concatenate([np.linspace(0, -1.5, 40), np.linspace(-1.5, 3, 50)])

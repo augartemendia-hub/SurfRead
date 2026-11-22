@@ -2,15 +2,19 @@
   "descripcion": "Conjunto de evaluación de la detección de la ola (etapa 1). Los clips de data/external son de terceros: solo evaluación interna, nunca publicar fotogramas ni máscaras derivadas (CLAUDE.md).",
   "fotogramas_por_clip": 10,
   "clips": [
-    {"id": "propio_v3", "video": "data/Video_3.mov", "fuente": "propio",
+    {"id": "propio_v3", "alias": "Video_3", "video": "data/Video_3.mov", "fuente": "propio",
      "por_que": "izquierdas, cara azul oscura, espuma de la ola de detrás"},
-    {"id": "propio_v4", "video": "data/Video_4.mov", "fuente": "propio",
+    {"id": "propio_v4", "alias": "Video_4", "video": "data/Video_4.mov", "fuente": "propio",
      "por_que": "derechas, mucha espuma muy cerca de la cámara"},
     {"id": "hf_360_417", "video": "data/external/hf_surf_maneuvers/data-split/test/360/S‚quence_imbriqu‚e_417.mp4",
      "fuente": "hf 2nzi/surf-maneuvers (interno)", "por_que": "contraluz al atardecer"},
     {"id": "hf_roller_1268", "video": "data/external/hf_surf_maneuvers/data-split/test/roller/S‚quence imbriqu‚e 1268.mp4",
      "fuente": "hf 2nzi/surf-maneuvers (interno)", "por_que": "ola hueca, labio cerrándose (lo más parecido a un tubo), clip largo"},
     {"id": "hf_roller_886", "video": "data/external/hf_surf_maneuvers/data-split/test/roller/S‚quence imbriqu‚e 886.mp4",
-     "fuente": "hf 2nzi/surf-maneuvers (interno)", "por_que": "mucha espuma alrededor del surfista"}
+     "fuente": "hf 2nzi/surf-maneuvers (interno)", "por_que": "mucha espuma alrededor del surfista"},
+    {"id": "comp_v1", "alias": "Video_1", "video": "data/external/competicion/Video_1.mov",
+     "fuente": "retransmisión (interno)", "por_que": "ola verde sin romper y rompiendo, cámara lejana; solo con las líneas de cresta y base"},
+    {"id": "comp_v2", "alias": "Video_2", "video": "data/external/competicion/Video_2.mov",
+     "fuente": "retransmisión (interno)", "por_que": "ola verde sin romper, cámara lejana; solo con las líneas de cresta y base"}
   ]
 }

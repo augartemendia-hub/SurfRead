@@ -1,12 +1,16 @@
 """Measure a wave-detection method against the hand-drawn polygons (stage 1).
 
-    uv run python eval/evaluar.py --anotacion data/labels/anotacion_ola_Axier.json \\
-        [--metodo base] [--conjunto eval/conjunto.json] [--out out/eval_ola]
+    uv run python eval/evaluar.py [--anotacion data/labels/anotacion_ola_Axier.json] \\
+        [--lineas data/labels/ola_dibujada_Axier.csv] [--metodo base] [--out out/eval_ola]
 
-Classes: **cara** (face of the wave being surfed), **espuma** (foam / breaking lip, any
-wave), **resto**. For every annotated frame: IoU per class (polygons rasterised at the
-video size; espuma drawn over cara). Temporal stability: mean IoU between the method's
-masks of consecutive frames over each whole clip (1 = no flicker). Time per frame. Writes
+Classes: **ola** (the wave being surfed, face and foam on it), **cara** (its unbroken
+face), **espuma** (foam / breaking lip, any wave), **resto**. Truth comes from polygons
+(``scripts/anotar_ola.py``: cara and espuma; ola = their union) and/or from crest and base
+lines (``scripts/dibujar_ola.py``: ola = the band between them; clips matched by the
+``alias`` of ``eval/conjunto.json``). For every annotated frame: IoU per class present in
+the truth (polygons rasterised at the video size; espuma drawn over cara). Temporal
+stability: mean IoU between the method's masks of consecutive frames over each whole
+clip (1 = no flicker). Time per frame. Writes
 ``<out>/<metodo>/resultados.json``, comparison images (truth | method) and one overlay
 video per clip, and prints a row for ``eval/RESULTADOS.md``. Outputs of third-party clips
 are internal only (CLAUDE.md). No API calls.
@@ -19,6 +23,7 @@ Register it in ``METODOS``.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import time
 from collections.abc import Callable
@@ -36,7 +41,7 @@ from surfread.wave import face_mask, whitewater_mask
 Mask = npt.NDArray[np.bool_]
 Frame = npt.NDArray[np.uint8]
 Metodo = Callable[[Frame, dict[str, Any]], tuple[Mask, Mask]]
-CLASES = ("cara", "espuma", "resto")
+CLASES = ("ola", "cara", "espuma", "resto")
 
 
 # --------------------------------------------------------------------------- methods
@@ -66,19 +71,44 @@ METODOS: dict[str, Metodo] = {"base": metodo_base}
 
 
 def truth_masks(polys: list[dict[str, Any]], h: int, w: int) -> dict[str, Mask]:
-    """Rasterised classes; espuma is drawn over cara, resto is the rest."""
+    """Rasterised classes; espuma is drawn over cara, resto is the rest, ola = cara | espuma."""
     lab = np.zeros((h, w), np.uint8)  # 0 resto, 1 cara, 2 espuma
     for clase, val in (("cara", 1), ("espuma", 2)):
         for p in polys:
             if p["clase"] == clase and len(p["puntos"]) >= 3:
                 cv2.fillPoly(lab, [np.array(p["puntos"], np.int32)], val)
-    return {"cara": lab == 1, "espuma": lab == 2, "resto": lab == 0}
+    return {"ola": lab > 0, "cara": lab == 1, "espuma": lab == 2, "resto": lab == 0}
+
+
+def band_mask(cresta: list[list[int]], base: list[list[int]], h: int, w: int) -> Mask:
+    """The wave between a drawn crest and base: the polygon crest (left → right) + base
+    (right → left). Only ``ola`` is known from lines."""
+    top = sorted(cresta)
+    bot = sorted(base, reverse=True)
+    m = np.zeros((h, w), np.uint8)
+    if len(top) >= 2 and len(bot) >= 2:
+        cv2.fillPoly(m, [np.array(top + bot, np.int32)], 1)
+    return np.asarray(m > 0)
+
+
+def load_lines(path: Path, conjunto: dict[str, Any]) -> list[dict[str, Any]]:
+    """Crest / base lines (``dibujar_ola.py`` CSV) as annotations of the set's clips."""
+    alias = {c.get("alias", c["id"]): c["id"] for c in conjunto["clips"]}
+    acc: dict[tuple[str, int], dict[str, list[list[int]]]] = {}
+    with path.open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            cid = alias.get(r["clip"])
+            if cid is None or r["linea"] not in ("cresta", "base") or not r["x"]:
+                continue
+            d = acc.setdefault((cid, int(r["fotograma"])), {"cresta": [], "base": []})
+            d[r["linea"]].append([int(r["x"]), int(r["y"])])
+    return [{"clip": c, "frame": f, "banda": d} for (c, f), d in sorted(acc.items())]
 
 
 def pred_classes(cara: Mask, espuma: Mask) -> dict[str, Mask]:
-    """Exclusive classes from a method's masks (espuma wins over cara)."""
+    """Exclusive classes from a method's masks (espuma wins over cara); ola = both."""
     c = cara & ~espuma
-    return {"cara": c, "espuma": espuma, "resto": ~(c | espuma)}
+    return {"ola": c | espuma, "cara": c, "espuma": espuma, "resto": ~(c | espuma)}
 
 
 def iou(a: Mask, b: Mask) -> float:
@@ -93,10 +123,10 @@ def iou(a: Mask, b: Mask) -> float:
 def evaluate(anot: dict[str, Any], conjunto: dict[str, Any], metodo: Metodo,
              out: Path | None = None) -> dict[str, Any]:  # fmt: skip
     """Per-class IoU on annotated frames, temporal stability and time per frame."""
-    by_clip: dict[str, dict[int, dict[str, Any]]] = {}
+    by_clip: dict[str, dict[int, list[dict[str, Any]]]] = {}
     for a in anot["anotaciones"]:
         if not a.get("no_se_ve"):
-            by_clip.setdefault(a["clip"], {})[int(a["frame"])] = a
+            by_clip.setdefault(a["clip"], {}).setdefault(int(a["frame"]), []).append(a)
     res: dict[str, Any] = {"clips": {}, "iou": {k: [] for k in CLASES}, "estab": [], "seg": []}
     for clip in conjunto["clips"]:
         cid, ann = clip["id"], by_clip.get(clip["id"], {})
@@ -126,9 +156,13 @@ def evaluate(anot: dict[str, Any], conjunto: dict[str, Any], metodo: Metodo,
                     h, w = frame.shape[:2]
                     writer = open_writer(out / f"{cid}.mp4", fps, (w, h))
                 writer.write(_overlay(frame, pc))
-            if k in ann:
-                tr = truth_masks(ann[k]["poligonos"], *frame.shape[:2])
-                for c in CLASES:
+            for a in ann.get(k, []):
+                h, w = frame.shape[:2]
+                if "banda" in a:
+                    tr = {"ola": band_mask(a["banda"]["cresta"], a["banda"]["base"], h, w)}
+                else:
+                    tr = truth_masks(a["poligonos"], h, w)
+                for c in tr:
                     ious[c].append(iou(pc[c], tr[c]))
                 if out is not None:
                     pair = np.hstack([_overlay(frame, tr), _overlay(frame, pc)])
@@ -146,6 +180,7 @@ def evaluate(anot: dict[str, Any], conjunto: dict[str, Any], metodo: Metodo,
             res["iou"][c] += ious[c]
         res["estab"] += estab
     res["resumen"] = {
+        "iou_ola": _mean(res["iou"]["ola"]),
         "iou_cara": _mean(res["iou"]["cara"]),
         "iou_espuma": _mean(res["iou"]["espuma"]),
         "iou_resto": _mean(res["iou"]["resto"]),
@@ -163,6 +198,9 @@ def _mean(v: list[float]) -> float:
 
 def _overlay(frame: Frame, cls: dict[str, Mask]) -> Frame:
     o = frame.copy()
+    if "cara" not in cls:  # truth from lines: the wave band only
+        o[cls["ola"]] = (0.5 * o[cls["ola"]] + np.array([200, 200, 0]) * 0.5).astype(np.uint8)
+        return o
     o[cls["cara"]] = (0.5 * o[cls["cara"]] + np.array([209, 111, 31]) * 0.5).astype(np.uint8)
     o[cls["espuma"]] = (0.5 * o[cls["espuma"]] + np.array([154, 36, 192]) * 0.5).astype(np.uint8)
     return o
@@ -177,13 +215,18 @@ def _shrink(img: Frame, width: int) -> Frame:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--anotacion", type=Path, required=True)
+    ap.add_argument("--anotacion", type=Path, help="polygons (scripts/anotar_ola.py)")
+    ap.add_argument("--lineas", type=Path, help="crest / base lines (scripts/dibujar_ola.py)")
     ap.add_argument("--metodo", default="base", choices=sorted(METODOS))
     ap.add_argument("--conjunto", type=Path, default=Path("eval/conjunto.json"))
     ap.add_argument("--out", type=Path, default=Path("out/eval_ola"))
     args = ap.parse_args()
-    anot = json.loads(args.anotacion.read_text(encoding="utf-8"))
     conjunto = json.loads(args.conjunto.read_text(encoding="utf-8"))
+    anot: dict[str, Any] = {"anotaciones": []}
+    if args.anotacion is not None:
+        anot = json.loads(args.anotacion.read_text(encoding="utf-8"))
+    if args.lineas is not None:
+        anot["anotaciones"] += load_lines(args.lineas, conjunto)
     out = args.out / args.metodo
     res = evaluate(anot, conjunto, METODOS[args.metodo], out)
     out.mkdir(parents=True, exist_ok=True)
@@ -191,10 +234,11 @@ def main() -> int:
                                                     indent=2), encoding="utf-8")  # fmt: skip
     for cid, c in res["clips"].items():
         i = c["iou"]
-        print(f"{cid:16s} cara {i['cara']:.2f}  espuma {i['espuma']:.2f}  resto {i['resto']:.2f}  "
-              f"estab {c['estab']:.2f}  ({c['n_anotados']} anotados)")  # fmt: skip
+        print(f"{cid:16s} ola {i['ola']:.2f}  cara {i['cara']:.2f}  espuma {i['espuma']:.2f}  "
+              f"resto {i['resto']:.2f}  estab {c['estab']:.2f}  "
+              f"({c['n_anotados']} anotados)")  # fmt: skip
     r = res["resumen"]
-    print(f"\n| {args.metodo} | {r['iou_cara']:.2f} | {r['iou_espuma']:.2f} | "
+    print(f"\n| {args.metodo} | {r['iou_ola']:.2f} | {r['iou_espuma']:.2f} | "
           f"{r['estabilidad']:.2f} | {r['ms_por_frame']:.0f} ms | ? |")  # fmt: skip
     return 0
 

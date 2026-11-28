@@ -314,3 +314,20 @@ giro que antes; la última maniobra pasa de floater a top_turn (sin anotar).
 | Qué | Por qué |
 |---|---|
 | Labio por color (`lip_profile`, `band_lip_profile`, `fit_lip`, claves `lip.*` de ajuste y `bands.max_lip_above`) | Sustituido por la cresta de la etapa 5 |
+
+## Surfista a contraluz (2026-11-28)
+
+El detector (YOLO) sí veía al surfista a contraluz (111 de 116 fotogramas, puntuación
+0,6-0,8); lo descartaba la selección: exige que el anillo alrededor de la caja sea agua azul /
+verde o espuma blanca (≥ 0,4) para dejar fuera a la gente de la playa, y a contraluz el mar es
+dorado o gris (0,18). Arreglo: si ningún candidato pasa, compiten los que tengan al menos 0,1
+(`selection.fallback_min_water`; la arena da 0). Surfista encontrado en los 7 clips (contraluz
+0 → 116 fotogramas); los otros 6 clips, sin cambios.
+
+Con surfista, el contraluz iría por las líneas clásicas y empeoraría (ola 0,80 → 0,55, espuma
+0,44 → 0,00): bordes y color no sirven a contraluz aunque haya surfista. CLIPSeg se usa ahora
+cuando no hay surfista **o** el agua alrededor del surfista es < 0,4 (`clipseg.max_surfer_water`),
+en la evaluación y en `surfread analyze` (`MainTrack.water`). Total: ola 0,74, espuma 0,57,
+estabilidad 0,92 (igual que antes, ahora con el surfista detectado). `surfread analyze` sobre el
+contraluz ya no se para ("no surfer track found"): surfista bien en los 6 fotogramas clave; la
+franja de la ola va a tirones cuando la ola sube rápido (19 % de saltos en ese clip).

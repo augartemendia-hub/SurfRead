@@ -80,6 +80,11 @@ def test_select_main_track_prefers_long_water_track(cfg: dict[str, object]) -> N
     assert chosen is not None
     assert [s[0] for s in chosen.segments] == [2]
     assert select_main_track([[b] for b in beach], cfg) is None
+    # Against the light the sea is not blue: when nobody passes the water test, a surfer
+    # with some water around still wins (the beach, with none, still does not).
+    backlit = [Box(4, 0, 0, 5, 5, 0.7, water=0.18) for _ in range(20)]
+    lit = select_main_track([backlit[i : i + 1] + beach[i : i + 1] for i in range(20)], cfg)
+    assert lit is not None and [s[0] for s in lit.segments] == [4]
 
 
 def _walker(tid: int, x0: float, frames: range, dx: float = 5.0) -> dict[int, Box]:

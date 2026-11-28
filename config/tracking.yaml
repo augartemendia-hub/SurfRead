@@ -40,6 +40,8 @@ stitching:                     # join tracker ids that belong to the same surfer
 selection:
   min_track_frames: 5
   min_water_fraction: 0.4      # fraction of a box's surrounding ring that must look like water
+  fallback_min_water: 0.1      # no candidate passes (sea golden / grey against the light): take
+                               # those above this instead (backlight 0.18; sand 0.0)
   water_hue_min: 75            # OpenCV hue (0-179): cyan..blue..
   water_hue_max: 135
   foam_min_value: 180          # bright, low-saturation pixels count as whitewater

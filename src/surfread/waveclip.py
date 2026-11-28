@@ -7,10 +7,12 @@ prompt ("white foam of a breaking wave") adds foam the colour thresholds miss (g
 against the light): foam IoU 0.00 -> 0.44 on the backlight clip. With a surfer it lowers
 the foam (Video_1 0.65 -> 0.50, Video_4 0.68 -> 0.63), so it is not used there.
 
-Only used when the surfer is never detected in a clip (e.g. backlight): with a surfer the
-classical wave-first lines are better, because CLIPSeg also marks the waves behind and in
-front (owner's videos: row-band IoU 0.10 / 0.51 against 0.76 / 0.82). Without a surfer:
-0.10 -> 0.85 on the backlight clip. The model is loaded once per process from
+Only used when the colour cues cannot be trusted: no surfer in the clip, or a surfer whose
+surroundings are not blue / green sea (water fraction below ``clipseg.max_surfer_water``,
+e.g. against the light). Otherwise the classical wave-first lines are better, because
+CLIPSeg also marks the waves behind and in front (owner's videos: row-band IoU 0.10 / 0.51
+against 0.76 / 0.82). Backlight clip: wave 0.55 (classical, surfer found) -> 0.80.
+The model is loaded once per process from
 ``config/wavecam.yaml`` (``clipseg``: pinned revision, files kept inside ``models/hf``).
 Needs the optional extra ``video``: ``uv sync --extra video``.
 """
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import functools
 import importlib
+from collections.abc import Iterable
 from typing import Any
 
 import cv2
@@ -77,3 +80,41 @@ class ClipSegWave:
 def rows_of(prob: FloatArray) -> FloatArray:
     """Mean probability per row."""
     return np.asarray(prob.mean(axis=1), np.float64)
+
+
+def needs_clipseg(surfer_water: float | None, cfg: dict[str, Any]) -> bool:
+    """No surfer (``None``), or the sea around it is not blue / green: the colour cues
+    fail. An unknown water fraction (NaN) keeps the classical lines."""
+    if surfer_water is None:
+        return True
+    return bool(surfer_water < float(cfg["clipseg"]["max_surfer_water"]))
+
+
+def clip_lines(
+    frames: Iterable[Frame], size: tuple[int, int], fps: float, cfg: dict[str, Any]
+) -> tuple[list[tuple[float, float]], dict[int, npt.NDArray[np.bool_]]]:
+    """Crest / base rows (``size`` = work (w, h)) of the band CLIPSeg calls "a wave", and
+    its foam masks on the frames it ran on (one in ``clipseg.every``)."""
+    from surfread.wavelines import bands_to_lines, prob_band
+
+    c = cfg["clipseg"]
+    model = ClipSegWave(cfg)
+    every, thr, foam_thr = int(c["every"]), float(c["threshold"]), float(c["foam_threshold"])
+    w, h = size
+    bands: list[tuple[float, float] | None] = []
+    foam: dict[int, npt.NDArray[np.bool_]] = {}
+    for k, frame in enumerate(frames):
+        if k % every:
+            bands.append(None)
+            continue
+        wave, fm = model.maps(frame, h, w)
+        bands.append(prob_band(rows_of(wave), thr))
+        foam[k] = np.asarray(fm > foam_thr)
+    return bands_to_lines(bands, fps, h, cfg), foam
+
+
+def nearest(masks: dict[int, npt.NDArray[np.bool_]], k: int) -> npt.NDArray[np.bool_] | None:
+    """The mask of the frame nearest to ``k`` (None if there are none)."""
+    if not masks:
+        return None
+    return masks[min(masks, key=lambda j: abs(j - k))]

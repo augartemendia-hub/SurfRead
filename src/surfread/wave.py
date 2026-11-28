@@ -6,7 +6,9 @@ Everything is deliberately simple and explainable:
   and base lines followed through the ride, wave first (horizontal edges across the
   frame, Viterbi in time; the surfer is only a preference); the **lip line** is the
   crest. Foam = bright, unsaturated pixels between crest and base; never the sky
-  (``wavecam`` horizon). Optional: SAM 2 refines that foam (``wave_sam``, ~13 x slower).
+  (``wavecam`` horizon). When the sea around the surfer is not blue / green (against
+  the light) the wave and its foam come from CLIPSeg (``waveclip``). Optional: SAM 2
+  refines that foam (``wave_sam``, ~13 x slower).
 - **Wave face share** around the surfer (``face_near``): the largest green/teal
   saturated blob, as before (the manoeuvre rules were tuned on it).
 - **Camera motion**: corners tracked with Lucas-Kanade between consecutive frames,
@@ -28,6 +30,7 @@ from __future__ import annotations
 
 import csv
 import math
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -334,6 +337,14 @@ def _box(main: MainTrack, k: int) -> tuple[float, float, float, float]:
     return cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2
 
 
+def _ride_frames(info: VideoInfo, main: MainTrack) -> Any:
+    for idx, frame in enumerate(iter_frames(info.path)):
+        if idx > main.end:
+            return
+        if idx >= main.start:
+            yield frame
+
+
 def _ride_lines(
     info: VideoInfo, main: MainTrack, size: tuple[int, int], s: float, cam: dict[str, Any]
 ) -> list[tuple[float, float]]:
@@ -388,12 +399,25 @@ def run_wave(
     ``wave_sam``: refine the foam with SAM 2 (needs the extra ``video``; slow)."""
     from surfread.config import load_config
     from surfread.wavecam import HorizonTracker
+    from surfread.waveclip import clip_lines, nearest, needs_clipseg
     from surfread.wavelines import lines_wave
 
     cam = load_config("wavecam")
     ww, wh, s = _work_size(info, cfg)
     n = main.end - main.start + 1
-    lines = _ride_lines(info, main, (ww, wh), s, cam)
+    clip_foam: dict[int, BoolArray] = {}
+    if needs_clipseg(main.water, cam):
+        # The sea around the surfer is not blue / green (e.g. against the light): the
+        # colour cues fail, the wave comes from CLIPSeg (waveclip).
+        try:
+            lines, clip_foam = clip_lines(
+                _ride_frames(info, main), (ww, wh), float(info.fps or 25.0), cam
+            )
+        except RuntimeError as exc:  # the optional extra is missing
+            print(f"warning: {exc}; classical wave lines", file=sys.stderr)
+            lines = _ride_lines(info, main, (ww, wh), s, cam)
+    else:
+        lines = _ride_lines(info, main, (ww, wh), s, cam)
     horizon = HorizonTracker(cam, float(info.fps or 25.0))
     sam = None
     if wave_sam:
@@ -427,7 +451,9 @@ def run_wave(
         face = face_mask(hsv, cfg)
         sky = _sky(frame, horizon, (ww, wh))
         crest, base = lines[k]
-        cara, foam = lines_wave(np.asarray(small, np.uint8), (crest, base), sky, cfg, cam)
+        cara, foam = lines_wave(
+            np.asarray(small, np.uint8), (crest, base), sky, cfg, cam, nearest(clip_foam, k)
+        )
         if sam is not None:
             full = (frame.shape[1], frame.shape[0])
             rgb = np.asarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), np.uint8)

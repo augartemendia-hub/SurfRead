@@ -42,8 +42,9 @@ lineas:
   gap_height_frac: 0.9      # frames without the surfer: base = crest + this * wave height
   band_window_s: 0.5        # clip without any surfer: CLIPSeg band, median over this window
 
-# Clips without any surfer: the wave from an open text-prompted model (surfread.waveclip),
-# run locally (no API). Backlight clip: row-band IoU 0.10 -> 0.85.
+# When the colour cues fail (no surfer, or the sea around it is not blue / green, e.g.
+# against the light): the wave from an open text-prompted model (surfread.waveclip), run
+# locally (no API). Backlight clip: wave 0.55 -> 0.80, foam 0.00 -> 0.44.
 clipseg:
   name: CIDAS/clipseg-rd64-refined
   revision: 999e0328d9e10b484360c477313983f9afdd7050
@@ -53,6 +54,7 @@ clipseg:
   foam_prompt: white foam of a breaking wave
   foam_threshold: 0.6       # foam where its probability is above this (added to the colour foam)
   every: 2                  # run on one frame in N (the band is median-filtered anyway)
+  max_surfer_water: 0.4     # use it when the surfer's water fraction (tracking) is below this
 
 # Optional: SAM 2 refines the foam of the stage 5 wave (surfread.wavesam), about 13 x slower.
 sam:

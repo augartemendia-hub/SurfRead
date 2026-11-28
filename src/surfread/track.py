@@ -451,12 +451,20 @@ def select_main_track(
 ) -> Selection | None:
     """Stitch tracklets into chains and pick the longest chain surrounded by water.
 
+    The water test (blue / green sea or white foam around the box) keeps people on the
+    beach out. Against the light the sea is golden or grey, so it can reject every
+    candidate (backlight clip: 0.18 water, the surfer found in 111 / 116 frames by the
+    detector): then the candidates above ``selection.fallback_min_water`` compete (a
+    beach scene has none).
     Chains never cross a scene cut. Dynamic programming over tracklets sorted by end
     frame maximises the number of detected frames in the chain.
     """
     sel = cfg["selection"]
     min_water = float(sel["min_water_fraction"])
-    tracklets = [t for t in build_tracklets(per_frame, shots or [0]) if t.water >= min_water]
+    every = build_tracklets(per_frame, shots or [0])
+    tracklets = [t for t in every if t.water >= min_water]
+    if not tracklets:
+        tracklets = [t for t in every if t.water >= float(sel["fallback_min_water"])]
     tracklets.sort(key=lambda t: (t.end, t.start, t.track_id))
     # best[i] = (value, predecessor index or -1, hand-off frame into i)
     best: list[tuple[int, int, int]] = []
@@ -516,6 +524,7 @@ class MainTrack:
     center: FloatArray  # (N, 2) smoothed cx, cy
     size: FloatArray  # (N, 2) smoothed w, h
     crop: FloatArray  # (N, 3) crop window cx, cy, side
+    water: float = math.nan  # median water fraction around the boxes (low: sea not blue)
 
     @property
     def track_ids(self) -> list[int]:
@@ -578,8 +587,9 @@ def build_main_track(
     ccx = np.clip(center[:, 0], side / 2, width - side / 2)
     ccy = np.clip(center[:, 1], side / 2, height - side / 2)
     crop = np.column_stack([ccx, ccy, side])
+    water = float(np.median([selection.boxes[i].water for i in frames]))
     return MainTrack(
-        selection.shot, selection.segments, start, end, raw, scores, center, size, crop
+        selection.shot, selection.segments, start, end, raw, scores, center, size, crop, water
     )
 
 

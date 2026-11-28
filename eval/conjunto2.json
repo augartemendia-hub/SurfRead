@@ -1,0 +1,46 @@
+{
+  "descripcion": "Conjunto 2: clips no usados (carpeta val del dataset abierto, uso interno) con olas grandes, pequeñas y parciales.",
+  "fotogramas_por_clip": 8,
+  "clips": [
+    {
+      "id": "val_cutback_25",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/cutback-frontside/S‚quence_imbriqu‚e_25.mp4",
+      "nota": "ola grande, cutback a la espuma"
+    },
+    {
+      "id": "val_360_849",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/360/S‚quence imbriqu‚e 849.mp4",
+      "nota": "plano cerrado, ola casi no se ve"
+    },
+    {
+      "id": "val_360_484",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/360/S‚quence_imbriqu‚e_484.mp4",
+      "nota": "aéreo, ola pequeña abajo"
+    },
+    {
+      "id": "val_360_294",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/360/S‚quence_imbriqu‚e_294.mp4",
+      "nota": "aéreo, solo la parte baja de la ola"
+    },
+    {
+      "id": "val_cutback_349",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/cutback-frontside/S‚quence_imbriqu‚e_349.mp4",
+      "nota": "labio tapado por spray"
+    },
+    {
+      "id": "val_takeoff_1228",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/take-off/S‚quence imbriqu‚e 1228.mp4",
+      "nota": "ola limpia, take-off"
+    },
+    {
+      "id": "val_takeoff_540",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/take-off/S‚quence imbriqu‚e 540.mp4",
+      "nota": "ola grande, tubo"
+    },
+    {
+      "id": "val_roller_690",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/roller/S‚quence imbriqu‚e 690.mp4",
+      "nota": "luz de atardecer"
+    }
+  ]
+}

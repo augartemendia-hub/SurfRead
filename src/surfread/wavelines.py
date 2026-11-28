@@ -6,9 +6,11 @@ horizontal bands, so the crest is found **wave first**, without the surfer, and 
 only says which wave (when visible):
 
 - **Crest**: per frame, a row profile of horizontal edges across the whole width (mean
-  ``|d gray / dy|``); over the whole clip, the row path that follows strong edges and moves
-  little from frame to frame (Viterbi / dynamic programming, in image rows). Offline: the
-  clip is analysed after recording.
+  ``|d gray / dy|``) and, when available, of depth (``wavedepth``: where the scene gets
+  nearer going down; the wave face stands up in front of the sea behind it, so a big wave's
+  lip shows up even when the foam below has stronger edges); over the whole clip, the row
+  path that follows both and moves little from frame to frame (Viterbi / dynamic
+  programming, in image rows). Offline: the clip is analysed after recording.
 - **Surfer**: when detected, a soft prior: the crest about ``crest_prior`` surfer heights
   above the feet. The surfer climbs and drops on the face (owner's annotation: the crest
   varies about 45 % within a clip), so it is a preference, not a rule. Frames without a
@@ -62,9 +64,11 @@ def smooth_scale(heights: FloatArray, fps: float, cfg: dict[str, Any]) -> FloatA
 
 def track_crest(
     profiles: Sequence[FloatArray], boxes: Sequence[Box | None], bh: FloatArray | None,
-    h: int, cfg: dict[str, Any],
+    h: int, cfg: dict[str, Any], depth: Sequence[FloatArray | None] | None = None,
 ) -> FloatArray:  # fmt: skip
-    """Crest row per frame: Viterbi over image rows (edges + surfer prior + smoothness)."""
+    """Crest row per frame: Viterbi over image rows (edges + depth + surfer prior +
+    smoothness). ``depth``: per frame, how much nearer the scene gets going down each row
+    (``wavedepth``); None where it was not run (the previous one is used)."""
     c = cfg["lineas"]
     rows = np.arange(2, h - 2, int(c["row_step"]), dtype=np.float64)
     cost = np.empty((len(profiles), rows.size))
@@ -72,6 +76,11 @@ def track_crest(
         q = np.nan_to_num(p)
         q = q / (q.max() + 1e-6)
         cost[i] = -float(c["edge_weight"]) * np.interp(rows, np.arange(q.size), q)
+        d = _latest(depth, i)
+        if d is not None:
+            dq = np.nan_to_num(d)
+            dq = dq / (dq.max() + 1e-6)
+            cost[i] -= float(c["depth_weight"]) * np.interp(rows, np.arange(dq.size), dq)
         b = boxes[i]
         if b is not None and bh is not None:
             u = (b[3] - rows) / bh[i]
@@ -91,9 +100,19 @@ def track_crest(
     return np.asarray(rows[idx], np.float64)
 
 
+def _latest(seq: Sequence[FloatArray | None] | None, i: int) -> FloatArray | None:
+    """``seq[i]``, or the last one before it that is not None."""
+    if seq is None:
+        return None
+    for j in range(min(i, len(seq) - 1), -1, -1):
+        if seq[j] is not None:
+            return seq[j]
+    return None
+
+
 def wave_lines(
     profiles: Sequence[FloatArray], boxes: Sequence[Box | None], fps: float, h: int,
-    cfg: dict[str, Any],
+    cfg: dict[str, Any], depth: Sequence[FloatArray | None] | None = None,
 ) -> list[tuple[float, float]]:  # fmt: skip
     """(crest row, base row) for every frame of the clip, with or without a surfer."""
     c = cfg["lineas"]
@@ -103,7 +122,7 @@ def wave_lines(
     bh = None
     if np.isfinite(raw).any():
         bh = smooth_scale(np.where(np.isfinite(raw), raw, np.nanmedian(raw)), fps, cfg)
-    crest = track_crest(profiles, boxes, bh, h, cfg)
+    crest = track_crest(profiles, boxes, bh, h, cfg, depth)
     mix, height = float(c["base_mix"]), float(c["wave_height"])
     out: list[tuple[float, float]] = []
     for i, b in enumerate(boxes):

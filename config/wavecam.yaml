@@ -32,7 +32,8 @@ espuma:                     # foam of the surfed wave (HSV, relative to the wate
 lineas:
   scale_window_s: 1.0       # surfer height = running median over this window
   row_step: 2               # crest searched every N rows (work size)
-  edge_weight: 3.0          # pull of a strong horizontal edge
+  edge_weight: 1.5          # pull of a strong horizontal edge
+  depth_weight: 2.0         # pull of the depth cue (the scene gets nearer: the wave face)
   smooth: 100.0             # cost of moving the crest a tenth of the image between frames
   crest_prior: 1.05         # with a surfer: crest about this far above the feet …
   crest_sigma: 0.8          # … give or take this much
@@ -56,6 +57,15 @@ clipseg:
   every: 2                  # run on one frame in N (the band is median-filtered anyway)
   foam_window: 1            # foam probability averaged with this many runs each side
   max_surfer_water: 0.4     # use it when the surfer's water fraction (tracking) is below this
+
+# Depth cue for the crest (surfread.wavedepth): an open monocular depth model, run locally.
+profundidad:
+  enabled: true
+  name: depth-anything/Depth-Anything-V2-Small-hf
+  revision: 5426e4f0f36572d16453bbda7a8389317b1bef99
+  cache_dir: models/hf
+  input_width: 640
+  every: 2                  # run on one frame in N
 
 # Optional: SAM 2 refines the foam of the stage 5 wave (surfread.wavesam), about 13 x slower.
 sam:

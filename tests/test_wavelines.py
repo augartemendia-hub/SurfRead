@@ -87,3 +87,21 @@ def test_bands_to_lines_fills_gaps_and_ignores_one_outlier() -> None:
     out = bands_to_lines(bands, 30.0, H, _cfg())
     assert len(out) == 20
     assert all(abs(c - 50) < 1 and abs(b - 150) < 1 for c, b in out)
+
+
+def test_depth_pulls_the_crest_to_a_big_wave_lip() -> None:
+    """Strong foam texture low in the frame, a soft lip high up: depth finds the lip."""
+    g = np.full((H, W), 90, np.uint8)
+    g[30:] = 110  # soft lip at row 30
+    stripes = np.repeat(np.array([40, 220] * 7, np.uint8), 4)[: H - 150]
+    g[150:] = stripes[:, None]  # foam texture: many strong edges
+    prof = row_profile(g)
+    depth = np.zeros(H)
+    depth[30] = 1.0  # the scene gets nearer at the wave face
+    cfg = _cfg()
+    no_depth = track_crest([prof] * 5, [None] * 5, None, H, cfg)
+    with_depth = track_crest(
+        [prof] * 5, [None] * 5, None, H, cfg, [depth, None, depth, None, depth]
+    )
+    assert abs(no_depth[0] - 30) > 20  # edges alone pick the foam texture
+    assert all(abs(r - 30) <= 3 for r in with_depth)  # frames without depth reuse the last one

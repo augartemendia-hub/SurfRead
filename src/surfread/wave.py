@@ -363,7 +363,15 @@ def _ride_lines(
     for k in range(len(profiles)):
         x1, y1, x2, y2 = _box(main, k)
         boxes.append((x1 * s, y1 * s, x2 * s, y2 * s))
-    return wave_lines(profiles, boxes, float(info.fps or 25.0), size[1], cam)
+    depth = None
+    if bool(cam["profundidad"]["enabled"]):
+        from surfread.wavedepth import depth_rows
+
+        try:
+            depth = depth_rows(_ride_frames(info, main), size, cam)
+        except RuntimeError as exc:  # the optional extra is missing
+            print(f"warning: {exc}; crest without depth", file=sys.stderr)
+    return wave_lines(profiles, boxes, float(info.fps or 25.0), size[1], cam, depth)
 
 
 def _foam_side(

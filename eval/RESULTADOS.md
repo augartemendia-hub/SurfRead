@@ -360,3 +360,23 @@ fotogramas, caja correcta en los 6 fotogramas clave).
   los 7 clips anotados): dejar subir más la cresta (0,70 → 0,70, mucha espuma 0,71 → 0,62),
   derivada del brillo medio por fila (0,67), mezcla (0,68), bordes sin el interior de la espuma
   (Video_4 0,82 → 0,71). Hace falta anotar olas grandes para ajustarlo con medida.
+
+## Etapa 5 (5) · Olas grandes y parciales: estado del arte y profundidad (2026-11-28)
+
+Búsqueda: no hay métodos publicados para la ola surfeada con cámara en movimiento (los de
+cámara costera fija suponen la cámara quieta). Probados a ojo en fotogramas difíciles de la
+carpeta `val`: Depth Anything V2 Small (profundidad monocular, Apache-2.0), DINOv2-small
+agrupado (demasiado grueso y ruidoso: descartado) y CLIPSeg. La profundidad separa la pared
+de la ola (cerca) del mar de detrás (lejos): su borde cae en el labio incluso en olas grandes,
+donde los bordes de la imagen los dominan las texturas de la espuma de abajo.
+
+- **Pista de profundidad para la cresta** (`surfread.wavedepth`): por fila, cuánto se acerca la
+  escena al bajar; se suma a los bordes en el Viterbi (bordes 3,0 → 1,5, profundidad 2,0). IoU
+  de la franja por filas 0,747 → 0,773 (más peso de profundidad baja los vídeos del dueño).
+  Evaluación completa: ola **0,74 → 0,77** (ola hueca 0,67 → 0,87, Video_1 0,72 → 0,74,
+  Video_4 0,79 → 0,78), espuma 0,57 → 0,58, estabilidad 0,92, saltos 1 %, 41 → 59 ms por
+  fotograma (≈ 40 ms por ejecución en la GPU del Mac, uno de cada dos fotogramas).
+- **Clip no usado val/cutback-frontside 25** (a ojo): la cresta, antes a media pared en los
+  fotogramas 0-40 (ola de 4-5 cuerpos), cae ahora en el labio.
+- **Conjunto 2** (`eval/conjunto2.json`, 8 clips de `val`: olas grandes, pequeñas, parciales,
+  atardecer) con su página de anotación (`out/anotar_ola2`): pendiente de anotar.

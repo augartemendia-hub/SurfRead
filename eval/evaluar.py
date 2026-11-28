@@ -180,7 +180,12 @@ def _clip_lines(ctx: dict[str, Any]) -> list[tuple[float, float]]:
     fps = float(ctx.get("fps", 25.0))
     surfer_water = float(np.median(water)) if water else None
     if not needs_clipseg(surfer_water, cam):
-        return wave_lines(profiles, boxes, fps, size[1], cam)
+        depth = None
+        if bool(cam["profundidad"]["enabled"]):
+            from surfread.wavedepth import depth_rows
+
+            depth = depth_rows(_frames(str(ctx["video"])), size, cam)
+        return wave_lines(profiles, boxes, fps, size[1], cam, depth)
     lines, ctx["clip_foam"] = clip_lines(_frames(str(ctx["video"])), size, fps, cam)
     return lines
 

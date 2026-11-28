@@ -431,3 +431,13 @@ espuma). Probado sin éxito:
 - CLIPSeg ("a wave") como pista del borde superior de la ola: arregla los clips de una sola
   ola (contraluz 0,58 → 0,81, mucha espuma 0,72 → 0,90; IoU de franja 0,773 → 0,778) pero
   baja los vídeos del dueño (Video_3 0,76 → 0,64, Video_4 0,81 → 0,77): no se queda.
+
+## Aéreos anotados (2026-11-28)
+
+El dueño anotó 4 aéreos de `val` (`eval/conjunto_aereos.json`, `data/labels/anotacion_aereos_Axier.json`,
+32 fotogramas). Método actual: ola **0,61**, espuma 0,29, estabilidad 0,86 (360 139 0,25 ·
+360 294 0,64 · 360 484 0,80 · 360 976 0,76).
+
+- Tope a la preferencia del surfista ("cresta 1 cuerpo sobre los pies"), para que la imagen
+  pueda ganarle en el aire: tope 3 no cambia nada; 1,5 y 0,8 bajan 360 139 a 0,00 (los bordes
+  van al pie de la ola) y 0,8 baja los vídeos del dueño (Video_3 0,74 → 0,58). Eliminado.

@@ -1,0 +1,26 @@
+{
+  "descripcion": "Aéreos (360) de val, uso interno: para medir la ola cuando el surfista está en el aire.",
+  "fotogramas_por_clip": 8,
+  "clips": [
+    {
+      "id": "val_360_139",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/360/S‚quence_imbriqu‚e_139.mp4",
+      "nota": "aéreo alto, ola abajo"
+    },
+    {
+      "id": "val_360_294",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/360/S‚quence_imbriqu‚e_294.mp4",
+      "nota": "aéreo, solo la parte baja de la ola"
+    },
+    {
+      "id": "val_360_484",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/360/S‚quence_imbriqu‚e_484.mp4",
+      "nota": "aéreo, ola pequeña abajo"
+    },
+    {
+      "id": "val_360_976",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/360/S‚quence imbriqu‚e 976.mp4",
+      "nota": "ola pequeña lejana, aéreo"
+    }
+  ]
+}

@@ -253,6 +253,29 @@ def metodo_segmentador(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     return cara, espuma
 
 
+def metodo_clipseg(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
+    """Zero-shot baseline: per frame, the band CLIPSeg calls "a wave" and the foam it calls
+    "white foam of a breaking wave" (no surfer, no tracking); sky removed."""
+    from surfread.waveclip import ClipSegWave, rows_of
+    from surfread.wavelines import prob_band
+
+    cam = ctx.setdefault("cam", load_config("wavecam"))
+    model = ctx.get("clipseg")
+    if model is None:
+        model = ctx["clipseg"] = ClipSegWave(cam)
+    h, w = frame.shape[:2]
+    wave, foam = model.maps(frame, h, w)
+    band = prob_band(rows_of(wave), float(cam["clipseg"]["threshold"]))
+    ola = np.zeros((h, w), bool)
+    if band is not None:
+        ola[int(band[0]) : int(band[1]) + 1] = True
+    espuma = ola & (foam > float(cam["clipseg"]["foam_threshold"]))
+    sky = _horizon_sky(frame, ctx)
+    if sky is not None:
+        ola, espuma = ola & ~sky, espuma & ~sky
+    return ola & ~espuma, espuma
+
+
 METODOS: dict[str, Metodo] = {
     "base": metodo_base,
     "cielo": metodo_cielo,
@@ -260,6 +283,7 @@ METODOS: dict[str, Metodo] = {
     "lineas_sam": metodo_lineas_sam,
     "lineas": metodo_lineas,
     "segmentador": metodo_segmentador,
+    "clipseg": metodo_clipseg,
 }
 
 

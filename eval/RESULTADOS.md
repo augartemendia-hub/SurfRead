@@ -490,3 +490,22 @@ fotograma clave más cercano de las fases.
 
 Muestra pequeña (2 vídeos, 13 marcas). Las fronteras empeoran porque las maniobras salen en
 piezas más largas.
+
+## Comparación de métodos (2026-11-28; tabla para el artículo, solo números)
+
+Mismos datos y métricas: 7 clips (polígonos + líneas) y 4 aéreos (polígonos). `clipseg` = modelo
+fundacional sin entrenar, por fotograma, sin surfista ("a wave" + "white foam of a breaking
+wave"). SAM 3 no se incluye (licencia restringida pendiente de aceptar). Tiempo en el Mac
+(CPU + GPU Apple), incluye pasadas previas.
+
+| Método | 7 clips: ola | espuma | estab. | saltos | error líneas | Aéreos: ola | espuma | ms/fot. |
+|---|---|---|---|---|---|---|---|---|
+| Color (etapa 1) | 0,36 | 0,36 | 0,90 | 20 % | 0,69 | 0,37 | 0,35 | 12 |
+| Franja fija alrededor del surfista (etapa 3) | 0,64 | 0,46 | 0,93 | 2 % | 0,47 | 0,48 | 0,24 | 28 |
+| CLIPSeg sin entrenar | 0,55 | 0,47 | 0,84 | 22 % | 0,58 | 0,66 | 0,45 | 200 |
+| Segmentador aprendido (autoetiquetas), por fotograma | 0,74 | 0,54 | 0,91 | 6 % | 0,50 | **0,81** | **0,52** | 77 |
+| **Líneas (etapa 5, actual)** | **0,79** | **0,60** | **0,92** | **2 %** | **0,27** | 0,69 | 0,30 | 135 |
+
+Por clip, las líneas ganan en los vídeos del dueño (Video_3 0,79, Video_4 0,77 frente a ≤ 0,64 del
+resto); CLIPSeg y el segmentador ganan en clips de una sola ola con cielo (ola hueca 0,89-0,91)
+y en los aéreos; CLIPSeg falla con varias olas en el plano (Video_3 0,12).

@@ -178,11 +178,13 @@ def _clipseg_lines(
     ctx: dict[str, Any], h: int, fps: float, cfg: dict[str, Any], cam: dict[str, Any]
 ) -> list[tuple[float, float]]:
     """No surfer in the whole clip: the band CLIPSeg calls "a wave" (``waveclip``)."""
-    from surfread.waveclip import ClipSegWave
+    from surfread.waveclip import ClipSegWave, rows_of
     from surfread.wavelines import bands_to_lines, prob_band
 
     model = ClipSegWave(cam)
     every, thr = int(cam["clipseg"]["every"]), float(cam["clipseg"]["threshold"])
+    foam_thr = float(cam["clipseg"]["foam_threshold"])
+    ctx["clip_foam"] = {}
     cap = cv2.VideoCapture(str(ctx["video"]))
     bands: list[tuple[float, float] | None] = []
     k = 0
@@ -190,9 +192,12 @@ def _clipseg_lines(
         ok, raw = cap.read()
         if not ok:
             break
-        bands.append(
-            prob_band(model.rows(np.asarray(raw, np.uint8), h), thr) if k % every == 0 else None
-        )
+        if k % every == 0:
+            wave, foam = model.maps(np.asarray(raw, np.uint8), h, int(cfg["work_width_px"]))
+            bands.append(prob_band(rows_of(wave), thr))
+            ctx["clip_foam"][k] = foam > foam_thr
+        else:
+            bands.append(None)
         k += 1
     cap.release()
     return bands_to_lines(bands, fps, h, cam)
@@ -208,17 +213,19 @@ def metodo_lineas(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     k = ctx.get("k", -1)
     if not 0 <= k < len(ctx["lineas"]):
         return metodo_cielo(frame, ctx)
-    box = ctx.get("track", {}).get(k)
     cfg = ctx["cfg"]
     cam = ctx["cam"]
-    small, s = _work(frame, int(cfg["work_width_px"]))
+    small, _s = _work(frame, int(cfg["work_width_px"]))
     sky = _horizon_sky(frame, ctx)
     h, w = frame.shape[:2]
     skys = None if sky is None else np.asarray(
         cv2.resize(sky.astype(np.uint8), (small.shape[1], small.shape[0]),
                    interpolation=cv2.INTER_NEAREST) > 0)  # fmt: skip
-    b = None if box is None else (box[0] * s, box[1] * s, box[2] * s, box[3] * s)
-    cara, espuma = lines_wave(small, b, ctx["lineas"][k], skys, cfg, cam)
+    extra = None
+    if ctx.get("clip_foam"):  # clip without a surfer: CLIPSeg's foam (nearest frame)
+        near = min(ctx["clip_foam"], key=lambda j: abs(j - k))
+        extra = ctx["clip_foam"][near]
+    cara, espuma = lines_wave(small, ctx["lineas"][k], skys, cfg, cam, extra)
 
     def up(m: Mask) -> Mask:
         return np.asarray(

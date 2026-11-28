@@ -33,6 +33,9 @@ Cada etapa se mide igual (`eval/evaluar.py`, etapa 1) sobre el conjunto de evalu
 | 5c · 5a dejando la espuma 0,3 / 0,6 cuerpos sobre la cresta; saltos 4 % | 0,64 / 0,62 | 0,47 / 0,45 | 0,92 | 69 ms | **no** |
 | 5d · **ola primero**: cresta seguida en filas de la imagen con bordes de todo el ancho; el surfista solo como preferencia; saltos 1 %, error líneas 0,26 | **0,68** | 0,49 | 0,92 | 73 ms | **sí** (sustituye a 5a) |
 | 5e · 5d + CLIPSeg ("a wave") solo en clips sin surfista; saltos 2 %, error líneas 0,26 | **0,74** | 0,49 | 0,92 | 73 ms (+≈ 155 ms/fotograma en clips sin surfista) | **sí** |
+| 5g · espuma: sin el filtro de la franja de espuma del surfista + espuma de CLIPSeg en clips sin surfista; saltos 2 % | 0,74 | **0,57** | 0,92 | 41 ms | **sí** |
+| 5h · espuma: brillo más bajo, cierre mayor, relleno de columnas desde la cresta, solo la parte alta de la franja | — | 0,46-0,51 | | | **no** (solo probado en scripts) |
+| 5i · espuma de CLIPSeg también con surfista | — | 0,54 (Video_1 0,65 → 0,50) | | +155 ms | **no** |
 | 5f · CLIPSeg como pista de la cresta / de la base / olas de CLIPSeg elegidas por el surfista (IoU de franja por filas) | 0,67 / 0,73 / 0,71 frente a 0,70 | | | +155 ms | **no** |
 
 ## Etapa 0 · Auditoría (2026-11-22)
@@ -242,3 +245,30 @@ En el contraluz hay 16 % de saltos: la ola sube rápido por la imagen y la banda
 |---|---|
 | Cresta relativa a los pies con perfil de bordes junto al surfista (`track_crest` en cuerpos, `row_profile` local, `side`, `grid_*`, `outside_cost`, `foam_above`) | Ola primero es mejor en todo |
 | CLIPSeg para la cresta, la base u olas elegidas por el surfista (solo probado en scripts) | No mejora con surfista; +155 ms por fotograma |
+
+## Etapa 5 (3) · Espuma de la ola (2026-11-28)
+
+Antes: espuma 0,49, precisión 0,76, recall 0,58: lo que marca es espuma, pero se deja mucha.
+El dueño dibuja el labio que rompe, pegado a la cresta, como zona continua; el color coge
+manchas brillantes sueltas, a veces el spray de la tabla más abajo, y no ve la espuma dorada a
+contraluz (0,00).
+
+- **Color clásico, agotado.** Rejilla sobre los 70 polígonos: brillo 40-70 sobre el agua,
+  saturación 50-80, cierre 0-9 px, solo la parte alta de la franja, relleno de columnas desde la
+  cresta: nada pasa de 0,51 (el cierre y la saturación no cambian nada: `whitewater_mask` ya
+  cierra y la espuma brillante ya es poco saturada).
+- **Filtro de la franja del surfista fuera.** Con la franja de la ola por filas ya no hace falta:
+  0,49 → 0,51.
+- **CLIPSeg** ("white foam of a breaking wave", umbral 0,6): AUC 0,95, pero como máscara baja la
+  espuma donde el color funciona (Video_1 0,65 → 0,50, Video_4 0,68 → 0,63); a contraluz
+  0,00 → 0,44. Se usa solo en clips sin surfista, donde CLIPSeg ya corre para la ola: sin coste.
+- **Resultado:** espuma **0,49 → 0,57** (contraluz 0,00 → 0,44, ola hueca 0,52 → 0,60; vídeos
+  propios igual: 0,50 y 0,67). Ola 0,74, estabilidad 0,92.
+- Siguiente paso posible para la espuma con surfista: aprender de los polígonos (etapa 6) o
+  SAM 2 sobre la franja nueva (etapa 4: +0,05 de espuma, 13 × más lento).
+
+### Código eliminado en la etapa 5 (3)
+
+| Qué | Por qué |
+|---|---|
+| `keep_surfer_band` en `lines_wave` (y el parámetro `box`) | Las filas de la ola ya eligen la espuma; sin él 0,49 → 0,51 |

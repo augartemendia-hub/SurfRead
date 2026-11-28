@@ -50,6 +50,8 @@ clipseg:
   cache_dir: models/hf
   prompt: a wave
   threshold: 0.5            # rows whose mean probability is above this are wave
+  foam_prompt: white foam of a breaking wave
+  foam_threshold: 0.6       # foam where its probability is above this (added to the colour foam)
   every: 2                  # run on one frame in N (the band is median-filtered anyway)
 
 # Stage 4: SAM 2 guided by the surfer (surfread.wavesam), box heights from the surfer's box.

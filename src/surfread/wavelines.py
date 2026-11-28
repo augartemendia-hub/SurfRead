@@ -22,7 +22,9 @@ only says which wave (when visible):
   (``surfread.waveclip``), median-filtered over ``lineas.band_window_s``
   (``bands_to_lines``).
 - **Masks**: the wave is the rows between crest and base; its foam is the foam inside them
-  (only the surfer's foam band when there is a surfer); never the sky.
+  (colour thresholds; in clips without a surfer also the foam CLIPSeg sees); never the sky.
+  The surfer's foam band filter (``wave.keep_surfer_band``) is not needed any more: the
+  rows already pick the wave (foam IoU 0.49 -> 0.51 without it).
 
 Measured and removed: following the crest relative to the feet with an edge profile next
 to the surfer (surfer first; row-band IoU 0.64 against 0.70, crest error 0.21 against 0.07
@@ -118,19 +120,19 @@ def wave_lines(
 
 
 def lines_wave(
-    small: Frame, box: Box | None, lines: tuple[float, float], sky: BoolArray | None,
-    wave_cfg: dict[str, Any], cfg: dict[str, Any],
+    small: Frame, lines: tuple[float, float], sky: BoolArray | None,
+    wave_cfg: dict[str, Any], cfg: dict[str, Any], extra_foam: BoolArray | None = None,
 ) -> tuple[BoolArray, BoolArray]:  # fmt: skip
     """(cara, espuma) at the size of ``small``: the rows between crest and base, and the
-    foam inside them (the surfer's foam band when there is a surfer); never the sky."""
-    from surfread.wave import keep_surfer_band, whitewater_mask
+    foam inside them (colour, plus ``extra_foam`` when given); never the sky."""
+    from surfread.wave import whitewater_mask
 
     e = cfg["espuma"]
     wc = {**wave_cfg, "whitewater": {**wave_cfg["whitewater"], "water_margin": e["water_margin"],
                                       "max_saturation": e["max_saturation"]}}  # fmt: skip
     foam = whitewater_mask(np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2HSV), np.uint8), wc)
-    if box is not None:
-        foam, _band = keep_surfer_band(foam, box, wc)
+    if extra_foam is not None:
+        foam = foam | extra_foam
     crest, base = lines
     rows = np.arange(small.shape[0], dtype=np.float64)[:, None]
     band = np.broadcast_to((rows >= crest) & (rows <= base), foam.shape)

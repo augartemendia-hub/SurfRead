@@ -2,7 +2,10 @@
 
 CLIPSeg (``CIDAS/clipseg-rd64-refined``, Hugging Face ``transformers``, run locally; no
 API or LLM call) gives a per-pixel probability for the prompt "a wave". Averaged across the
-width it is a row profile: the wave is the longest run of rows above ``threshold``.
+width it is a row profile: the wave is the longest run of rows above ``threshold``. A second
+prompt ("white foam of a breaking wave") adds foam the colour thresholds miss (golden foam
+against the light): foam IoU 0.00 -> 0.44 on the backlight clip. With a surfer it lowers
+the foam (Video_1 0.65 -> 0.50, Video_4 0.68 -> 0.63), so it is not used there.
 
 Only used when the surfer is never detected in a clip (e.g. backlight): with a surfer the
 classical wave-first lines are better, because CLIPSeg also marks the waves behind and in
@@ -53,18 +56,24 @@ class ClipSegWave:
     def __init__(self, cfg: dict[str, Any]) -> None:
         c = cfg["clipseg"]
         self.prompt = str(c["prompt"])
+        self.foam_prompt = str(c["foam_prompt"])
         self._torch, self.model, self.proc = _load(
             str(c["name"]), str(c["revision"]), str(c["cache_dir"])
         )
 
-    def rows(self, bgr: Frame, h: int) -> FloatArray:
-        """Mean probability per row, resampled to ``h`` rows."""
+    def maps(self, bgr: Frame, h: int, w: int) -> tuple[FloatArray, FloatArray]:
+        """Probability of "a wave" and of its foam per pixel, at ``(h, w)``."""
         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-        inp = self.proc(text=[self.prompt], images=[rgb], return_tensors="pt", padding=True)
+        prompts = [self.prompt, self.foam_prompt]
+        inp = self.proc(text=prompts, images=[rgb] * 2, return_tensors="pt", padding=True)
         with self._torch.no_grad():
-            logits = self.model(**inp).logits
-        prob = np.asarray(self._torch.sigmoid(logits).numpy(), np.float64).reshape(
-            -1, logits.shape[-1]
+            prob = self._torch.sigmoid(self.model(**inp).logits).numpy()
+        wave, foam = (
+            np.asarray(cv2.resize(np.asarray(p, np.float32), (w, h)), np.float64) for p in prob
         )
-        prof = prob.mean(axis=1)
-        return np.asarray(np.interp(np.linspace(0, prof.size - 1, h), np.arange(prof.size), prof))
+        return wave, foam
+
+
+def rows_of(prob: FloatArray) -> FloatArray:
+    """Mean probability per row."""
+    return np.asarray(prob.mean(axis=1), np.float64)

@@ -64,10 +64,13 @@ def test_wave_lines_with_and_without_surfer() -> None:
 def test_lines_wave_masks_between_lines() -> None:
     small = np.zeros((H, W, 3), np.uint8)
     small[:, :] = (120, 80, 20)
-    for box in (BOX, None):
-        cara, espuma = lines_wave(small, box, (80.0, 170.0), None, load_config("wave"), _cfg())
-        assert cara[100].all() and not cara[50].any() and not cara[190].any()
-        assert not espuma.any()
+    cara, espuma = lines_wave(small, (80.0, 170.0), None, load_config("wave"), _cfg())
+    assert cara[100].all() and not cara[50].any() and not cara[190].any()
+    assert not espuma.any()
+    extra = np.zeros((H, W), bool)
+    extra[60:120, 10:40] = True  # foam from elsewhere (CLIPSeg) counts only inside the rows
+    cara, espuma = lines_wave(small, (80.0, 170.0), None, load_config("wave"), _cfg(), extra)
+    assert espuma[100, 20] and not espuma[70, 20] and not cara[100, 20]
 
 
 def test_prob_band_takes_the_longest_run() -> None:

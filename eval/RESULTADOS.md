@@ -463,3 +463,12 @@ El dueño anotó 4 aéreos de `val` (`eval/conjunto_aereos.json`, `data/labels/a
   a 0,55-0,62.
 - Pendiente: el segmentador aprende de etiquetas en franja horizontal (las del método); con
   anotaciones humanas o etiquetas mejores podría aprender la forma real de la ola.
+
+### SAM 2 para mejorar las autoetiquetas (probado, no se usa)
+
+En los 102 fotogramas anotados (7 clips + 4 aéreos), máscaras del método actual frente a SAM 2
+sobre un solo fotograma. Con la máscara como prompt, SAM la devuelve tal cual (el predictor de
+vídeo usa la máscara del fotograma de prompt sin cambiarla). Con puntos (6 dentro de cara, 6
+dentro de espuma, 6 fuera): ola 0,76 → **0,58** (SAM parte la pared en trozos: para él la cara
+no es un objeto), espuma 0,50 → 0,53. Un solo objeto "ola": 0,55. No se regeneran las
+autoetiquetas con SAM.

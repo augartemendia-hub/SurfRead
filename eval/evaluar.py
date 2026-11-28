@@ -146,7 +146,7 @@ def metodo_sam_espuma(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     return stage3 if res is None else (stage3[0] | stage3[1], res[1])
 
 
-def _clip_lines(ctx: dict[str, Any]) -> list[tuple[float, float] | None]:
+def _clip_lines(ctx: dict[str, Any]) -> list[tuple[float, float]]:
     """Stage 5 pre-pass: crest / base rows (work size) for every frame of the clip."""
     from surfread.wavelines import row_profile, wave_lines
 
@@ -164,27 +164,51 @@ def _clip_lines(ctx: dict[str, Any]) -> list[tuple[float, float] | None]:
         small, s = _work(np.asarray(raw, np.uint8), int(cfg["work_width_px"]))
         h = small.shape[0]
         box = ctx["track"].get(k)
-        b = None if box is None else (box[0] * s, box[1] * s, box[2] * s, box[3] * s)
-        gray = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.uint8)
-        profiles.append(None if b is None else row_profile(gray, b, cam))
-        boxes.append(b)
+        boxes.append(None if box is None else (box[0] * s, box[1] * s, box[2] * s, box[3] * s))
+        profiles.append(row_profile(np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.uint8)))
         k += 1
     cap.release()
-    return wave_lines(profiles, boxes, float(ctx.get("fps", 25.0)), h, cam)
+    fps = float(ctx.get("fps", 25.0))
+    if any(b is not None for b in boxes):
+        return wave_lines(profiles, boxes, fps, h, cam)
+    return _clipseg_lines(ctx, h, fps, cfg, cam)
+
+
+def _clipseg_lines(
+    ctx: dict[str, Any], h: int, fps: float, cfg: dict[str, Any], cam: dict[str, Any]
+) -> list[tuple[float, float]]:
+    """No surfer in the whole clip: the band CLIPSeg calls "a wave" (``waveclip``)."""
+    from surfread.waveclip import ClipSegWave
+    from surfread.wavelines import bands_to_lines, prob_band
+
+    model = ClipSegWave(cam)
+    every, thr = int(cam["clipseg"]["every"]), float(cam["clipseg"]["threshold"])
+    cap = cv2.VideoCapture(str(ctx["video"]))
+    bands: list[tuple[float, float] | None] = []
+    k = 0
+    while True:
+        ok, raw = cap.read()
+        if not ok:
+            break
+        bands.append(
+            prob_band(model.rows(np.asarray(raw, np.uint8), h), thr) if k % every == 0 else None
+        )
+        k += 1
+    cap.release()
+    return bands_to_lines(bands, fps, h, cam)
 
 
 def metodo_lineas(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
-    """Stage 5: the wave between the crest and base lines followed through the clip
-    (``surfread.wavelines``), its foam inside them, sky removed; without a surfer, 2a."""
+    """Stage 5: the wave between the crest and base lines followed through the clip, wave
+    first (``surfread.wavelines``), its foam inside them, sky removed."""
     from surfread.wavelines import lines_wave
 
     if "lineas" not in ctx:
         ctx["lineas"] = _clip_lines(ctx)
     k = ctx.get("k", -1)
-    lines = ctx["lineas"][k] if 0 <= k < len(ctx["lineas"]) else None
-    box = ctx.get("track", {}).get(k)
-    if box is None or lines is None:
+    if not 0 <= k < len(ctx["lineas"]):
         return metodo_cielo(frame, ctx)
+    box = ctx.get("track", {}).get(k)
     cfg = ctx["cfg"]
     cam = ctx["cam"]
     small, s = _work(frame, int(cfg["work_width_px"]))
@@ -193,8 +217,8 @@ def metodo_lineas(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     skys = None if sky is None else np.asarray(
         cv2.resize(sky.astype(np.uint8), (small.shape[1], small.shape[0]),
                    interpolation=cv2.INTER_NEAREST) > 0)  # fmt: skip
-    b = (box[0] * s, box[1] * s, box[2] * s, box[3] * s)
-    cara, espuma = lines_wave(small, b, lines, skys, cfg, cam)
+    b = None if box is None else (box[0] * s, box[1] * s, box[2] * s, box[3] * s)
+    cara, espuma = lines_wave(small, b, ctx["lineas"][k], skys, cfg, cam)
 
     def up(m: Mask) -> Mask:
         return np.asarray(

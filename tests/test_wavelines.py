@@ -1,4 +1,4 @@
-"""Stage 5: crest / base lines followed through the clip."""
+"""Stage 5: crest / base lines followed through the clip, wave first."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ import numpy as np
 
 from surfread.config import load_config
 from surfread.wavelines import (
+    bands_to_lines,
     lines_wave,
+    prob_band,
     row_profile,
     smooth_scale,
     track_crest,
@@ -16,6 +18,7 @@ from surfread.wavelines import (
 )
 
 H, W = 200, 300
+BOX = (140.0, 100.0, 160.0, 140.0)
 
 
 def _cfg() -> dict[str, Any]:
@@ -30,8 +33,7 @@ def _frame(crest: int) -> np.ndarray[Any, np.dtype[np.uint8]]:
 
 
 def test_row_profile_peaks_at_the_edge() -> None:
-    p = row_profile(_frame(80), (140.0, 100.0, 160.0, 140.0), _cfg())
-    assert abs(int(np.argmax(p)) - 80) <= 3
+    assert abs(int(np.argmax(row_profile(_frame(80)))) - 80) <= 3
 
 
 def test_smooth_scale_ignores_a_crouch() -> None:
@@ -41,35 +43,44 @@ def test_smooth_scale_ignores_a_crouch() -> None:
 
 
 def test_crest_follows_the_edge_without_jumping() -> None:
-    cfg = _cfg()
-    box = (140.0, 100.0, 160.0, 140.0)
-    crests = [80] * 10 + [60] + [80] * 10  # one frame with a spurious edge
-    profiles = [row_profile(_frame(c), box, cfg) for c in crests]
-    feet = np.full(len(crests), 140.0)
-    bh = np.full(len(crests), 40.0)
-    u = track_crest(profiles, feet, bh, H, cfg)
-    rows = feet - u * bh
+    crests = [80] * 10 + [40] + [80] * 10  # one frame with a spurious edge
+    profiles = [row_profile(_frame(c)) for c in crests]
+    rows = track_crest(profiles, [None] * len(crests), None, H, _cfg())
     assert abs(rows[0] - 80) <= 4
-    assert abs(rows[10] - rows[9]) <= 4  # the single odd frame does not pull the line
+    assert abs(rows[10] - 80) <= 4  # the single odd frame does not pull the line
 
 
-def test_wave_lines_gap_and_order() -> None:
+def test_wave_lines_with_and_without_surfer() -> None:
     cfg = _cfg()
-    box = (140.0, 100.0, 160.0, 140.0)
-    prof = row_profile(_frame(80), box, cfg)
-    out = wave_lines([prof, None, prof], [box, None, box], 30.0, H, cfg)
-    assert out[1] is None
-    first = out[0]
-    assert first is not None and first[0] < 140.0 < first[1]
+    prof = row_profile(_frame(80))
+    out = wave_lines([prof, prof, prof], [BOX, None, BOX], 30.0, H, cfg)
+    assert len(out) == 3
+    for crest, base in out:  # the gap frame keeps the same wave
+        assert abs(crest - 80) <= 4 and base > 140.0
+    alone = wave_lines([prof], [None], 30.0, H, cfg)  # no surfer in the whole clip
+    assert abs(alone[0][0] - 80) <= 4 and alone[0][1] > alone[0][0]
 
 
 def test_lines_wave_masks_between_lines() -> None:
-    cfg = _cfg()
-    wave_cfg = load_config("wave")
     small = np.zeros((H, W, 3), np.uint8)
     small[:, :] = (120, 80, 20)
-    cara, espuma = lines_wave(
-        small, (140.0, 100.0, 160.0, 140.0), (80.0, 170.0), None, wave_cfg, cfg
-    )
-    assert cara[100].all() and not cara[50].any() and not cara[190].any()
-    assert not espuma.any()
+    for box in (BOX, None):
+        cara, espuma = lines_wave(small, box, (80.0, 170.0), None, load_config("wave"), _cfg())
+        assert cara[100].all() and not cara[50].any() and not cara[190].any()
+        assert not espuma.any()
+
+
+def test_prob_band_takes_the_longest_run() -> None:
+    p = np.zeros(100)
+    p[10:15] = 0.9
+    p[40:80] = 0.7
+    assert prob_band(p, 0.5) == (40.0, 79.0)
+    assert prob_band(np.zeros(10), 0.5) is None
+
+
+def test_bands_to_lines_fills_gaps_and_ignores_one_outlier() -> None:
+    bands: list[tuple[float, float] | None] = [(50.0, 150.0), None] * 10
+    bands[10] = (5.0, 20.0)
+    out = bands_to_lines(bands, 30.0, H, _cfg())
+    assert len(out) == 20
+    assert all(abs(c - 50) < 1 and abs(b - 150) < 1 for c, b in out)

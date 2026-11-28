@@ -1,25 +1,32 @@
 """Stage 5 of the wave detection: the surfed wave as two lines followed through the clip.
 
-The wave being surfed is described by geometric descriptors, in surfer heights from the
-feet: the **crest** (top of the wave) and the **base** (where the face meets the flat
-water). The surfer climbs and drops on the face, so neither sits at a fixed distance from
-the feet (owner's annotation: about 45 % variation within a clip), but both move smoothly.
+The wave is described by geometric descriptors: the **crest** (top of the wave) and the
+**base** (where the face meets the flat water). Waves filmed from the shore or a drone are
+horizontal bands, so the crest is found **wave first**, without the surfer, and the surfer
+only says which wave (when visible):
 
-- **Scale**: the surfer's box height, median over ``lineas.scale_window_s`` (crouching or
-  stretching does not resize the wave).
-- **Crest**: per frame, a row profile of horizontal edges (mean ``|d gray / dy|`` across
-  ``lineas.side`` surfer heights each side, the surfer excluded); over the whole clip, the
-  path that follows strong edges near the prior height and changes little from frame to
-  frame (Viterbi / dynamic programming). Offline: the clip is analysed after recording.
-- **Base**: mix of a fixed depth below the feet and the wave height minus the crest
-  (when the surfer is high on the face, the base is far below).
-- **Masks**: the wave is the rows between crest and base; its foam is the surfer band's
-  foam inside them (``wavecam`` thresholds); never the sky.
-- A foam memory in the surfer's frame (previous foam moved with the surfer, mixed with
-  this frame's) was measured and removed: same jumps (3 %), foam IoU 0.49 -> 0.48.
+- **Crest**: per frame, a row profile of horizontal edges across the whole width (mean
+  ``|d gray / dy|``); over the whole clip, the row path that follows strong edges and moves
+  little from frame to frame (Viterbi / dynamic programming, in image rows). Offline: the
+  clip is analysed after recording.
+- **Surfer**: when detected, a soft prior: the crest about ``crest_prior`` surfer heights
+  above the feet. The surfer climbs and drops on the face (owner's annotation: the crest
+  varies about 45 % within a clip), so it is a preference, not a rule. Frames without a
+  surfer (lost by the detector, take-off) keep following the same line.
+- **Scale**: the surfer's box height, median over ``lineas.scale_window_s``.
+- **Base**: with a surfer, a mix of a fixed depth below the feet and the wave height minus
+  the crest; in frames where the detector loses the surfer, the clip's typical wave height
+  below the crest.
+- **No surfer in the whole clip** (e.g. backlight): the edges alone do not know which wave;
+  the wave is the longest run of rows that an open text-prompted model calls "a wave"
+  (``surfread.waveclip``), median-filtered over ``lineas.band_window_s``
+  (``bands_to_lines``).
+- **Masks**: the wave is the rows between crest and base; its foam is the foam inside them
+  (only the surfer's foam band when there is a surfer); never the sky.
 
-Owner's annotation (polygons + lines): crest error 0.39 -> 0.24 surfer heights against the
-stage 3 band, base 0.40 -> 0.35, the same parameters when each clip is left out.
+Measured and removed: following the crest relative to the feet with an edge profile next
+to the surfer (surfer first; row-band IoU 0.64 against 0.70, crest error 0.21 against 0.07
+image heights), a foam memory in the surfer's frame and foam above the crest.
 Thresholds in ``config/wavecam.yaml`` (``lineas``).
 """
 
@@ -38,23 +45,10 @@ FloatArray = npt.NDArray[np.float64]
 Box = tuple[float, float, float, float]
 
 
-def row_profile(gray: Frame, box: Box, cfg: dict[str, Any]) -> FloatArray:
-    """Mean horizontal-edge strength per row, around the surfer (the surfer excluded)."""
-    c = cfg["lineas"]
+def row_profile(gray: Frame) -> FloatArray:
+    """Mean horizontal-edge strength per row, across the whole width."""
     g = cv2.GaussianBlur(gray, (5, 5), 0).astype(np.float64)
-    dy = np.abs(np.diff(g, axis=0, prepend=g[:1]))
-    h, w = gray.shape
-    x1, y1, x2, y2 = box
-    bh = max(y2 - y1, 1.0)
-    cx = (x1 + x2) / 2
-    xa, xb = int(max(0, cx - c["side"] * bh)), int(min(w, cx + c["side"] * bh))
-    if xb <= xa:
-        return np.zeros(h)
-    keep = np.ones((h, xb - xa), bool)
-    keep[int(max(y1, 0)) : int(max(y2, 0)), int(max(x1 - xa, 0)) : int(max(x2 - xa, 0))] = False
-    n = keep.sum(axis=1)
-    s = np.where(keep, dy[:, xa:xb], 0.0).sum(axis=1)
-    return np.asarray(np.where(n > 0, s / np.maximum(n, 1), 0.0), np.float64)
+    return np.asarray(np.abs(np.diff(g, axis=0, prepend=g[:1])).mean(axis=1), np.float64)
 
 
 def smooth_scale(heights: FloatArray, fps: float, cfg: dict[str, Any]) -> FloatArray:
@@ -65,22 +59,23 @@ def smooth_scale(heights: FloatArray, fps: float, cfg: dict[str, Any]) -> FloatA
 
 
 def track_crest(
-    profiles: Sequence[FloatArray], feet: FloatArray, bh: FloatArray, h: int,
-    cfg: dict[str, Any],
+    profiles: Sequence[FloatArray], boxes: Sequence[Box | None], bh: FloatArray | None,
+    h: int, cfg: dict[str, Any],
 ) -> FloatArray:  # fmt: skip
-    """Crest height above the feet (surfer heights) per frame: Viterbi over a grid."""
+    """Crest row per frame: Viterbi over image rows (edges + surfer prior + smoothness)."""
     c = cfg["lineas"]
-    grid = np.linspace(float(c["grid_min"]), float(c["grid_max"]), int(c["grid_n"]))
-    prior = ((grid - float(c["crest_prior"])) / float(c["crest_sigma"])) ** 2 / 2
-    cost = np.empty((len(profiles), grid.size))
+    rows = np.arange(2, h - 2, int(c["row_step"]), dtype=np.float64)
+    cost = np.empty((len(profiles), rows.size))
     for i, p in enumerate(profiles):
-        rows = feet[i] - grid * bh[i]
         q = np.nan_to_num(p)
         q = q / (q.max() + 1e-6)
-        val = np.interp(rows, np.arange(h), q)
-        inside = (rows >= 1) & (rows < h - 1)
-        cost[i] = np.where(inside, prior - float(c["edge_weight"]) * val, float(c["outside_cost"]))
-    jump = float(c["smooth"]) * np.subtract.outer(grid, grid) ** 2
+        cost[i] = -float(c["edge_weight"]) * np.interp(rows, np.arange(q.size), q)
+        b = boxes[i]
+        if b is not None and bh is not None:
+            u = (b[3] - rows) / bh[i]
+            cost[i] += ((u - float(c["crest_prior"])) / float(c["crest_sigma"])) ** 2 / 2
+    # moving a tenth of the image height costs ``smooth``
+    jump = float(c["smooth"]) * (np.subtract.outer(rows, rows) * 10 / h) ** 2
     acc = cost[0].copy()
     back = np.zeros(cost.shape, np.int64)
     for i in range(1, len(profiles)):
@@ -91,60 +86,93 @@ def track_crest(
     idx[-1] = int(acc.argmin())
     for i in range(len(profiles) - 1, 0, -1):
         idx[i - 1] = back[i, idx[i]]
-    return np.asarray(grid[idx], np.float64)
+    return np.asarray(rows[idx], np.float64)
 
 
 def wave_lines(
-    profiles: Sequence[FloatArray | None], boxes: Sequence[Box | None], fps: float, h: int,
+    profiles: Sequence[FloatArray], boxes: Sequence[Box | None], fps: float, h: int,
     cfg: dict[str, Any],
-) -> list[tuple[float, float] | None]:  # fmt: skip
-    """(crest row, base row) per frame, or None without a surfer. Each run of frames with a
-    surfer is tracked on its own."""
+) -> list[tuple[float, float]]:  # fmt: skip
+    """(crest row, base row) for every frame of the clip, with or without a surfer."""
     c = cfg["lineas"]
-    out: list[tuple[float, float] | None] = [None] * len(boxes)
-    k = 0
-    while k < len(boxes):
-        if boxes[k] is None or profiles[k] is None:
-            k += 1
-            continue
-        j = k
-        while j < len(boxes) and boxes[j] is not None and profiles[j] is not None:
-            j += 1
-        seg = [b for b in boxes[k:j] if b is not None]
-        feet = np.array([b[3] for b in seg], np.float64)
-        bh = smooth_scale(np.array([max(b[3] - b[1], 1.0) for b in seg], np.float64), fps, cfg)
-        prof = [p for p in profiles[k:j] if p is not None]
-        u = track_crest(prof, feet, bh, h, cfg)
-        mix = float(c["base_mix"])
-        down = mix * np.clip(float(c["wave_height"]) - u, float(c["grid_min"]), None)
-        down += (1 - mix) * float(c["base_prior"])
-        for i in range(len(seg)):
-            out[k + i] = (float(feet[i] - u[i] * bh[i]), float(feet[i] + down[i] * bh[i]))
-        k = j
+    if not profiles:
+        return []
+    raw = np.array([np.nan if b is None else max(b[3] - b[1], 1.0) for b in boxes], np.float64)
+    bh = None
+    if np.isfinite(raw).any():
+        bh = smooth_scale(np.where(np.isfinite(raw), raw, np.nanmedian(raw)), fps, cfg)
+    crest = track_crest(profiles, boxes, bh, h, cfg)
+    mix, height = float(c["base_mix"]), float(c["wave_height"])
+    out: list[tuple[float, float]] = []
+    for i, b in enumerate(boxes):
+        if b is not None and bh is not None:
+            u = (b[3] - crest[i]) / bh[i]
+            down = mix * max(height - u, 0.1) + (1 - mix) * float(c["base_prior"])
+            base = b[3] + down * bh[i]
+        elif bh is not None:
+            base = crest[i] + height * float(np.median(bh)) * float(c["gap_height_frac"])
+        else:  # no surfer in the clip: callers use bands_to_lines; keep a quarter image
+            base = crest[i] + 0.25 * h
+        out.append((float(crest[i]), float(min(base, h - 1))))
     return out
 
 
 def lines_wave(
-    small: Frame, box: Box, lines: tuple[float, float], sky: BoolArray | None,
+    small: Frame, box: Box | None, lines: tuple[float, float], sky: BoolArray | None,
     wave_cfg: dict[str, Any], cfg: dict[str, Any],
 ) -> tuple[BoolArray, BoolArray]:  # fmt: skip
     """(cara, espuma) at the size of ``small``: the rows between crest and base, and the
-    surfer band's foam inside them; never the sky."""
+    foam inside them (the surfer's foam band when there is a surfer); never the sky."""
     from surfread.wave import keep_surfer_band, whitewater_mask
 
     e = cfg["espuma"]
     wc = {**wave_cfg, "whitewater": {**wave_cfg["whitewater"], "water_margin": e["water_margin"],
                                       "max_saturation": e["max_saturation"]}}  # fmt: skip
     foam = whitewater_mask(np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2HSV), np.uint8), wc)
-    kept, _band = keep_surfer_band(foam, box, wc)
+    if box is not None:
+        foam, _band = keep_surfer_band(foam, box, wc)
     crest, base = lines
-    bh = max(box[3] - box[1], 1.0)
     rows = np.arange(small.shape[0], dtype=np.float64)[:, None]
     band = np.broadcast_to((rows >= crest) & (rows <= base), foam.shape)
-    in_rows = (rows >= crest - float(cfg["lineas"]["foam_above"]) * bh) & (rows <= base)
-    espuma = np.asarray(kept & in_rows)
-    ola = np.asarray(band | espuma)
+    espuma = np.asarray(foam & band)
+    ola = np.asarray(band.copy())
     if sky is not None:
         ola &= ~sky
         espuma &= ~sky
     return np.asarray(ola & ~espuma), espuma
+
+
+def prob_band(prob_rows: FloatArray, threshold: float) -> tuple[float, float] | None:
+    """Longest run of rows with probability above ``threshold`` (first, last row)."""
+    on = prob_rows > threshold
+    best: tuple[float, float] | None = None
+    start = -1
+    for r, v in enumerate([*on.tolist(), False]):
+        if v and start < 0:
+            start = r
+        elif not v and start >= 0:
+            if best is None or r - 1 - start > best[1] - best[0]:
+                best = (float(start), float(r - 1))
+            start = -1
+    return best
+
+
+def bands_to_lines(
+    bands: Sequence[tuple[float, float] | None], fps: float, h: int, cfg: dict[str, Any]
+) -> list[tuple[float, float]]:
+    """(crest, base) per frame from per-frame bands: gaps interpolated, median-filtered."""
+    n = len(bands)
+    if not n:
+        return []
+    out = []
+    for j in (0, 1):
+        v = np.array([np.nan if b is None else b[j] for b in bands], np.float64)
+        ok = np.isfinite(v)
+        if not ok.any():
+            v = np.full(n, (0.5 + 0.25 * j) * h)
+        else:
+            v = np.interp(np.arange(n), np.nonzero(ok)[0], v[ok])
+        win = max(1, round(float(cfg["lineas"]["band_window_s"]) * fps)) | 1
+        pad = np.pad(v, win // 2, mode="edge")
+        out.append(np.array([np.median(pad[i : i + win]) for i in range(n)]))
+    return [(float(c), float(b)) for c, b in zip(out[0], out[1], strict=True)]

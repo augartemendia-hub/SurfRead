@@ -31,6 +31,9 @@ Cada etapa se mide igual (`eval/evaluar.py`, etapa 1) sobre el conjunto de evalu
 | 5a · cresta y base seguidas en el clip (bordes + Viterbi, escala del surfista suavizada); saltos 3 %, error líneas 0,32 | **0,65** | **0,49** | 0,91 | 68 ms | **sí** |
 | 5b · 5a + memoria de la espuma en el marco del surfista (peso 0,7); saltos 3 % | 0,65 | 0,48 | 0,91 | 68 ms | **no** (eliminado) |
 | 5c · 5a dejando la espuma 0,3 / 0,6 cuerpos sobre la cresta; saltos 4 % | 0,64 / 0,62 | 0,47 / 0,45 | 0,92 | 69 ms | **no** |
+| 5d · **ola primero**: cresta seguida en filas de la imagen con bordes de todo el ancho; el surfista solo como preferencia; saltos 1 %, error líneas 0,26 | **0,68** | 0,49 | 0,92 | 73 ms | **sí** (sustituye a 5a) |
+| 5e · 5d + CLIPSeg ("a wave") solo en clips sin surfista; saltos 2 %, error líneas 0,26 | **0,74** | 0,49 | 0,92 | 73 ms (+≈ 155 ms/fotograma en clips sin surfista) | **sí** |
+| 5f · CLIPSeg como pista de la cresta / de la base / olas de CLIPSeg elegidas por el surfista (IoU de franja por filas) | 0,67 / 0,73 / 0,71 frente a 0,70 | | | +155 ms | **no** |
 
 ## Etapa 0 · Auditoría (2026-11-22)
 
@@ -197,3 +200,45 @@ cada reinicio (fotogramas 150, 300, 339).
 |---|---|
 | Memoria de la espuma en el marco del surfista (`FoamMemory`, `foam_memory`) | Mismos saltos (3 %), espuma 0,49 → 0,48 |
 | Espuma por encima de la cresta (`foam_above` > 0) | Peor en todo; queda en 0 |
+
+## Etapa 5 (2) · Ola primero y estado del arte (2026-11-28)
+
+Pregunta del dueño: ¿detectar la ola antes que el surfista? Se probó.
+
+**Estado del arte** (búsqueda 2026-11-28). No hay un modelo ni un conjunto de datos público
+para segmentar la ola surfeada en vídeo de móvil o dron:
+
+- Monitorización costera con cámaras fijas (Argus, timestacks): seguimiento de crestas con
+  autoencoder + registro de fotogramas ([Kim et al. 2020](https://www.mdpi.com/2073-4433/11/3/304)),
+  espuma con DeepLabv3+ ([Remote Sensing 2024](https://doi.org/10.3390/rs16244616)), tipo de
+  rotura ([Scientific Data 2025](https://www.nature.com/articles/s41597-025-06005-5)). Suponen
+  cámara fija: no aplican a cámara que sigue al surfista.
+- Webcams de playa que detectan olas y surfistas por separado y luego emparejan cada surfista
+  con su ola ([Mendelman, Technion](https://yair.net.technion.ac.il/files/2024/09/2023-Analysis-of-Waves-and-Human-Interaction-Using-Beach-Webcams.pdf)):
+  la idea de "ola primero"; cámara fija, sin pesos públicos localizados.
+- Modelos de agua / espuma para satélite y avión (Doodleverse/CoastSeg SegFormer, clase
+  whitewater): otro dominio (imagen cenital), no probados.
+- Segmentación por texto, abierta y local: CLIPSeg, Grounded SAM 2. **CLIPSeg se probó**
+  (sin entrenar): AUC ola frente a resto 0,87, espuma 0,95, contraluz 0,94; pero en Video_3
+  0,60: marca también las olas de detrás.
+
+**Ola primero (clásico).** La cresta se sigue en filas de la imagen con el perfil de bordes de
+todo el ancho, sin necesitar al surfista; el surfista solo empuja hacia su ola. Mejor que
+seguirla relativa a los pies: IoU de la franja por filas 0,64 → 0,70, error de cresta 0,21 →
+0,07 de la imagen; sobre todo en competición (0,62 → 0,77 y 0,58 → 0,78) porque el detector
+pierde al surfista en muchos fotogramas y la ola se sigue igual. Evaluación completa: ola
+0,65 → 0,68, saltos 3 % → 1 %, error líneas 0,32 → 0,26.
+
+**CLIPSeg solo donde hace falta.** Sin surfista en todo el clip (contraluz) los bordes no saben
+qué ola es; la banda que CLIPSeg llama "a wave" sí (IoU por filas 0,10 → 0,85; evaluación
+completa 0,10 → 0,80). Con surfista, CLIPSeg empeora: como pista de la cresta 0,70 → 0,67, sus
+olas elegidas por el surfista 0,71 (Video_4 0,82 → 0,60); la base mejora poco (0,73) y es
+sensible a los parámetros: no se queda. Total: ola **0,74**, espuma 0,49, estabilidad 0,92.
+En el contraluz hay 16 % de saltos: la ola sube rápido por la imagen y la banda va a tirones.
+
+### Código eliminado en la etapa 5 (2)
+
+| Qué | Por qué |
+|---|---|
+| Cresta relativa a los pies con perfil de bordes junto al surfista (`track_crest` en cuerpos, `row_profile` local, `side`, `grid_*`, `outside_cost`, `foam_above`) | Ola primero es mejor en todo |
+| CLIPSeg para la cresta, la base u olas elegidas por el surfista (solo probado en scripts) | No mejora con surfista; +155 ms por fotograma |

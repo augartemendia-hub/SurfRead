@@ -415,3 +415,19 @@ ninguna variante mejora a la cresta horizontal y todas bajan los vídeos del due
 
 Código eliminado (sin commit): `strips`, `max_slope`, `n_slopes`, `level_cost`, `slope_smooth`,
 perfiles por franjas y líneas con inclinación.
+
+## Conjunto 3 revisado a ojo (2026-11-28, sin anotar)
+
+8 clips más de `val` (`eval/conjunto3.json`): bien 7 (360 662 con cielo, 360 976 ola pequeña
+lejana, 360 994 plano cerrado, cutback 1176, roller 1281, roller 776 luz cálida, take-off 163
+piscina de olas). **Mal: 360 139** (aéreo alto): la cresta sube con el surfista en el aire (la
+preferencia "1 cuerpo sobre los pies" no vale en un aéreo) y la continuidad la arrastra a los
+fotogramas de antes y de después; la pared tiene casi el mismo azul que el mar de detrás, así
+que ni bordes ni profundidad la ven (lo más marcado es el pie de la ola, donde empieza la
+espuma). Probado sin éxito:
+
+- Detectar el aéreo por la subida de los pies: la cámara sigue al surfista (subida ≤ 0,31
+  cuerpos en la imagen); compensando la cámara con correlación de fase tampoco (≤ 0,26).
+- CLIPSeg ("a wave") como pista del borde superior de la ola: arregla los clips de una sola
+  ola (contraluz 0,58 → 0,81, mucha espuma 0,72 → 0,90; IoU de franja 0,773 → 0,778) pero
+  baja los vídeos del dueño (Video_3 0,76 → 0,64, Video_4 0,81 → 0,77): no se queda.

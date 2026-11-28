@@ -1,0 +1,46 @@
+{
+  "descripcion": "Conjunto 3: más clips no usados de val (uso interno), solo para revisar a ojo.",
+  "fotogramas_por_clip": 8,
+  "clips": [
+    {
+      "id": "val_360_662",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/360/S‚quence imbriqu‚e 662.mp4",
+      "nota": "cielo, ola media"
+    },
+    {
+      "id": "val_360_139",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/360/S‚quence_imbriqu‚e_139.mp4",
+      "nota": "aéreo alto, ola abajo"
+    },
+    {
+      "id": "val_360_976",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/360/S‚quence imbriqu‚e 976.mp4",
+      "nota": "ola pequeña lejana, aéreo"
+    },
+    {
+      "id": "val_360_994",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/360/S‚quence imbriqu‚e 994.mp4",
+      "nota": "espuma cerca, plano cerrado"
+    },
+    {
+      "id": "val_cutback_1176",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/cutback-frontside/S‚quence imbriqu‚e 1176.mp4",
+      "nota": "ola media, espuma a la derecha"
+    },
+    {
+      "id": "val_roller_1281",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/roller/S‚quence imbriqu‚e 1281.mp4",
+      "nota": "roller con espuma delante"
+    },
+    {
+      "id": "val_roller_776",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/roller/S‚quence imbriqu‚e 776.mp4",
+      "nota": "luz cálida, agua marrón"
+    },
+    {
+      "id": "val_takeoff_163",
+      "video": "data/external/hf_surf_maneuvers/data-split/val/take-off/S‚quence_imbriqu‚e_163.mp4",
+      "nota": "piscina de olas (estructuras)"
+    }
+  ]
+}

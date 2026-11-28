@@ -33,6 +33,7 @@ lineas:
   scale_window_s: 1.0       # surfer height = running median over this window
   row_step: 2               # crest searched every N rows (work size)
   edge_weight: 1.5          # pull of a strong horizontal edge
+  seg_base_mix: 0.5         # base = mix with the learned segmenter's last wave row (0 = off)
   depth_weight: 2.0         # pull of the depth cue (the scene gets nearer: the wave face)
   smooth: 100.0             # cost of moving the crest a tenth of the image between frames
   crest_max_frac: 0.8       # a crest below this share of the height costs …
@@ -76,3 +77,12 @@ sam:
   max_frames: 150           # and at least every N frames
   foam_reinit_iou: 0.2      # … or when SAM's foam overlaps this frame's colour foam less than this
 
+
+# Stage 6 (learned): frozen DINOv2-small + a small head trained on pseudo-labels
+# (surfread.waveseg, eval/autoetiquetar.py, eval/entrenar_segmentador.py). Run locally.
+segmentador:
+  backbone: facebook/dinov2-small
+  revision: ed25f3a31f01632728cabb09d1542f84ab7b0056
+  cache_dir: models/hf
+  weights: models/segmentador_ola.pt
+  min_acuerdo: 0.6          # pseudo-labels kept: surfer detected and edges/CLIPSeg agree this much

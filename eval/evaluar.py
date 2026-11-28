@@ -35,7 +35,7 @@ import cv2
 import numpy as np
 import numpy.typing as npt
 
-from surfread.config import load_config
+from surfread.config import load_config, resolve_repo_path
 from surfread.video import open_writer
 from surfread.wave import face_mask, whitewater_mask
 from surfread.wavecam import Horizon, HorizonTracker, surfed_wave
@@ -185,7 +185,22 @@ def _clip_lines(ctx: dict[str, Any]) -> list[tuple[float, float]]:
             from surfread.wavedepth import depth_rows
 
             depth = depth_rows(_frames(str(ctx["video"])), size, cam)
-        return wave_lines(profiles, boxes, fps, size[1], cam, depth)
+        seg: list[Any] | None = None
+        lc = cam["lineas"]
+        weights = resolve_repo_path(str(cam["segmentador"]["weights"]))
+        if float(lc.get("seg_base_mix", 0.0)) and weights.is_file():
+            from surfread.waveseg import WaveSegmenter
+
+            model = ctx.setdefault("seg", WaveSegmenter(cam))
+            seg = []
+            for k, frame in enumerate(_frames(str(ctx["video"]))):
+                box = ctx["track"].get(k)
+                if k % 2:
+                    seg.append(None)
+                    continue
+                p = model.probs(frame, box, size)
+                seg.append(np.asarray(1.0 - p[0], np.float64).mean(axis=1))  # P(wave) per row
+        return wave_lines(profiles, boxes, fps, size[1], cam, depth, seg)
     lines, ctx["clip_foam"] = clip_lines(_frames(str(ctx["video"])), size, fps, cam)
     return lines
 
@@ -221,12 +236,30 @@ def metodo_lineas(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     return up(cara), up(espuma)
 
 
+def metodo_segmentador(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
+    """Stage 6: the learned segmenter (DINOv2-small + head trained on pseudo-labels), per
+    frame, with the surfer's box; sky removed."""
+    from surfread.waveseg import WaveSegmenter
+
+    cam = ctx.setdefault("cam", load_config("wavecam"))
+    seg = ctx.get("seg")
+    if seg is None:
+        seg = ctx["seg"] = WaveSegmenter(cam)
+    box = ctx.get("track", {}).get(ctx.get("k", -1))
+    cara, espuma = seg(frame, box)
+    sky = _horizon_sky(frame, ctx)
+    if sky is not None:
+        cara, espuma = cara & ~sky, espuma & ~sky
+    return cara, espuma
+
+
 METODOS: dict[str, Metodo] = {
     "base": metodo_base,
     "cielo": metodo_cielo,
     "franja": metodo_franja,
     "lineas_sam": metodo_lineas_sam,
     "lineas": metodo_lineas,
+    "segmentador": metodo_segmentador,
 }
 
 

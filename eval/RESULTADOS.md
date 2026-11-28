@@ -441,3 +441,25 @@ El dueño anotó 4 aéreos de `val` (`eval/conjunto_aereos.json`, `data/labels/a
 - Tope a la preferencia del surfista ("cresta 1 cuerpo sobre los pies"), para que la imagen
   pueda ganarle en el aire: tope 3 no cambia nada; 1,5 y 0,8 bajan 360 139 a 0,00 (los bordes
   van al pie de la ola) y 0,8 baja los vídeos del dueño (Video_3 0,74 → 0,58). Eliminado.
+
+## Etapa 6 · Autoetiquetado y segmentador aprendido (2026-11-28)
+
+- **Autoetiquetas** (`eval/autoetiquetar.py`): método actual sobre 384 clips de `train` (hasta
+  100 por maniobra; test / val / vídeos propios no se tocan), 4 fotogramas por clip: 1.536
+  fotogramas. Confianza = surfista detectado + acuerdo entre la franja de la ola (bordes y
+  profundidad) y la banda de CLIPSeg, dos pistas independientes. Validado en los 102
+  fotogramas anotados: acuerdo ≥ 0,6 → IoU ola 0,81 y ningún fotograma < 0,5 (sin filtro
+  0,74 y 8 %). Quedan 659 autoetiquetas.
+- **Segmentador** (`surfread.waveseg`, `eval/entrenar_segmentador.py`): DINOv2-small congelado
+  (Apache-2.0) + cabeza convolucional pequeña, con un mapa de la caja del surfista como canal
+  extra (qué ola es la surfeada). Entrenado en segundos en la GPU del Mac.
+- **Solo** (por fotograma): aéreos ola 0,61 → **0,81** (360 139 0,25 → 0,74), espuma 0,29 → 0,52;
+  pero 7 clips 0,77 → 0,74 (Video_3 0,74 → 0,60, Video_4 0,78 → 0,64) y saltos 6-13 %.
+- **Combinado con las líneas** (se queda): la base se mezcla al 50 % con la última fila de ola
+  del segmentador bajo la cresta (`lineas.seg_base_mix`). 7 clips: ola 0,77 → **0,79**, espuma
+  0,58 → **0,60** (Video_3 0,74 → 0,79, Video_4 0,78 → 0,77), estabilidad 0,92, saltos 2 %;
+  aéreos 0,61 → **0,69**. Mezcla al 75 / 100 %: aéreos 0,73 / 0,76 pero Video_4 0,75 / 0,72.
+- **Probado y eliminado**: el segmentador como pista de la cresta (peso 2 / 4): baja Video_3
+  a 0,55-0,62.
+- Pendiente: el segmentador aprende de etiquetas en franja horizontal (las del método); con
+  anotaciones humanas o etiquetas mejores podría aprender la forma real de la ola.

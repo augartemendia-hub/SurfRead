@@ -18,7 +18,9 @@ only says which wave (when visible):
 - **Scale**: the surfer's box height, median over ``lineas.scale_window_s``.
 - **Base**: with a surfer, a mix of a fixed depth below the feet and the wave height minus
   the crest; in frames where the detector loses the surfer, the clip's typical wave height
-  below the crest.
+  below the crest. When the learned segmenter (``waveseg``) runs, its last wave row below
+  the crest is mixed in (``lineas.seg_base_mix``): owner's videos 0.74 -> 0.79 / 0.78 ->
+  0.77, aerials 0.61 -> 0.69. As a crest cue it lowered the owner's videos: not used.
 - **No surfer in the whole clip** (e.g. backlight): the edges alone do not know which wave;
   the wave is the longest run of rows that an open text-prompted model calls "a wave"
   (``surfread.waveclip``), median-filtered over ``lineas.band_window_s``
@@ -118,6 +120,7 @@ def _latest(seq: Sequence[FloatArray | None] | None, i: int) -> FloatArray | Non
 def wave_lines(
     profiles: Sequence[FloatArray], boxes: Sequence[Box | None], fps: float, h: int,
     cfg: dict[str, Any], depth: Sequence[FloatArray | None] | None = None,
+    seg: Sequence[FloatArray | None] | None = None,
 ) -> list[tuple[float, float]]:  # fmt: skip
     """(crest row, base row) for every frame of the clip, with or without a surfer."""
     c = cfg["lineas"]
@@ -139,6 +142,13 @@ def wave_lines(
             base = crest[i] + height * float(np.median(bh)) * float(c["gap_height_frac"])
         else:  # no surfer in the clip: callers use bands_to_lines; keep a quarter image
             base = crest[i] + 0.25 * h
+        sq = _latest(seg, i)
+        sb = float(c.get("seg_base_mix", 0.0))
+        # the learned segmenter (``waveseg``): its last wave row below the crest
+        if sq is not None and sb > 0:
+            below = np.nonzero(sq[int(crest[i]) :] > 0.5)[0]
+            if below.size:
+                base = (1 - sb) * base + sb * (crest[i] + float(below[-1]))
         out.append((float(crest[i]), float(min(base, h - 1))))
     return out
 

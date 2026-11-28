@@ -371,7 +371,36 @@ def _ride_lines(
             depth = depth_rows(_ride_frames(info, main), size, cam)
         except RuntimeError as exc:  # the optional extra is missing
             print(f"warning: {exc}; crest without depth", file=sys.stderr)
-    return wave_lines(profiles, boxes, float(info.fps or 25.0), size[1], cam, depth)
+    seg = _seg_rows(info, main, size, cam)
+    return wave_lines(profiles, boxes, float(info.fps or 25.0), size[1], cam, depth, seg)
+
+
+def _seg_rows(
+    info: VideoInfo, main: MainTrack, size: tuple[int, int], cam: dict[str, Any]
+) -> list[FloatArray | None] | None:
+    """P(wave) per row from the learned segmenter (``waveseg``), one frame in two; None
+    when it is off, its weights are missing or the optional extra is not installed."""
+    from surfread.config import resolve_repo_path
+
+    if not float(cam["lineas"].get("seg_base_mix", 0.0)):
+        return None
+    if not resolve_repo_path(str(cam["segmentador"]["weights"])).is_file():
+        return None
+    from surfread.waveseg import WaveSegmenter
+
+    try:
+        model = WaveSegmenter(cam)
+    except RuntimeError as exc:
+        print(f"warning: {exc}; base without the segmenter", file=sys.stderr)
+        return None
+    out: list[FloatArray | None] = []
+    for k, frame in enumerate(_ride_frames(info, main)):
+        if k % 2:
+            out.append(None)
+            continue
+        p = model.probs(frame, _box(main, k), size)
+        out.append(np.asarray(1.0 - p[0], np.float64).mean(axis=1))
+    return out
 
 
 def _foam_side(

@@ -398,3 +398,20 @@ Bien: cutback 25 (ola grande), take-off 1228, take-off 540 (tubo), roller 690 (a
   saltos 1 %). 360 294 a ojo: surfista en 11 de 12 fotogramas revisados, base al pie de la pared.
 - Pendiente: la cresta es horizontal y esa ola sube hacia la izquierda (se pierde un trozo de
   pared a la izquierda en los primeros fotogramas).
+
+### Cresta inclinada: probada y eliminada
+
+Cresta como recta con inclinación: bordes y profundidad en 6 franjas verticales, Viterbi sobre
+(altura, inclinación) con suavidad en ambas y preferencia por lo horizontal. En 360 294 la
+inclinación libre sale al revés (la espuma de la derecha tira de ella). En los 7 clips anotados
+ninguna variante mejora a la cresta horizontal y todas bajan los vídeos del dueño:
+
+| Variante | Ola | Espuma | Error líneas | Video_4 |
+|---|---|---|---|---|
+| horizontal (se queda) | 0,77 | 0,58 | 0,26 | 0,78 |
+| 6 franjas, inclinación frenada | 0,77 | 0,59 | 0,28 | 0,73 |
+| 6 franjas, preferencia horizontal 0,5 | 0,77 | 0,59 | 0,27 | 0,74 |
+| 6 franjas, inclinación libre | 0,76 | 0,58 | 0,31 | 0,71 |
+
+Código eliminado (sin commit): `strips`, `max_slope`, `n_slopes`, `level_cost`, `slope_smooth`,
+perfiles por franjas y líneas con inclinación.

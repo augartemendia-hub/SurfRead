@@ -40,7 +40,7 @@ lineas:
   wave_height: 2.0          # crest-to-base height (owner's annotation, mean)
   base_mix: 0.5             # base = mix * (wave_height - crest) + (1 - mix) * base_prior
   gap_height_frac: 0.9      # frames without the surfer: base = crest + this * wave height
-  band_window_s: 0.5        # clip without any surfer: CLIPSeg band, median over this window
+  band_window_s: 1.5        # CLIPSeg band: median over this window (0.5 s: 19 % jumps; 1.5 s: 3 %)
 
 # When the colour cues fail (no surfer, or the sea around it is not blue / green, e.g.
 # against the light): the wave from an open text-prompted model (surfread.waveclip), run
@@ -54,6 +54,7 @@ clipseg:
   foam_prompt: white foam of a breaking wave
   foam_threshold: 0.6       # foam where its probability is above this (added to the colour foam)
   every: 2                  # run on one frame in N (the band is median-filtered anyway)
+  foam_window: 1            # foam probability averaged with this many runs each side
   max_surfer_water: 0.4     # use it when the surfer's water fraction (tracking) is below this
 
 # Optional: SAM 2 refines the foam of the stage 5 wave (surfread.wavesam), about 13 x slower.

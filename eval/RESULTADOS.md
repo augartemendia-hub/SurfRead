@@ -331,3 +331,12 @@ en la evaluación y en `surfread analyze` (`MainTrack.water`). Total: ola 0,74, 
 estabilidad 0,92 (igual que antes, ahora con el surfista detectado). `surfread analyze` sobre el
 contraluz ya no se para ("no surfer track found"): surfista bien en los 6 fotogramas clave; la
 franja de la ola va a tirones cuando la ola sube rápido (19 % de saltos en ese clip).
+
+### Saltos a contraluz
+
+Lo que saltaba era la banda de CLIPSeg (18 de 115 transiciones; la espuma, 4). Mediana de la
+banda en 1,5 s en vez de 0,5 s y probabilidad de espuma promediada con las ejecuciones vecinas
+(`lineas.band_window_s`, `clipseg.foam_window`): saltos 19 % → **3 %**, estabilidad 0,85 → 0,90,
+ola 0,80 → 0,81, espuma 0,44 → 0,43. Ejecutar CLIPSeg en todos los fotogramas no aporta (mismo
+resultado, el doble de tiempo); Viterbi sobre la banda tampoco (8-16 saltos). Total: ola 0,74,
+espuma 0,57, estabilidad 0,92, saltos 1 %.

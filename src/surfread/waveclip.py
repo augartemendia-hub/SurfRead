@@ -94,7 +94,10 @@ def clip_lines(
     frames: Iterable[Frame], size: tuple[int, int], fps: float, cfg: dict[str, Any]
 ) -> tuple[list[tuple[float, float]], dict[int, npt.NDArray[np.bool_]]]:
     """Crest / base rows (``size`` = work (w, h)) of the band CLIPSeg calls "a wave", and
-    its foam masks on the frames it ran on (one in ``clipseg.every``)."""
+    its foam masks on the frames it ran on (one in ``clipseg.every``). The band is
+    median-filtered over ``lineas.band_window_s`` and the foam probability averaged with
+    ``clipseg.foam_window`` runs each side before thresholding, so neither flickers
+    (backlight clip: jumps 19 % -> 3 %, same IoU)."""
     from surfread.wavelines import bands_to_lines, prob_band
 
     c = cfg["clipseg"]
@@ -102,14 +105,20 @@ def clip_lines(
     every, thr, foam_thr = int(c["every"]), float(c["threshold"]), float(c["foam_threshold"])
     w, h = size
     bands: list[tuple[float, float] | None] = []
-    foam: dict[int, npt.NDArray[np.bool_]] = {}
+    probs: dict[int, FloatArray] = {}
     for k, frame in enumerate(frames):
         if k % every:
             bands.append(None)
             continue
         wave, fm = model.maps(frame, h, w)
         bands.append(prob_band(rows_of(wave), thr))
-        foam[k] = np.asarray(fm > foam_thr)
+        probs[k] = fm
+    keys = sorted(probs)
+    win = int(c["foam_window"])
+    foam: dict[int, npt.NDArray[np.bool_]] = {}
+    for i, k in enumerate(keys):
+        near = keys[max(0, i - win) : i + win + 1]
+        foam[k] = np.asarray(np.mean([probs[j] for j in near], axis=0) > foam_thr)
     return bands_to_lines(bands, fps, h, cfg), foam
 
 

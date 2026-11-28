@@ -366,6 +366,35 @@ def _ride_lines(
     return wave_lines(profiles, boxes, float(info.fps or 25.0), size[1], cam)
 
 
+def _foam_side(
+    foam: BoolArray, box: tuple[float, float, float, float], lines: tuple[float, float],
+    cfg: dict[str, Any],
+) -> float:  # fmt: skip
+    """Mean horizontal offset of the foam from the surfer (surfer heights; + = image right).
+
+    Only the surfed wave's rows (crest to base: not the broken wave in front nor the waves
+    behind) and a window as wide on both sides (``direction.foam_window`` surfer heights,
+    cut to the nearer image border: a surfer near the edge does not see the foam beyond it).
+    Unused clip ``val/cutback-frontside 25``: the border and the whitewater in front said
+    "left" (94 %); now no side is clear and the travel decides (right, frontside).
+    """
+    h, w = foam.shape
+    x1, y1, x2, y2 = box
+    bh = max(y2 - y1, 1.0)
+    cx = (x1 + x2) / 2
+    half = min(float(cfg["direction"]["foam_window"]) * bh + (x2 - x1) / 2, cx, w - cx)
+    xa, xb = max(0, int(cx - half)), min(w, int(cx + half))
+    ya, yb = max(0, int(lines[0])), min(h, int(lines[1]) + 1)
+    if xb <= xa or yb <= ya:
+        return math.nan
+    reg = foam[ya:yb, xa:xb].copy()
+    reg[
+        max(0, int(y1) - ya) : max(0, int(y2) - ya), max(0, int(x1) - xa) : max(0, int(x2) - xa)
+    ] = False
+    _ys, xs = np.nonzero(reg)
+    return float(np.mean(xs + xa - cx) / bh) if xs.size else math.nan
+
+
 def _resize_mask(m: BoolArray, size: tuple[int, int]) -> BoolArray:
     return np.asarray(cv2.resize(m.astype(np.uint8), size, interpolation=cv2.INTER_NEAREST) > 0)
 
@@ -489,11 +518,7 @@ def run_wave(
         if region.size:
             foam_near[k] = float(region.mean())
             face_near[k] = float(face_region.mean())
-            side_region = foam_all[wy1:wy2, wx1:wx2].copy()
-            side_region[inside] = False
-            _ys, xs = np.nonzero(side_region)
-            if xs.size:
-                foam_side[k] = float(np.mean(xs + wx1 - (x1 + x2) / 2) / bh)
+            foam_side[k] = _foam_side(foam_all, (x1, y1, x2, y2), (crest, base), cfg)
 
         # Camera motion from background features (behind the lip, no surfer, no foam).
         mask = np.full((wh, ww), 255, dtype=np.uint8)

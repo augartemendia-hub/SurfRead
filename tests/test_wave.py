@@ -97,7 +97,8 @@ def test_run_wave_on_panning_clip(tmp_path: Path, cfg: dict[str, object]) -> Non
     err = np.abs(res.stab_center + offset - world)
     assert err[:, 0].max() < 8 and err[:, 1].max() < 6
 
-    assert res.direction.label == "right" and res.direction.source == "motion"
+    # The synthetic wave breaks on one side: travel and (surfed-wave) foam agree.
+    assert res.direction.label == "right" and res.direction.source in ("foam", "motion")
     assert res.side == "frontside"  # regular on a right
     assert res.lip_found == 1.0  # the crest line is followed in every frame
     assert res.base_y is not None and np.all(res.base_y > res.lip_y - 1)

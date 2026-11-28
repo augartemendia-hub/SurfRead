@@ -340,3 +340,23 @@ banda en 1,5 s en vez de 0,5 s y probabilidad de espuma promediada con las ejecu
 ola 0,80 → 0,81, espuma 0,44 → 0,43. Ejecutar CLIPSeg en todos los fotogramas no aporta (mismo
 resultado, el doble de tiempo); Viterbi sobre la banda tampoco (8-16 saltos). Total: ola 0,74,
 espuma 0,57, estabilidad 0,92, saltos 1 %.
+
+## Clip no usado: val/cutback-frontside 25 (2026-11-28, revisado a ojo, sin anotar)
+
+`surfread analyze` sobre un clip de la carpeta `val` (nunca usada): surfista bien (192 de 200
+fotogramas, caja correcta en los 6 fotogramas clave).
+
+- **Dirección: mal → arreglada.** La espuma decía "left" (94 %), pero la ola rompe a la derecha
+  de la imagen y el surfista avanza hacia la izquierda (la carpeta dice frontside). Dos sesgos:
+  la ventana se cortaba en el borde de la imagen (el surfista está pegado a la derecha) y
+  contaba la espuma rota de delante. Ahora el lado de la espuma se mide solo entre cresta y
+  base y con la misma anchura a cada lado (`direction.foam_window`: 2 cuerpos): el clip ya no
+  tiene un lado claro (49 %) y decide el desplazamiento → right, frontside. Vídeos del dueño
+  sin cambios y con más margen: Video_1 64 → 72 %, Video_2 88 → 86 %, Video_3 63 → 82 %,
+  Video_4 73 → 81 %.
+- **Cresta en olas grandes: sin resolver.** Mientras la ola mide 4-5 cuerpos (fotogramas
+  0-40) la cresta queda a media pared: los bordes más fuertes son la textura de la espuma rota
+  de abajo y el labio es un cambio de brillo grande pero suave. Probado y descartado (empeoran
+  los 7 clips anotados): dejar subir más la cresta (0,70 → 0,70, mucha espuma 0,71 → 0,62),
+  derivada del brillo medio por fila (0,67), mezcla (0,68), bordes sin el interior de la espuma
+  (Video_4 0,82 → 0,71). Hace falta anotar olas grandes para ajustarlo con medida.

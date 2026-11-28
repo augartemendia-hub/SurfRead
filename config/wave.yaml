@@ -52,6 +52,8 @@ direction:
   # Camera assumed on the shore looking out to sea: a surfer travelling image-left
   # rides a right-hander (the wave breaks to the surfer's right).
   min_travel_box_heights: 1.0   # net stabilised travel needed to decide from motion
+  foam_window: 2.0              # foam side: surfer heights each side, same width both sides,
+                                # only the surfed wave's rows (crest to base)
   foam_share: 0.6               # foam on one side of the surfer in at least this share of
                                 # frames decides the direction (before net travel)
 

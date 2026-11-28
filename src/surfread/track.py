@@ -775,11 +775,30 @@ def read_all_tracks(path: Path, n_frames: int) -> list[list[Box]]:
 def run_tracking(
     info: VideoInfo, out_dir: Path, cfg: dict[str, Any], backend: TrackerBackend
 ) -> TrackingResult:
-    """Run M1 on ``info.path``: detect + track, then select, smooth and crop."""
+    """Run M1 on ``info.path``: detect + track, then select, smooth and crop.
+
+    If the surfer is found in less than ``yolo.fallback_below`` of the frames, the clip is
+    detected again with ``yolo.fallback_weights`` (a larger model) and the selection with
+    more detected frames wins. YOLO 11s finds aerial surfers 11n misses (val clips:
+    16 -> 80 and 35 -> 103 frames) but splits or loses others (Video_4, backlight, a
+    barrel), so it is only a second try.
+    """
     per_frame, cut_dist = detect_tracks(info, cfg, backend)
+    shots = shot_starts(cut_dist, float(cfg["shots"]["cut_threshold"]))
+    y = cfg.get("yolo", {})
+    alt_path = y.get("fallback_weights")
+    if backend.name == "yolo" and alt_path and resolve_repo_path(str(alt_path)).is_file():
+        chosen = select_main_track(per_frame, cfg, shots)
+        found = 0 if chosen is None else len(chosen.boxes)
+        if found < float(y["fallback_below"]) * len(per_frame):
+            alt_cfg = {**cfg, "yolo": {**y, "weights": y["fallback_weights"]}}
+            alt_frames, alt_cut = detect_tracks(info, alt_cfg, make_backend(alt_cfg, "yolo"))
+            alt_shots = shot_starts(alt_cut, float(cfg["shots"]["cut_threshold"]))
+            alt = select_main_track(alt_frames, cfg, alt_shots)
+            if alt is not None and len(alt.boxes) > found:
+                per_frame, shots = alt_frames, alt_shots
     out_dir.mkdir(parents=True, exist_ok=True)
     write_all_tracks(out_dir / "tracks_all.csv", per_frame)
-    shots = shot_starts(cut_dist, float(cfg["shots"]["cut_threshold"]))
     return finish_tracking(info, out_dir, cfg, per_frame, backend.name, shots)
 
 

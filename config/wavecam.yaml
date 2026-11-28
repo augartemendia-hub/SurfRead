@@ -35,6 +35,8 @@ lineas:
   edge_weight: 1.5          # pull of a strong horizontal edge
   depth_weight: 2.0         # pull of the depth cue (the scene gets nearer: the wave face)
   smooth: 100.0             # cost of moving the crest a tenth of the image between frames
+  crest_max_frac: 0.8       # a crest below this share of the height costs …
+  low_crest_cost: 1.0       # … this per tenth of the image (squared)
   crest_prior: 1.05         # with a surfer: crest about this far above the feet …
   crest_sigma: 0.8          # … give or take this much
   base_prior: 0.75          # typical depth of the base below the feet

@@ -86,6 +86,11 @@ def track_crest(
             u = (b[3] - rows) / bh[i]
             cost[i] += ((u - float(c["crest_prior"])) / float(c["crest_sigma"])) ** 2 / 2
     # moving a tenth of the image height costs ``smooth``
+    # A crest in the bottom of the frame means the wave is out of view: foam right in front
+    # of the camera has the strongest edges and the nearest depth (owner's annotation: the
+    # crest is never below 0.79 of the height).
+    low = np.clip(rows / h - float(c["crest_max_frac"]), 0, None)
+    cost += float(c["low_crest_cost"]) * (low * 10) ** 2
     jump = float(c["smooth"]) * (np.subtract.outer(rows, rows) * 10 / h) ** 2
     acc = cost[0].copy()
     back = np.zeros(cost.shape, np.int64)

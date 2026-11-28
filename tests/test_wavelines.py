@@ -105,3 +105,13 @@ def test_depth_pulls_the_crest_to_a_big_wave_lip() -> None:
     )
     assert abs(no_depth[0] - 30) > 20  # edges alone pick the foam texture
     assert all(abs(r - 30) <= 3 for r in with_depth)  # frames without depth reuse the last one
+
+
+def test_crest_is_not_the_foam_at_the_bottom_of_the_frame() -> None:
+    """Foam right in front of the camera has stronger edges; the crest stays above."""
+    g = np.full((H, W), 90, np.uint8)
+    g[70:] = 130  # the wave's crest at row 70
+    stripes = np.repeat(np.array([100, 160] * 5, np.uint8), 3)[: H - 172]
+    g[172:] = stripes[:, None]  # foam texture in the bottom 14 %
+    rows = track_crest([row_profile(g)] * 3, [None] * 3, None, H, _cfg())
+    assert all(abs(r - 70) <= 3 for r in rows)

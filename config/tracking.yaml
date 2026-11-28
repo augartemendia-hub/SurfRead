@@ -8,6 +8,8 @@ detector: auto
 
 yolo:
   weights: models/yolo11n.pt   # resolved relative to the repo root
+  fallback_weights: models/yolo11s.pt  # second try when the surfer is found in few frames
+  fallback_below: 0.6          # … in less than this share of the clip
   tracker: bytetrack.yaml      # ultralytics built-in ByteTrack config
   conf: 0.15                   # surfers are small and partly occluded: keep this low
   imgsz: 1280

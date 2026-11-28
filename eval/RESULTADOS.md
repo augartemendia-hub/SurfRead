@@ -380,3 +380,21 @@ donde los bordes de la imagen los dominan las texturas de la espuma de abajo.
   fotogramas 0-40 (ola de 4-5 cuerpos), cae ahora en el labio.
 - **Conjunto 2** (`eval/conjunto2.json`, 8 clips de `val`: olas grandes, pequeñas, parciales,
   atardecer) con su página de anotación (`out/anotar_ola2`): pendiente de anotar.
+
+## Conjunto 2 revisado a ojo (2026-11-28, sin anotar)
+
+Bien: cutback 25 (ola grande), take-off 1228, take-off 540 (tubo), roller 690 (atardecer),
+360 484 (aéreo), cutback 349. Aceptable: 360 849 (plano cerrado en espuma). Mal: **360 294**.
+
+- **Surfista**: YOLO 11n lo veía en 16 de 83 fotogramas. YOLO 11s lo ve en 80 (y cutback 349:
+  35 → 103), pero parte o pierde a otros (Video_4 398 → 337, contraluz 116 → 57, tubo 50 → 38).
+  Se usa como segundo intento: si el surfista elegido sale en menos del 60 % del clip, se
+  repite con 11s y gana la selección más larga (`yolo.fallback_weights`, `fallback_below`).
+  Los 15 clips quedan con el mejor de los dos.
+- **Cresta al pie de la imagen**: sin surfista, la espuma justo delante de la cámara tiene los
+  bordes más fuertes y la profundidad más cercana. Una cresta por debajo del 80 % del alto se
+  penaliza (`lineas.crest_max_frac`, `low_crest_cost`; en las anotaciones nunca baja de 0,79).
+- Evaluación completa de los 7 clips: idéntica (ola 0,77, espuma 0,58, estabilidad 0,92,
+  saltos 1 %). 360 294 a ojo: surfista en 11 de 12 fotogramas revisados, base al pie de la pared.
+- Pendiente: la cresta es horizontal y esa ola sube hacia la izquierda (se pierde un trozo de
+  pared a la izquierda en los primeros fotogramas).

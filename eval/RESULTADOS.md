@@ -472,3 +472,21 @@ vídeo usa la máscara del fotograma de prompt sin cambiarla). Con puntos (6 den
 dentro de espuma, 6 fuera): ola 0,76 → **0,58** (SAM parte la pared en trozos: para él la cara
 no es un objeto), espuma 0,50 → 0,53. Un solo objeto "ola": 0,55. No se regeneran las
 autoetiquetas con SAM.
+
+## Aguas abajo: fases frente a las marcas del entrenador (2026-11-28)
+
+`eval/aguas_abajo.py`: pipeline completo (`surfread analyze --stance regular`) sobre Video_3 y
+Video_4 con la ola antigua (labio por color, commit anterior a 92bf535) y con la actual; para
+cada momento que marcó el dueño (`data/labels/anotacion_Axier.csv`, 13 marcas) la distancia al
+fotograma clave más cercano de las fases.
+
+| | Ola antigua | Ola actual |
+|---|---|---|
+| Error medio a la clave (mediana) | 0,30 s (0,20) | **0,18 s (0,13)** |
+| Marcas a ≤ 0,25 s de una clave | 54 % | **69 %** |
+| Error medio a la frontera de fase más cercana | **0,18 s** | 0,31 s |
+| Maniobras en Video_4 (dueño: cutback 55-208, snap 243-383) | 5 trozos (cutback, bottom, otra, bottom, otra) | **2: cutback 0-224, reentry 225-397** |
+| Video_3 (dueño: cutback 152-286; "se mezclan tres maniobras") | 5 trozos | cutback 114-330 + otra + bottom turn |
+
+Muestra pequeña (2 vídeos, 13 marcas). Las fronteras empeoran porque las maniobras salen en
+piezas más largas.

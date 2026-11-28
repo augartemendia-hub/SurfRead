@@ -1,13 +1,17 @@
-"""Stage 4 of the wave detection: SAM 2 guided by the surfer, propagated through the clip.
+"""SAM 2 refines the foam of the surfed wave (optional, about 13 x slower than stage 5).
 
 Two objects, the face of the surfed wave (1) and its foam / breaking lip (2), prompted
-on a key frame with the stage 3 masks (``wavecam.surfed_wave``) and followed by the SAM 2
-video predictor (``surfread.sam.Sam2Video``). Point prompts from the surfer's box alone
-were measured and removed (IoU ola 0.36 against 0.60 for stage 3).
+on a key frame with the stage 5 masks (``surfread.wavelines``) and followed by the SAM 2
+video predictor (``surfread.sam.Sam2Video``). The caller keeps the stage 5 wave and takes
+only SAM's foam (espuma 0.57 -> 0.64; Video_3 0.50 -> 0.55, Video_4 0.67 -> 0.75).
 
 The session restarts from new prompts when the wave mask's IoU with the previous frame
-drops below ``sam.reinit_iou`` (the propagation lost it) or every ``sam.max_frames``.
-Without a surfer box (or stage 3 masks) nothing is prompted (the caller falls back to stage 2/3).
+drops below ``sam.reinit_iou`` (the propagation lost it), when the mask nearly vanishes,
+every ``sam.max_frames``, or when SAM's foam overlaps this frame's colour foam less than
+``sam.foam_reinit_iou`` (the foam object drifted to the board or a streak on the face:
+without this check Video_3 fell to 0.27). Empty masks are not prompted. Measured and
+removed: point prompts from the surfer's box (IoU ola 0.36), SAM's own face (lowers the
+wave), clipping SAM's foam to the band, adding it to the colour foam.
 Thresholds in ``config/wavecam.yaml`` (``sam``).
 """
 
@@ -22,7 +26,6 @@ from surfread.sam import Prompt
 
 BoolArray = npt.NDArray[np.bool_]
 Frame = npt.NDArray[np.uint8]
-Box = tuple[float, float, float, float]
 CARA, ESPUMA = 1, 2
 
 
@@ -56,7 +59,6 @@ class SurferGuidedSam:
     def step(
         self,
         rgb: Frame,
-        box: Box | None,
         sky: BoolArray | None,
         stage3: tuple[BoolArray, BoolArray] | None,
     ) -> tuple[BoolArray, BoolArray] | None:
@@ -70,13 +72,23 @@ class SurferGuidedSam:
             ola = out.get(CARA, np.zeros((h, w), bool)) | out.get(ESPUMA, np.zeros((h, w), bool))
             lost = self.prev is not None and _iou(ola, self.prev) < float(c["reinit_iou"])
             empty = ola.mean() < float(c["min_area_frac"])
-            need = lost or empty
+            # the foam object drifted (to the board, a streak on the face …): its overlap
+            # with this frame's colour foam is too small
+            drift = (
+                stage3 is not None
+                and bool(stage3[1].any())
+                and _iou(out.get(ESPUMA, np.zeros((h, w), bool)), stage3[1])
+                < float(c["foam_reinit_iou"])
+            )
+            need = lost or empty or drift
         if need:
-            if box is None or stage3 is None:
+            masks = {} if stage3 is None else {CARA: stage3[0], ESPUMA: stage3[1]}
+            masks = {i: m for i, m in masks.items() if m.any()}  # SAM needs a non-empty prompt
+            if not masks:
                 return None if not out else self._result(out, sky, h, w)
             self.seg.reset()
             self.restarts += int(self.started)
-            out = self.seg.step(rgb, masks={CARA: stage3[0], ESPUMA: stage3[1]})
+            out = self.seg.step(rgb, masks=masks)
             self.started, self.since = True, 0
         self.since += 1
         return self._result(out, sky, h, w)

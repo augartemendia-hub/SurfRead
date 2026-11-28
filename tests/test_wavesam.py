@@ -55,10 +55,10 @@ def test_propagates_then_restarts_when_lost() -> None:
     sam = SurferGuidedSam(seg, _cfg())
     rgb = np.zeros((H, W, 3), np.uint8)
     s3 = (cara, espuma)
-    a = sam.step(rgb, BOX, None, s3)
+    a = sam.step(rgb, None, s3)
     assert a is not None and a[0].sum() == cara.sum()
-    sam.step(rgb, BOX, None, s3)
-    sam.step(rgb, BOX, None, s3)  # mask nearly gone: restart from stage 3
+    sam.step(rgb, None, s3)
+    sam.step(rgb, None, s3)  # mask nearly gone: restart from stage 3
     assert seg.calls == ["masks", "propagate", "propagate", "masks"]
     assert sam.restarts == 1
 
@@ -68,7 +68,20 @@ def test_needs_stage3_and_removes_sky() -> None:
     seg = FakeSeg([{CARA: cara, ESPUMA: _rows(40, 60)}])
     sam = SurferGuidedSam(seg, _cfg())
     rgb = np.zeros((H, W, 3), np.uint8)
-    assert sam.step(rgb, BOX, None, None) is None  # no stage 3 masks: nothing to prompt
-    out = sam.step(rgb, BOX, _rows(0, 20), (cara, _rows(40, 60)))
+    assert sam.step(rgb, None, None) is None  # no stage 3 masks: nothing to prompt
+    assert sam.step(rgb, None, (_rows(0, 0), _rows(0, 0))) is None  # empty masks neither
+    out = sam.step(rgb, _rows(0, 20), (cara, _rows(40, 60)))
     assert out is not None and seg.calls == ["masks"]
     assert not out[0][:20].any() and not (out[0] & out[1]).any()
+
+
+def test_restarts_when_the_foam_drifts() -> None:
+    cara, espuma = _rows(60, 90), _rows(40, 60)
+    board = np.zeros((H, W), bool)
+    board[70:75, 10:20] = True  # SAM's foam object jumped to something else
+    seg = FakeSeg([{CARA: cara, ESPUMA: espuma}, {CARA: cara, ESPUMA: board}])
+    sam = SurferGuidedSam(seg, _cfg())
+    rgb = np.zeros((H, W, 3), np.uint8)
+    sam.step(rgb, None, (cara, espuma))
+    sam.step(rgb, None, (cara, espuma))
+    assert seg.calls == ["masks", "propagate", "masks"]

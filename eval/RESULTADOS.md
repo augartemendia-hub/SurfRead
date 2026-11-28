@@ -36,6 +36,9 @@ Cada etapa se mide igual (`eval/evaluar.py`, etapa 1) sobre el conjunto de evalu
 | 5g · espuma: sin el filtro de la franja de espuma del surfista + espuma de CLIPSeg en clips sin surfista; saltos 2 % | 0,74 | **0,57** | 0,92 | 41 ms | **sí** |
 | 5h · espuma: brillo más bajo, cierre mayor, relleno de columnas desde la cresta, solo la parte alta de la franja | — | 0,46-0,51 | | | **no** (solo probado en scripts) |
 | 5i · espuma de CLIPSeg también con surfista | — | 0,54 (Video_1 0,65 → 0,50) | | +155 ms | **no** |
+| 5j · + SAM 2 para la espuma (prompt: máscaras de la etapa 5, propagado); saltos 2 % | 0,77 | 0,60 (Video_3 0,27) | 0,91 | 524 ms | no (Video_3 se hunde) |
+| 5k · 5j recortando la espuma de SAM a la franja / sumándola a la del color | 0,74 / 0,77 | 0,55 / 0,62 | 0,91 / 0,92 | ≈ 540 ms | **no** |
+| 5l · 5j + reinicio de SAM cuando su espuma deja de coincidir con la del color (IoU < 0,2); saltos 3 % | 0,76 | **0,64** | 0,92 | 535 ms | **sí, opcional** (13 × más lento) |
 | 5f · CLIPSeg como pista de la cresta / de la base / olas de CLIPSeg elegidas por el surfista (IoU de franja por filas) | 0,67 / 0,73 / 0,71 frente a 0,70 | | | +155 ms | **no** |
 
 ## Etapa 0 · Auditoría (2026-11-22)
@@ -272,3 +275,27 @@ contraluz (0,00).
 | Qué | Por qué |
 |---|---|
 | `keep_surfer_band` en `lines_wave` (y el parámetro `box`) | Las filas de la ola ya eligen la espuma; sin él 0,49 → 0,51 |
+
+## Etapa 5 (4) · SAM 2 para la espuma, sobre la franja nueva (2026-11-28)
+
+SAM 2 (tiny, el mismo de la etapa 4) ya no depende de la caja del surfista: se inicia con las
+máscaras de la etapa 5, que existen en todos los fotogramas, y se queda solo su espuma.
+
+- **Sin más:** espuma 0,57 → 0,60, ola 0,74 → 0,77, pero Video_3 0,50 → 0,27: SAM pierde el
+  objeto espuma al propagar y acaba siguiendo la tabla o una franja suelta de la pared; solo se
+  reiniciaba al perder la ola entera.
+- **Recortar a la franja** no lo arregla (Video_3 sigue en 0,27; total 0,55). **Sumar** la espuma
+  de SAM a la del color: 0,62.
+- **Reinicio por deriva de la espuma:** cuando la espuma de SAM coincide menos de 0,2 (IoU) con
+  la espuma del color de ese fotograma, se vuelve a iniciar. Espuma **0,64** (Video_3 0,55,
+  Video_4 0,75, Video_1 0,68, Video_2 0,68, ola hueca 0,67, mucha espuma 0,68, contraluz 0,46),
+  ola 0,76, estabilidad 0,92, saltos 3 %.
+- **Se queda como opción**, no por defecto: ≈ 0,53 s por fotograma en CPU frente a 41 ms.
+  Sustituye al SAM de la etapa 4 (que se apoyaba en la franja de la etapa 3).
+
+### Código eliminado en la etapa 5 (4)
+
+| Qué | Por qué |
+|---|---|
+| SAM sobre la franja de la etapa 3 (`metodo_sam_espuma`) y el parámetro `box` de `SurferGuidedSam.step` | La franja nueva es mejor y no necesita al surfista |
+| Recorte de la espuma de SAM a la franja; unión con la espuma del color | 0,55 y 0,62 frente a 0,64 |

@@ -54,9 +54,10 @@ clipseg:
   foam_threshold: 0.6       # foam where its probability is above this (added to the colour foam)
   every: 2                  # run on one frame in N (the band is median-filtered anyway)
 
-# Stage 4: SAM 2 guided by the surfer (surfread.wavesam), box heights from the surfer's box.
+# Optional: SAM 2 refines the foam of the stage 5 wave (surfread.wavesam), about 13 x slower.
 sam:
   reinit_iou: 0.5           # restart when the wave mask's IoU with the previous frame drops below
   min_area_frac: 0.01       # … or when it covers less than this share of the frame
   max_frames: 150           # and at least every N frames
+  foam_reinit_iou: 0.2      # … or when SAM's foam overlaps this frame's colour foam less than this
 

@@ -124,26 +124,23 @@ def metodo_franja(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     return up(res[0]), up(res[1])
 
 
-def metodo_sam_espuma(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
-    """Stage 4: the wave is the stage 3 band; its foam comes from SAM 2 prompted with the
-    stage 3 masks and propagated (``surfread.wavesam``). Clipping it to the band was
-    measured and dropped (espuma 0.51 -> 0.49). Before the first key frame, and without a
-    surfer, stage 3 / 2a."""
-
+def metodo_lineas_sam(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
+    """Stage 5 + SAM 2 (optional, slow): the wave is the stage 5 band; its foam comes from
+    SAM 2 prompted with the stage 5 masks and propagated (``surfread.wavesam``), restarted
+    when its foam drifts away from the colour foam. Clipping SAM's foam to the band and
+    adding it to the colour foam were measured and dropped (espuma 0.55 and 0.62 vs 0.64)."""
     from surfread.sam import Sam2Video
     from surfread.wavesam import SurferGuidedSam
 
-    cam = ctx.setdefault("cam", load_config("wavecam"))
+    cara, espuma = metodo_lineas(frame, ctx)
     guide = ctx.get("sam")
     if guide is None:
-        guide = ctx["sam"] = SurferGuidedSam(Sam2Video(), cam)
-    box = ctx.get("track", {}).get(ctx.get("k", -1))
-    stage3 = metodo_franja(frame, ctx)
+        guide = ctx["sam"] = SurferGuidedSam(Sam2Video(), ctx["cam"])
     sky = _horizon_sky(frame, ctx)
     rgb = np.asarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), np.uint8)
-    res = guide.step(rgb, box, sky, stage3 if box is not None else None)
+    res = guide.step(rgb, sky, (cara, espuma))
     ctx["restarts"] = guide.restarts
-    return stage3 if res is None else (stage3[0] | stage3[1], res[1])
+    return (cara, espuma) if res is None else (cara | espuma, res[1])
 
 
 def _clip_lines(ctx: dict[str, Any]) -> list[tuple[float, float]]:
@@ -239,7 +236,7 @@ METODOS: dict[str, Metodo] = {
     "base": metodo_base,
     "cielo": metodo_cielo,
     "franja": metodo_franja,
-    "sam_espuma": metodo_sam_espuma,
+    "lineas_sam": metodo_lineas_sam,
     "lineas": metodo_lineas,
 }
 

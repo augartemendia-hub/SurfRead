@@ -163,6 +163,12 @@ def build_parser() -> argparse.ArgumentParser:
         "is seen from the back (default: auto, estimated from the pose).",
     )
     analyze.add_argument(
+        "--wave-sam",
+        action="store_true",
+        help="Refine the foam of the surfed wave with SAM 2 (extra 'video'; about 13 x slower "
+        "wave step; foam IoU 0.57 -> 0.64 in eval/RESULTADOS.md).",
+    )
+    analyze.add_argument(
         "--mode",
         choices=["ride", "clip"],
         default="ride",
@@ -222,6 +228,7 @@ def cmd_analyze(
     board: str | None = None,
     traits: str | None = None,
     stance: str = "auto",
+    wave_sam: bool = False,
 ) -> int:
     """Run the analysis pipeline on ``video`` and write the report to ``out``."""
     if maneuver is not None and mode != "clip":
@@ -274,7 +281,7 @@ def cmd_analyze(
             pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
         known = stance if stance in ("regular", "goofy") else None
         est = pose_result.stance.label if pose_result is not None else None
-        wave_result = run_wave(info, out, wave_cfg, tracking.main, known or est)
+        wave_result = run_wave(info, out, wave_cfg, tracking.main, known or est, wave_sam)
         mirrored = False
         if known is not None and pose_result is not None:
             pose_result, mirrored = apply_known_stance(
@@ -395,6 +402,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.board,
             args.traits,
             args.stance,
+            args.wave_sam,
         )
     return 1  # pragma: no cover
 

@@ -14,7 +14,7 @@ whitewater:                     # bright, unsaturated pixels = foam / spray
 
 # Waves filmed from the shore, the water or the air are horizontal lines: foam rows near
 # the surfer form bands (the wave behind, the surfer's wave, the broken wave in front).
-# Only the surfer's band is kept; its top is the crest when no wave face gives the lip.
+# (Used by the stage 3 band and scripts/diagnostico.py; the pipeline uses wavelines.)
 bands:
   enabled: true
   window: 3.0                   # columns within this many box heights of the surfer
@@ -22,7 +22,6 @@ bands:
   merge_px: 3                   # gaps up to this many work rows inside a band are merged
   min_height: 0.25              # bands thinner than this (box heights) are spray, not a wave
   max_above: 2.5                # no band on the surfer: the nearest one above, this close
-  max_lip_above: 0.5            # a face lip this far above the band top is another wave
 
 face:                           # the unbroken wave face: green/teal, saturated
   hue_min: 78                   # OpenCV hue (0-179); open ocean behind the wave is ~103-112
@@ -32,12 +31,8 @@ face:                           # the unbroken wave face: green/teal, saturated
   close_px: 5
   min_area_frac: 0.03           # largest face blob must cover this share of the frame
 
-lip:
-  min_columns_frac: 0.15        # share of columns with a face top needed to fit the lip
-  poly_degree: 2
-  min_span_for_curve: 0.5       # visible lip narrower than this share of the width → straight line
-  foam_cover_px: 12             # ignore columns where foam sits within this many rows above the face
-  outlier_mad: 3.0              # robust refit: drop columns with residual > k * MAD
+lip:                            # the lip is the crest of the surfed wave (surfread.wavelines,
+                                # config/wavecam.yaml lineas); at the surfer's x it is smoothed:
   median_frames: 9              # rolling median of the lip height at the surfer (spike removal)
   smooth_sigma_frames: 2.0      # then Gaussian smoothing
 

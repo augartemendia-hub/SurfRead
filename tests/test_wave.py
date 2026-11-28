@@ -16,9 +16,7 @@ from surfread.wave import (
     decide_direction,
     estimate_motion,
     face_mask,
-    fit_lip,
     frontside_backside,
-    lip_profile,
     run_wave,
     whitewater_mask,
 )
@@ -36,27 +34,11 @@ def _work(frame: np.ndarray, cfg: dict[str, object]) -> tuple[np.ndarray, np.nda
     return cv2.cvtColor(small, cv2.COLOR_BGR2HSV), cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), s
 
 
-def test_masks_and_lip_on_synthetic(cfg: dict[str, object]) -> None:
+def test_masks_on_synthetic(cfg: dict[str, object]) -> None:
     frame = render_frame(10, 48, 320, 180)
-    hsv, _gray, s = _work(frame, cfg)
-    face = face_mask(hsv, cfg)
-    foam = whitewater_mask(hsv, cfg)
-    assert face.mean() > 0.3
-    assert foam.any()
-    lip = fit_lip(lip_profile(face, foam, 12), cfg)
-    assert lip is not None
-    # Lip drawn at 40 % of the height, away from the white crest.
-    y = float(lip.scaled(s)(60.0))
-    assert y == pytest.approx(0.40 * 180, abs=4)
-
-
-def test_lip_is_flat_outside_fitted_range(cfg: dict[str, object]) -> None:
-    profile = np.full(100, np.nan)
-    profile[:40] = 50.0 - 0.5 * np.arange(40)  # short sloped lip on the left
-    lip = fit_lip(profile, cfg)
-    assert lip is not None
-    assert len(lip.coef) == 2  # short span → straight line
-    assert float(lip(99.0)) == pytest.approx(float(lip(39.0)))
+    hsv, _gray, _s = _work(frame, cfg)
+    assert face_mask(hsv, cfg).mean() > 0.3
+    assert whitewater_mask(hsv, cfg).any()
 
 
 def test_estimate_motion_recovers_shift(cfg: dict[str, object]) -> None:
@@ -117,7 +99,8 @@ def test_run_wave_on_panning_clip(tmp_path: Path, cfg: dict[str, object]) -> Non
 
     assert res.direction.label == "right" and res.direction.source == "motion"
     assert res.side == "frontside"  # regular on a right
-    assert res.lip_found >= 0.7  # crest + surfer hide the lip late in the clip
+    assert res.lip_found == 1.0  # the crest line is followed in every frame
+    assert res.base_y is not None and np.all(res.base_y > res.lip_y - 1)
     assert res.face_near is not None and np.nanmedian(res.face_near) > 0.3  # on the teal face
     assert np.nanmedian(res.lip_dist) > 0  # the surfer rides below the lip
     assert (tmp_path / "out" / "wave.mp4").is_file()
@@ -134,8 +117,8 @@ def test_report_has_wave(sample_video: Path, tmp_path: Path) -> None:
 
 def test_foam_bands_keep_the_surfers_wave(cfg: dict[str, object]) -> None:
     """Three horizontal foam bands: the wave behind (top), the surfer's wave and the
-    broken wave in front (bottom). Only the surfer's band survives; its top is the crest."""
-    from surfread.wave import band_lip_profile, foam_bands, keep_surfer_band
+    broken wave in front (bottom). Only the surfer's band survives."""
+    from surfread.wave import foam_bands, keep_surfer_band
 
     foam = np.zeros((200, 300), dtype=bool)
     foam[10:30, :] = True  # wave behind
@@ -146,8 +129,6 @@ def test_foam_bands_keep_the_surfers_wave(cfg: dict[str, object]) -> None:
     kept, band = keep_surfer_band(foam, box, cfg)
     assert band == (70, 94)
     assert kept[80, 150] and not kept[20, 150] and not kept[180, 150]
-    prof = band_lip_profile(kept, band)
-    assert prof[150] == 70 and np.isnan(prof[10])
     # A thin line of spray on the surfer is not a band; no band → foam unchanged.
     spray = np.zeros_like(foam)
     spray[110:112, :] = True

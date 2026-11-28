@@ -2,9 +2,13 @@
 
 Everything is deliberately simple and explainable:
 
-- **Whitewater**: bright, unsaturated pixels (foam and spray), cleaned with morphology.
-- **Wave face**: the largest green/teal saturated blob. The **lip line** is the top
-  edge of that blob, fitted with a robust low-order polynomial across the columns.
+- **The surfed wave** (``surfread.wavelines``, stage 5 of ``eval/RESULTADOS.md``): crest
+  and base lines followed through the ride, wave first (horizontal edges across the
+  frame, Viterbi in time; the surfer is only a preference); the **lip line** is the
+  crest. Foam = bright, unsaturated pixels between crest and base; never the sky
+  (``wavecam`` horizon). Optional: SAM 2 refines that foam (``wave_sam``, ~13 x slower).
+- **Wave face share** around the surfer (``face_near``): the largest green/teal
+  saturated blob, as before (the manoeuvre rules were tuned on it).
 - **Camera motion**: corners tracked with Lucas-Kanade between consecutive frames,
   a RANSAC similarity transform (pan + zoom + roll) per frame, accumulated into a
   transform from each frame to the ride's first frame. Features come from the open
@@ -85,32 +89,6 @@ def face_mask(hsv: Frame, cfg: dict[str, Any]) -> BoolArray:
     return np.asarray(labels == best)
 
 
-def lip_profile(
-    face: BoolArray,
-    foam: BoolArray | None = None,
-    cover_px: int = 3,
-    exclude: tuple[int, int] | None = None,
-) -> FloatArray:
-    """Top row of the face blob in every column (NaN where there is no face).
-
-    Columns where whitewater sits directly on top of the face (within ``cover_px``
-    rows) are NaN too: there the face top is the foam boundary, not the lip. So are
-    the ``exclude`` columns ``[x0, x1)`` (the surfer hides the face there).
-    """
-    has = face.any(axis=0)
-    top = np.argmax(face, axis=0)
-    out = top.astype(np.float64)
-    out[~has] = np.nan
-    if foam is not None and cover_px > 0:
-        for x in np.nonzero(has)[0]:
-            y = int(top[x])
-            if foam[max(0, y - cover_px) : y, x].any():
-                out[x] = np.nan
-    if exclude is not None:
-        out[max(0, exclude[0]) : max(0, exclude[1])] = np.nan
-    return np.asarray(out, dtype=np.float64)
-
-
 def foam_bands(foam: BoolArray, x0: int, x1: int, cfg: dict[str, Any]) -> list[tuple[int, int]]:
     """Horizontal foam bands in columns ``[x0, x1)``: runs of rows where foam covers at
     least ``bands.min_row_cover`` of the columns (gaps up to ``bands.merge_px`` merged).
@@ -179,19 +157,10 @@ def keep_surfer_band(
     return np.asarray(keep), band
 
 
-def band_lip_profile(foam: BoolArray, band: tuple[int, int]) -> FloatArray:
-    """Top row of the surfer's foam band in every column (NaN where it has no foam):
-    the crest of a breaking wave."""
-    seg = foam[band[0] : band[1] + 1]
-    has = seg.any(axis=0)
-    out = (np.argmax(seg, axis=0) + band[0]).astype(np.float64)
-    out[~has] = np.nan
-    return np.asarray(out, dtype=np.float64)
-
-
 @dataclass(frozen=True)
 class Lip:
-    """Lip line ``y = polyval(coef, x)`` fitted over columns ``x_lo..x_hi``.
+    """Lip line ``y = polyval(coef, x)`` over columns ``x_lo..x_hi`` (the crest of
+    ``wavelines`` is a flat line: ``coef = [0, crest]``).
 
     Outside the fitted range the line is held flat (no polynomial extrapolation).
     """
@@ -211,30 +180,6 @@ class Lip:
         # y = p(s x) / s  →  coefficient of x^i is c_i * s^i / s
         powers = np.array([s ** (deg - i) for i in range(deg + 1)])
         return Lip(np.asarray(self.coef * powers / s), self.x_lo / s, self.x_hi / s)
-
-
-def fit_lip(profile: FloatArray, cfg: dict[str, Any]) -> Lip | None:
-    """Robust polynomial fit of the lip profile; None if too few columns."""
-    c = cfg["lip"]
-    x = np.arange(len(profile), dtype=np.float64)
-    ok = np.isfinite(profile)
-    if ok.sum() < max(3, float(c["min_columns_frac"]) * len(profile)):
-        return None
-    xs, ys = x[ok], profile[ok]
-    span = (xs.max() - xs.min()) / max(len(profile) - 1, 1)
-    # A short visible lip only supports a straight line.
-    deg = int(c["poly_degree"]) if span >= float(c["min_span_for_curve"]) else 1
-    coef = np.polyfit(xs, ys, deg)
-    keep = np.ones(len(xs), dtype=bool)
-    for _ in range(3):
-        res = ys - np.polyval(coef, xs)
-        mad = float(np.median(np.abs(res - np.median(res)))) + 1e-6
-        keep = np.abs(res) <= float(c["outlier_mad"]) * 1.4826 * mad
-        if keep.sum() < deg + 2:
-            keep[:] = True
-            break
-        coef = np.polyfit(xs[keep], ys[keep], deg)
-    return Lip(np.asarray(coef, dtype=np.float64), float(xs[keep].min()), float(xs[keep].max()))
 
 
 # --------------------------------------------------------------------------- camera
@@ -321,6 +266,7 @@ class WaveResult:
     overview: Path | None = None
     key_frames: list[Path] = field(default_factory=list)
     face_near: FloatArray | None = None  # (N,) unbroken wave face share around the surfer
+    base_y: FloatArray | None = None  # (N,) base of the surfed wave (full-res rows)
     foam_side: float = math.nan  # mean foam side (+ = image right of the surfer)
     foam_side_share: float = math.nan  # share of frames with foam on that side
 
@@ -388,17 +334,75 @@ def _box(main: MainTrack, k: int) -> tuple[float, float, float, float]:
     return cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2
 
 
+def _ride_lines(
+    info: VideoInfo, main: MainTrack, size: tuple[int, int], s: float, cam: dict[str, Any]
+) -> list[tuple[float, float]]:
+    """Pre-pass: crest / base rows (work pixels) for every ride frame (``wavelines``)."""
+    from surfread.wavelines import row_profile, wave_lines
+
+    profiles: list[FloatArray] = []
+    for idx, frame in enumerate(iter_frames(info.path)):
+        if idx < main.start:
+            continue
+        if idx > main.end:
+            break
+        small = cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
+        profiles.append(row_profile(np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.uint8)))
+    boxes: list[tuple[float, float, float, float] | None] = []
+    for k in range(len(profiles)):
+        x1, y1, x2, y2 = _box(main, k)
+        boxes.append((x1 * s, y1 * s, x2 * s, y2 * s))
+    return wave_lines(profiles, boxes, float(info.fps or 25.0), size[1], cam)
+
+
+def _resize_mask(m: BoolArray, size: tuple[int, int]) -> BoolArray:
+    return np.asarray(cv2.resize(m.astype(np.uint8), size, interpolation=cv2.INTER_NEAREST) > 0)
+
+
+def _sky(frame: Frame, tracker: Any, size: tuple[int, int]) -> BoolArray | None:
+    """Sky above the horizon (``wavecam``, found at 640 px wide) at ``size``."""
+    from surfread.wavecam import Horizon
+
+    h, w = frame.shape[:2]
+    s = 640 / w
+    small = cv2.resize(frame, (640, round(h * s)), interpolation=cv2.INTER_AREA)
+    hz = tracker.step(
+        np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.uint8),
+        np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2HSV), np.uint8),
+    )
+    if hz is None:
+        return None
+    return Horizon(hz.y0 * size[0] / 640, hz.slope).sky(size[1], size[0])
+
+
 def run_wave(
     info: VideoInfo,
     out_dir: Path,
     cfg: dict[str, Any],
     main: MainTrack,
     stance: str | None = None,
+    wave_sam: bool = False,
 ) -> WaveResult:
-    """Run M3 over the ride and write ``wave.csv``, ``wave.mp4`` and debug images."""
+    """Run M3 over the ride and write ``wave.csv``, ``wave.mp4`` and debug images.
+
+    ``wave_sam``: refine the foam with SAM 2 (needs the extra ``video``; slow)."""
+    from surfread.config import load_config
+    from surfread.wavecam import HorizonTracker
+    from surfread.wavelines import lines_wave
+
+    cam = load_config("wavecam")
     ww, wh, s = _work_size(info, cfg)
     n = main.end - main.start + 1
+    lines = _ride_lines(info, main, (ww, wh), s, cam)
+    horizon = HorizonTracker(cam, float(info.fps or 25.0))
+    sam = None
+    if wave_sam:
+        from surfread.sam import Sam2Video
+        from surfread.wavesam import SurferGuidedSam
+
+        sam = SurferGuidedSam(Sam2Video(), cam)
     lips: list[Lip | None] = []
+    base_y = np.full(n, np.nan)
     camera = np.repeat(np.eye(3)[None], n, axis=0)
     inliers = np.zeros(n, dtype=np.int64)
     foam_near = np.full(n, np.nan)
@@ -419,38 +423,32 @@ def run_wave(
         small = cv2.resize(frame, (ww, wh), interpolation=cv2.INTER_AREA)
         hsv = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2HSV), dtype=np.uint8)
         gray = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), dtype=np.uint8)
-        foam = whitewater_mask(hsv, cfg)
-        foam_all = foam  # every wave's foam: which side of the surfer it lies (direction)
+        foam_all = whitewater_mask(hsv, cfg)  # every wave's foam: its side gives the direction
         face = face_mask(hsv, cfg)
-        bx1, by1, bx2, by2 = (float(v) * s for v in _box(main, k))
-        wbox = (bx1, by1, bx2, by2)
-        band: tuple[int, int] | None = None
-        use_bands = bool(cfg["bands"]["enabled"])
-        if use_bands:
-            foam, band = keep_surfer_band(foam, wbox, cfg)
+        sky = _sky(frame, horizon, (ww, wh))
+        crest, base = lines[k]
+        cara, foam = lines_wave(np.asarray(small, np.uint8), (crest, base), sky, cfg, cam)
+        if sam is not None:
+            full = (frame.shape[1], frame.shape[0])
+            rgb = np.asarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), np.uint8)
+            refined = sam.step(
+                rgb,
+                None if sky is None else _resize_mask(sky, full),
+                (_resize_mask(cara, full), _resize_mask(foam, full)),
+            )
+            if refined is not None:
+                foam = _resize_mask(refined[1], (ww, wh))
+                cara = cara & ~foam
         masks.append(
-            (np.asarray(np.packbits(foam), np.uint8), np.asarray(np.packbits(face), np.uint8))
+            (np.asarray(np.packbits(foam), np.uint8), np.asarray(np.packbits(cara), np.uint8))
         )
+        lips.append(Lip(np.array([0.0, crest]), 0.0, float(ww - 1)).scaled(s))
+        base_y[k] = base / s
 
         # Surfer box in work pixels, and the foam around it.
         x1, y1, x2, y2 = (v * s for v in _box(main, k))
         bh = max(y2 - y1, 1.0)
-        # Lip from the face top, ignoring columns hidden by the surfer (and their spray).
         gx = margin * (x2 - x1)
-        hidden = (int(x1 - gx), math.ceil(x2 + gx))
-        lip = fit_lip(lip_profile(face, foam, int(cfg["lip"]["foam_cover_px"]), hidden), cfg)
-        if band is not None:
-            # The colour face is often the sea behind the wave (same blue): a face lip
-            # well above the surfer's foam band belongs to another wave. The crest of
-            # the surfer's breaking wave is the top of its band.
-            mid_x = (x1 + x2) / 2
-            above = (
-                lip is not None
-                and float(lip(mid_x)) < band[0] - float(cfg["bands"]["max_lip_above"]) * bh
-            )
-            if lip is None or above:
-                lip = fit_lip(band_lip_profile(foam, band), cfg)
-        lips.append(None if lip is None else lip.scaled(s))
         wx1, wy1 = max(0, int(x1 - win * bh)), max(0, int(y1 - win * bh))
         wx2, wy2 = min(ww, int(x2 + win * bh)), min(wh, int(y2 + win * bh))
         region = foam[wy1:wy2, wx1:wx2].copy()
@@ -473,15 +471,13 @@ def run_wave(
 
         # Camera motion from background features (behind the lip, no surfer, no foam).
         mask = np.full((wh, ww), 255, dtype=np.uint8)
-        mask[foam] = 0
+        mask[foam_all] = 0
         gy = margin * bh
         mask[max(0, int(y1 - gy)) : int(y2 + gy), max(0, int(x1 - gx)) : int(x2 + gx)] = 0
         region_mask = mask
-        if str(cfg["camera"]["region"]) == "behind_lip" and lip is not None:
-            lip_rows = lip(np.arange(ww, dtype=np.float64))
-            rows = np.arange(wh)[:, None]
-            behind = np.asarray((rows < lip_rows[None, :]) * 255, dtype=np.uint8)
-            region_mask = np.asarray(cv2.bitwise_and(mask, behind), dtype=np.uint8)
+        if str(cfg["camera"]["region"]) == "behind_lip":
+            region_mask = mask.copy()
+            region_mask[max(0, int(crest)) :] = 0
         if prev_gray is not None:
             m, inl = estimate_motion(prev_gray, gray, region_mask, cfg)
             if inl == 0 and region_mask is not mask:
@@ -515,6 +511,7 @@ def run_wave(
         direction, frontside_backside(direction.label, stance),
     )  # fmt: skip
     res.face_near = face_near
+    res.base_y = base_y
     res.foam_side, res.foam_side_share = fs_mean, fs_share
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -564,7 +561,7 @@ def _write_csv(path: Path, res: WaveResult, fps: float) -> None:
         w = csv.writer(f)
         w.writerow(
             ["frame", "time_s", "stab_x", "stab_y", "lip_y", "lip_dist", "foam_near",
-             "face_near", "cam_inliers", "cam_a", "cam_b", "cam_tx", "cam_ty"]
+             "face_near", "cam_inliers", "cam_a", "cam_b", "cam_tx", "cam_ty", "base_y"]
         )  # fmt: skip
         for k, idx in enumerate(res.frames):
             m = res.camera[k]
@@ -578,7 +575,8 @@ def _write_csv(path: Path, res: WaveResult, fps: float) -> None:
                  fmt(res.lip_dist[k]), fmt(res.foam_near[k], 3),
                  "" if res.face_near is None else fmt(res.face_near[k], 3),
                  int(res.inliers[k]),
-                 fmt(m[0, 0], 4), fmt(m[1, 0], 4), fmt(m[0, 2]), fmt(m[1, 2])]
+                 fmt(m[0, 0], 4), fmt(m[1, 0], 4), fmt(m[0, 2]), fmt(m[1, 2]),
+                 "" if res.base_y is None else fmt(res.base_y[k])]
             )  # fmt: skip
 
 
@@ -635,8 +633,8 @@ def _render(
     masks: list[tuple[npt.NDArray[np.uint8], npt.NDArray[np.uint8]]],
     s: float,
 ) -> None:
-    """Write ``wave.mp4`` and key frames: foam (magenta), face (green tint), lip (red),
-    surfer box (white), compensated path (cyan)."""
+    """Write ``wave.mp4`` and key frames: the surfed wave (green tint), its foam (magenta),
+    crest / lip (red), base (yellow), surfer box (white), compensated path (cyan)."""
     rc = cfg["render"]
     vw = min(int(rc["video_width_px"]), info.width)
     vs = vw / info.width
@@ -675,6 +673,9 @@ def _render(
                 xs = np.arange(0, info.width, 4, dtype=np.float64)
                 pts = np.column_stack([xs * vs, lip(xs) * vs]).round().astype(np.int32)
                 cv2.polylines(img, [pts.reshape(-1, 1, 2)], False, (0, 0, 255), 2)
+            if res.base_y is not None and np.isfinite(res.base_y[k]):
+                yb = int(res.base_y[k] * vs)
+                cv2.line(img, (0, yb), (vw - 1, yb), (0, 255, 255), 1)
             x1, y1, x2, y2 = (v * vs for v in _box(main, k))
             cv2.rectangle(img, (int(x1), int(y1)), (int(x2), int(y2)), (255, 255, 255), 1)
             # Compensated path drawn in the current frame: reference → frame k.

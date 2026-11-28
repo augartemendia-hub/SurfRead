@@ -299,3 +299,18 @@ máscaras de la etapa 5, que existen en todos los fotogramas, y se queda solo su
 |---|---|
 | SAM sobre la franja de la etapa 3 (`metodo_sam_espuma`) y el parámetro `box` de `SurferGuidedSam.step` | La franja nueva es mejor y no necesita al surfista |
 | Recorte de la espuma de SAM a la franja; unión con la espuma del color | 0,55 y 0,62 frente a 0,64 |
+
+## Conexión a `surfread analyze` (2026-11-28)
+
+`run_wave` (M3) usa ahora la etapa 5: cresta y base seguidas en la ola (`wavelines`, ola
+primero), cielo fuera (`wavecam`), espuma entre cresta y base; el labio (`lip_y`, `lip_dist`)
+es la cresta y `wave.csv` gana la columna `base_y`. `--wave-sam` activa SAM 2 para la espuma.
+`face_near` sigue saliendo de la cara verde por color (las reglas de maniobras se ajustaron con
+ella) y la dirección sigue saliendo de toda la espuma. Video_4: mismas direcciones y puntos de
+giro que antes; la última maniobra pasa de floater a top_turn (sin anotar).
+
+### Código eliminado
+
+| Qué | Por qué |
+|---|---|
+| Labio por color (`lip_profile`, `band_lip_profile`, `fit_lip`, claves `lip.*` de ajuste y `bands.max_lip_above`) | Sustituido por la cresta de la etapa 5 |

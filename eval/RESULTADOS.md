@@ -595,3 +595,17 @@ cutbacks y el 22 % en los rollers. Rango de giro acumulado (mediana): 360 90°, 
 roller 20°; ningún clip llega a 270°. La tabla queda tapada o de punta justo en el giro, y el
 eje en la imagen no capta la vuelta en profundidad. No se integra: el 360 lo reconocen los
 modelos (pose 89 %, fusión 92 %), y las reglas no lo etiquetan.
+
+### Señal del 360 con flujo óptico en el recorte del surfista (probada, no discrimina)
+
+Flujo denso (Farneback, recorte a 128 px) y ajuste de un movimiento de semejanza por par de
+fotogramas sobre los píxeles que se mueven en el disco central; la rotación en el plano se suma
+y se toma el mayor giro neto en 1,5 s. Train+val, 844 clips, 30 s en total. Giro neto (mediana):
+360 43°, roller 43°, cutback 54°, take-off 17°. AUC del 360 frente al roller 0,51 y frente al
+cutback 0,39: no separa. El flujo lo dominan el agua y el espray, y una vuelta rápida no se
+sigue fotograma a fotograma (nadie pasa de ~60°).
+
+Lo único que sí separa el 360 del cutback es la trayectoria: tiempo máximo yendo hacia atrás,
+mediana 0 s en 360 y roller frente a 0,9 s en cutback (lo que ya usa la regla del cutback). Entre
+360 y roller ninguna de las cinco señales probadas (cruces y anchura de hombros, tabla, flujo,
+trayectoria) separa. Conclusión: el 360 lo nombra el modelo aprendido; las reglas no.

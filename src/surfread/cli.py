@@ -279,7 +279,9 @@ def cmd_analyze(
     gif: Path | None = None
     peaks: dict[int, Path] = {}
     if tracking.main is not None:
-        pose_note = too_small_for_pose(tracking.main.size[:, 1], info.height, pose_cfg)
+        # The size limit is RTMPose's; the synthetic clip's pose is ground truth.
+        if pose_backend is not None and getattr(pose_backend, "name", "") != "synthetic":
+            pose_note = too_small_for_pose(tracking.main.size[:, 1], info.height, pose_cfg)
         if pose_note is not None:
             print(f"note: pose no disponible: {pose_note}", file=sys.stderr)
         elif pose_backend is not None:

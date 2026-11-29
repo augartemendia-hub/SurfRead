@@ -537,3 +537,19 @@ Revisando el vídeo abierto Aerial Surfing (CC BY 3.0, recopilación de dron):
   espuma rota de delante no es la pared) y se conserva solo la mancha más grande. Clips
   anotados: idénticos (nunca hay fotogramas inclinados). El clip sintético de los tests
   activaba el modo con dos ángulos sueltos: de ahí el mínimo de 1 s y de tamaño de mancha.
+
+## Surfista diminuto (dron): detección por trozos (2026-11-29, probado, no se integra)
+
+Aerial Surfing (CC BY 3.0), 1 de cada 10 fotogramas con contenido (129): fotogramas con alguna
+persona detectada, YOLO a 1280 px.
+
+| Detector | Imagen entera | Trozos 2×2 (20 % solape) | Trozos 3×2 |
+|---|---|---|---|
+| YOLO 11n | 69 (42 ms) | 80 (96 ms) | 80 (201 ms) |
+| YOLO 11s | 72 (63 ms) | 83 (217 ms) | 80 (464 ms) |
+
+Trozear gana poco (+8-11 fotogramas, 2-5 × más lento). El límite real no es la detección: el
+seguimiento detecta personas en 424 de 1.535 fotogramas con 15 identidades, pero el pipeline
+elige un único surfista (una ola) por vídeo, y este vídeo es una recopilación de varios planos
+y olas (elegido: fotogramas 992-1177). El surfista mide ≈ 2-6 % del alto: la pose no sirve;
+solo trayectoria sobre la ola.

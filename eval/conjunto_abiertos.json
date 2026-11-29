@@ -1,0 +1,16 @@
+{
+  "descripcion": "Vídeos con licencia abierta (data/abiertos/SOURCES.md): publicables con atribución.",
+  "fotogramas_por_clip": 8,
+  "clips": [
+    {
+      "id": "abierto_aerial_surfing",
+      "video": "data/abiertos/Aerial_Surfing.webm",
+      "fuente": "CC BY 3.0, Daniel Peckham (Wikimedia Commons)"
+    },
+    {
+      "id": "abierto_surf_ouakam",
+      "video": "data/abiertos/Surf_ouakam.ogv",
+      "fuente": "CC0, Popo le Chien (Wikimedia Commons)"
+    }
+  ]
+}

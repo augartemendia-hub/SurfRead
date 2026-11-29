@@ -113,4 +113,11 @@ Only use videos you own or have permission to use. Videos are processed locally;
 
 ## License
 
-MIT
+Copyright (c) 2026 The SurfRead authors. SurfRead's code is released under the **GNU Affero General Public License v3.0 or later**
+(`LICENSE`), because it uses Ultralytics YOLO (AGPL-3.0).
+
+- Not covered: model weights in `models/` and videos in `data/`. The trained manoeuvre and
+  wave models are not distributed (they were trained on third-party research footage).
+- Third-party models keep their own licences (SAM 2, DINOv2, Depth Anything V2 Small, CLIPSeg:
+  Apache-2.0; VideoMAE: CC BY-NC 4.0; RTMPose via rtmlib: Apache-2.0). Details and what each
+  allows: `docs/licencias.md`.

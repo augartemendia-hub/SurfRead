@@ -9,7 +9,7 @@ comercial, que lo confirme alguien de la universidad o un abogado.
 | Para… | ¿Se puede? | Condición |
 |---|---|---|
 | Publicar el **artículo** (ola, surfista, maniobra) | **Sí** | Citar los modelos usados; figuras solo con vídeos propios o abiertos (CC0 / CC BY). |
-| Publicar el **código** | Sí, con licencia **AGPL-3.0** | Lo exige Ultralytics (YOLO). El README dice MIT: hay que cambiarlo o sustituir YOLO. |
+| Publicar el **código** | **Sí**: licencia **AGPL-3.0-or-later** desde el 2026-11-29 (`LICENSE`) | Lo exige Ultralytics (YOLO). Antes ponía MIT. |
 | Publicar los **pesos entrenados** | **No, por ahora** | Los tres (pose, vídeo, segmentador de ola) se entrenaron con clips de `data/external/` (procedencia desconocida); el de vídeo además hereda la licencia no comercial de VideoMAE. Hay que reentrenarlos con vídeos propios. |
 | Publicar un **dataset** | Solo con vídeos propios o consentidos | Nada del dataset de Hugging Face `2nzi/surf-maneuvers` (procedencia desconocida). |
 | **Uso comercial** (app, venta) | **No tal cual** | Hay que quitar VideoMAE, resolver YOLO (sustituirlo o comprar la licencia de Ultralytics), confirmar la pose y reentrenar los tres modelos con vídeos propios. |
@@ -40,8 +40,8 @@ comercial, que lo confirme alguien de la universidad o un abogado.
 
 ## Acciones antes de publicar
 
-1. **Código:** cambiar la licencia del repositorio de MIT a AGPL-3.0 o sustituir YOLO por un
-   detector Apache (RT-DETR de `transformers`, YOLOX) y medir si pierde.
+1. **Código:** hecho, AGPL-3.0-or-later. Para volver a una licencia permisiva habría que
+   sustituir YOLO por un detector Apache (RT-DETR de `transformers`, YOLOX) y medir si pierde.
 2. **Artículo:** sección de agradecimientos o citas con SAM 2 (y SAM 3 si se usa), DINOv2,
    Depth Anything V2, CLIPSeg, VideoMAE, RTMPose y YOLO.
 3. **Pesos:** no publicarlos hasta reentrenarlos con vídeos propios o consentidos (hoy salen

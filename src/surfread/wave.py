@@ -554,8 +554,13 @@ def run_wave(
         if line is None:  # blank frame (black, fade, title card): no wave
             cara, foam = np.zeros((wh, ww), bool), np.zeros((wh, ww), bool)
             crest, base = math.nan, math.nan
-        elif diagonal:  # the wave runs diagonal: the learned segmenter's own shape
-            cara, foam = segmenter(np.asarray(small, np.uint8), _box_scaled(main, k, s))
+        elif diagonal:  # the wave runs diagonal: the learned segmenter's own shape, tidied
+            from surfread.wavelines import tidy_shape
+
+            raw_cara, raw_foam = segmenter(np.asarray(small, np.uint8), _box_scaled(main, k, s))
+            cara, foam = tidy_shape(np.asarray(small, np.uint8), raw_cara, raw_foam, cfg, cam)
+            if sky is not None:
+                cara, foam = cara & ~sky, foam & ~sky
             crest, base = line
         else:
             crest, base = line

@@ -143,5 +143,19 @@ def test_tilted_frames_need_a_sustained_angle() -> None:
 
     cfg = _cfg()
     tilts = [2.0] * 20 + [40.0] * 30 + [float("nan")] * 5
-    flags = tilted_frames(tilts, 30.0, cfg)
-    assert not any(flags[:10]) and all(flags[30:45])
+    flags = tilted_frames(tilts, 30.0, cfg, cuts=[0, 20])
+    assert not any(flags[:20]) and all(flags[20:])  # the second shot is decided as a whole
+    assert not any(tilted_frames([2.0] * 50, 30.0, cfg))
+
+
+def test_tidy_shape_drops_face_on_foam_and_loose_patches() -> None:
+    from surfread.wavelines import tidy_shape
+
+    small = np.zeros((H, W, 3), np.uint8)
+    small[:, :] = (120, 80, 20)  # sea
+    small[150:, :] = (235, 235, 235)  # broken whitewater in front
+    cara = np.zeros((H, W), bool)
+    cara[60:190, 20:200] = True  # face spilling onto the whitewater
+    cara[10:20, 250:260] = True  # a loose patch
+    out_cara, _ = tidy_shape(small, cara, np.zeros((H, W), bool), load_config("wave"), _cfg())
+    assert out_cara[100, 100] and not out_cara[170, 100] and not out_cara[15, 255]

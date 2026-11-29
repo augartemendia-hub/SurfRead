@@ -132,17 +132,25 @@ class WaveSegmenter:
         return np.asarray(lab == 1), np.asarray(lab == 2)
 
 
-def top_tilt(wave: npt.NDArray[np.bool_], min_cols: float = 0.3) -> float:
-    """Angle (degrees, + = rising to the right) of a straight line fitted to the top of the
-    wave mask's largest blob (first wave row of each column; loose blobs of foam elsewhere
-    would flatten it); NaN when too few columns have wave."""
+def top_tilt(
+    wave: npt.NDArray[np.bool_], min_elongation: float = 1.5, min_area: float = 0.08
+) -> float:
+    """Angle (degrees, + = rising to the right) of the long axis of the wave mask's largest
+    blob (principal axis of its pixels); NaN when there is no blob or it is not elongated
+    enough to have a direction, or smaller than ``min_area`` of the frame (a small blob's
+    direction is noise). Loose blobs of foam elsewhere are ignored. The long axis
+    also works for a wave that runs almost vertical in the image, where a line fitted to
+    the top of each column does not."""
     n, lab, stats, _ = cv2.connectedComponentsWithStats(wave.astype(np.uint8), connectivity=8)
-    if n > 1:
-        wave = np.asarray(lab == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA])))
-    has = wave.any(axis=0)
-    if has.mean() < min_cols:
+    if n <= 1:
         return float("nan")
-    xs = np.nonzero(has)[0].astype(np.float64)
-    ys = wave.argmax(axis=0)[has].astype(np.float64)
-    a, _b = np.polyfit(xs, ys, 1)
-    return float(-np.degrees(np.arctan(a)))
+    blob = lab == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    ys, xs = np.nonzero(blob)
+    if xs.size < max(10, min_area * wave.size):
+        return float("nan")
+    vals, vecs = np.linalg.eigh(np.cov(np.vstack([xs, ys]).astype(np.float64)))
+    if np.sqrt(vals[1] / max(vals[0], 1e-6)) < min_elongation:
+        return float("nan")
+    major = vecs[:, 1]
+    ang = float(np.degrees(np.arctan2(-major[1], major[0])))
+    return (ang + 90.0) % 180.0 - 90.0

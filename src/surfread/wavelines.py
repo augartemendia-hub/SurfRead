@@ -172,6 +172,9 @@ def _shot_lines(
     bh = None
     if np.isfinite(raw).any():
         bh = smooth_scale(np.where(np.isfinite(raw), raw, np.nanmedian(raw)), fps, cfg)
+        # A tiny surfer (drone shot) in front of a big wave: "a body above the feet" would
+        # sit on the surfer. The body unit is never below this share of the image height.
+        bh = np.maximum(bh, float(c.get("min_body_frac", 0.0)) * h)
     crest = track_crest(profiles, boxes, bh, h, cfg, depth)
     mix, height = float(c["base_mix"]), float(c["wave_height"])
     out: list[tuple[float, float]] = []
@@ -256,11 +259,17 @@ def bands_to_lines(
     return [(float(c), float(b)) for c, b in zip(out[0], out[1], strict=True)]
 
 
-def tilted_frames(tilts: Sequence[float], fps: float, cfg: dict[str, Any]) -> list[bool]:
+def tilted_frames(
+    tilts: Sequence[float], fps: float, cfg: dict[str, Any], cuts: Sequence[int] = (0,)
+) -> list[bool]:
     """Frames whose wave runs clearly diagonal (a drone looking along the wave, a rolled
-    camera): the running median of the learned segmenter's top-line angle over
+    camera): the running median of the long-axis angle of the learned segmenter's wave over
     ``inclinada.window_s`` is beyond ``inclinada.min_deg``. There the level crest and base
-    lines cannot describe the wave and the segmenter's own shape is used instead."""
+    lines cannot describe the wave and the segmenter's own shape is used instead. Decided
+    per shot (``cuts``): a shot with at least ``inclinada.shot_share`` of such frames, and
+    at least ``inclinada.shot_min_s`` seconds of them (a
+    drone flying along the wave) uses the segmenter all through, since frame by frame the
+    angle flickers and big waves seen from above also fool the level lines."""
     c = cfg["inclinada"]
     a = np.array([np.nan if t is None else t for t in tilts], np.float64)
     win = max(1, round(float(c["window_s"]) * fps)) | 1
@@ -270,4 +279,32 @@ def tilted_frames(tilts: Sequence[float], fps: float, cfg: dict[str, Any]) -> li
         seg_ = a[max(0, i - half) : i + half + 1]
         seg_ = seg_[np.isfinite(seg_)]
         out.append(bool(seg_.size and abs(float(np.median(seg_))) >= float(c["min_deg"])))
+    starts = sorted({0, *cuts})
+    for lo, hi in zip(starts, [*starts[1:], len(out)], strict=True):
+        n_tilted = int(np.sum(out[lo:hi]))
+        long_enough = n_tilted >= float(c["shot_min_s"]) * fps
+        if hi > lo and long_enough and n_tilted / (hi - lo) >= float(c["shot_share"]):
+            out[lo:hi] = [True] * (hi - lo)
     return out
+
+
+def tidy_shape(
+    small: Frame, cara: BoolArray, espuma: BoolArray, wave_cfg: dict[str, Any],
+    cfg: dict[str, Any],
+) -> tuple[BoolArray, BoolArray]:  # fmt: skip
+    """Clean the learned segmenter's shape (diagonal-wave mode): no face on foam-coloured
+    pixels (the broken whitewater in front is not the wave's face) and only the largest
+    blob of wave (loose patches elsewhere are dropped)."""
+    from surfread.wave import whitewater_mask
+
+    e = cfg["espuma"]
+    wc = {**wave_cfg, "whitewater": {**wave_cfg["whitewater"], "water_margin": e["water_margin"],
+                                      "max_saturation": e["max_saturation"]}}  # fmt: skip
+    foam = whitewater_mask(np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2HSV), np.uint8), wc)
+    cara = cara & ~foam
+    wave = (cara | espuma).astype(np.uint8)
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(wave, connectivity=8)
+    if n > 1:
+        keep = lab == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+        cara, espuma = cara & keep, espuma & keep
+    return np.asarray(cara), np.asarray(espuma)

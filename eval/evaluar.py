@@ -217,7 +217,7 @@ def _clip_lines(ctx: dict[str, Any]) -> Sequence[tuple[float, float] | None]:
                 p = model.probs(frame, box, size)
                 seg.append(np.asarray(1.0 - p[0], np.float64).mean(axis=1))  # P(wave) per row
                 tilts.append(top_tilt(p.argmax(axis=0) > 0))
-            ctx["inclinada"] = tilted_frames(tilts, fps, cam)
+            ctx["inclinada"] = tilted_frames(tilts, fps, cam, cuts)
         return wave_lines(profiles, boxes, fps, size[1], cam, depth, seg, cuts, blank)
     lines, ctx["clip_foam"] = clip_lines(_frames(str(ctx["video"])), size, fps, cam)
     return [None if b else line for line, b in zip(lines, blank, strict=True)]
@@ -243,23 +243,27 @@ def metodo_lineas(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
                    interpolation=cv2.INTER_NEAREST) > 0)  # fmt: skip
     from surfread.waveclip import nearest
 
-    line = ctx["lineas"][k]
-    if line is None:  # a blank frame (black, fade, title card): no wave
-        return np.zeros((h, w), bool), np.zeros((h, w), bool)
-    inclinada = ctx.get("inclinada")
-    if inclinada and inclinada[k]:  # diagonal wave: the segmenter's own shape
-        cara, espuma = ctx["seg"](frame, ctx["track"].get(k))
-        if sky is not None:
-            cara, espuma = cara & ~sky, espuma & ~sky
-        return cara, espuma
-    extra = nearest(ctx.get("clip_foam", {}), k)  # CLIPSeg's foam when the colour fails
-    cara, espuma = lines_wave(small, line, skys, cfg, cam, extra)
-
     def up(m: Mask) -> Mask:
         return np.asarray(
             cv2.resize(m.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST) > 0
         )
 
+    line = ctx["lineas"][k]
+    if line is None:  # a blank frame (black, fade, title card): no wave
+        return np.zeros((h, w), bool), np.zeros((h, w), bool)
+    inclinada = ctx.get("inclinada")
+    if inclinada and inclinada[k]:  # diagonal wave: the segmenter's own shape, tidied
+        from surfread.wavelines import tidy_shape
+
+        box = ctx["track"].get(k)
+        sb = None if box is None else tuple(c * _s for c in box)
+        raw_cara, raw_espuma = ctx["seg"](small, sb)
+        cara, espuma = tidy_shape(small, raw_cara, raw_espuma, cfg, cam)
+        if skys is not None:
+            cara, espuma = cara & ~skys, espuma & ~skys
+        return up(cara), up(espuma)
+    extra = nearest(ctx.get("clip_foam", {}), k)  # CLIPSeg's foam when the colour fails
+    cara, espuma = lines_wave(small, line, skys, cfg, cam, extra)
     return up(cara), up(espuma)
 
 

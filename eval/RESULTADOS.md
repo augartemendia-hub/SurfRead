@@ -529,3 +529,11 @@ Revisando el vídeo abierto Aerial Surfing (CC BY 3.0, recopilación de dron):
 - Los 11 clips anotados quedan igual o mejor: 7 clips ola 0,79, espuma 0,60, estabilidad 0,92,
   saltos 2 %; aéreos 0,69.
 - Pendiente: en 34-36 s la ola está casi recta pero la franja cae por debajo de ella.
+- **Decisión por plano** (2026-11-29): fotograma a fotograma el ángulo parpadea; ahora un plano
+  con ≥ 20 % de fotogramas inclinados que sumen ≥ 1 s usa el segmentador entero (Aerial Surfing
+  26,6-45,8 s, un único vuelo del dron: 34-36, 40 y 42-43 s ya siguen la ola). Ángulo = eje
+  largo de la mancha de ola más grande (≥ 8 % del fotograma, alargada ≥ 1,5; vale también para
+  una ola casi vertical). En ese modo se quita la cara de los píxeles de espuma por color (la
+  espuma rota de delante no es la pared) y se conserva solo la mancha más grande. Clips
+  anotados: idénticos (nunca hay fotogramas inclinados). El clip sintético de los tests
+  activaba el modo con dos ángulos sueltos: de ahí el mínimo de 1 s y de tamaño de mancha.

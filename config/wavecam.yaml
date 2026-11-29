@@ -36,15 +36,19 @@ vacio:
 # A wave running clearly diagonal in the image (drone looking along it, rolled camera): the
 # learned segmenter's shape replaces the level crest / base band (surfread.wavelines).
 inclinada:
-  min_deg: 12.0             # running median of the segmenter's top-line angle beyond this …
-                            # (annotated clips: never above 10°; drone along the wave: 13-21°)
+  min_deg: 12.0             # running median of the long axis of the segmenter's wave beyond this …
+                            # (annotated clips: never above 8°; drone along the wave: 16-26°)
   window_s: 0.5             # … over this window
+  shot_share: 0.2           # a shot with this share of tilted frames uses the segmenter all through …
+  shot_min_s: 1.0           # … if they add up to at least this long (a short clip's stray frames don't)
 
 # Stage 5: the surfed wave as crest and base lines followed through the clip, wave first
 # (surfread.wavelines). Surfer heights from the feet. Chosen on the owner's annotation
 # (row-band IoU 0.70; the same values leaving each clip out).
 lineas:
   scale_window_s: 1.0       # surfer height = running median over this window
+  min_body_frac: 0.10       # body unit never below this share of the image height (tiny surfer
+                            # from a drone; annotated clips: surfers are 0.15-0.48 of the height)
   row_step: 2               # crest searched every N rows (work size)
   edge_weight: 1.5          # pull of a strong horizontal edge
   seg_base_mix: 0.5         # base = mix with the learned segmenter's last wave row (0 = off)

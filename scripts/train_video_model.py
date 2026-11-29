@@ -18,6 +18,7 @@ import argparse
 import json
 import time
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -87,9 +88,18 @@ def pose_preds(items: list[SplitClip], model: PoseClassifier | None,
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--force", action="store_true", help="recompute the cached embeddings")
+    ap.add_argument("--cache", type=Path, help="per-clip cache folder (default: config `out`)")
+    ap.add_argument("--pesos", type=Path, help="pose-model weights to fuse (default: config)")
+    ap.add_argument("--pesos-video", type=Path, help="where to save the video head")
     args = ap.parse_args()
     cfg = load_eval_config()
+    if args.cache is not None:
+        cfg["out"] = resolve_repo_path(str(args.cache))
     mcfg = load_config("maneuver_model")
+    if args.pesos is not None:
+        mcfg["weights"] = str(args.pesos)
+    if args.pesos_video is not None:
+        mcfg["video_weights"] = str(args.pesos_video)
     classes = sorted(mcfg["label_map"])
     out = cfg["out"] / "modelo_video"
     out.mkdir(parents=True, exist_ok=True)

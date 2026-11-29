@@ -1,6 +1,6 @@
 """R4: train the pose-sequence manoeuvre classifier and compare it with the rules.
 
-    uv run python scripts/train_maneuver_model.py
+    uv run python scripts/train_maneuver_model.py [--cache out/eval_hf] [--pesos models/x.pt]
 
 Needs the per-clip cache of ``scripts/eval_hf_dataset.py`` for the train, val and test
 splits (``--split train --split val --split test --no-report``). Trains on train, keeps
@@ -54,8 +54,19 @@ def _tracked(seqs: list[FloatArray | None], ys: list[int]) -> tuple[list[FloatAr
 
 
 def main() -> int:
+    import argparse
+    from pathlib import Path
+
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--cache", type=Path, help="per-clip cache folder (default: config `out`)")
+    ap.add_argument("--pesos", type=Path, help="where to save the weights (default: config)")
+    args = ap.parse_args()
     cfg = load_eval_config()
+    if args.cache is not None:
+        cfg["out"] = resolve_repo_path(str(args.cache))
     mcfg = load_config("maneuver_model")
+    if args.pesos is not None:
+        mcfg["weights"] = str(args.pesos)
     classes = sorted(mcfg["label_map"])
     out = cfg["out"] / "modelo_pose"
     out.mkdir(parents=True, exist_ok=True)

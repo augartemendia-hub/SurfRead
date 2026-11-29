@@ -553,3 +553,35 @@ seguimiento detecta personas en 424 de 1.535 fotogramas con 15 identidades, pero
 elige un único surfista (una ola) por vídeo, y este vídeo es una recopilación de varios planos
 y olas (elegido: fotogramas 992-1177). El surfista mide ≈ 2-6 % del alto: la pose no sirve;
 solo trayectoria sobre la ola.
+
+## Maniobras con la ola nueva (2026-11-29; dataset HF, SOLO USO INTERNO, solo números)
+
+Los 1.062 clips (train, val y test) se volvieron a analizar con la ola de la etapa 5
+(`out/eval_hf_ola5`). Acierto amplio en test (211 clips):
+
+| | reglas | pose | vídeo | fusión |
+|---|---|---|---|---|
+| ola anterior | 19 % | 86 % | 82 % | 91 % |
+| ola nueva | 34 % | **89 %** | 82 % | **92 %** |
+| ola nueva + giro arriba ≥ 50° | **40 %** | | | |
+
+Reglas por clase (test, ola nueva + 50°): 360 0 %, cutback 68 %, roller 42 %, take-off 38 %.
+Seguimiento: el surfista aparece en el 90 % de los fotogramas (antes 85 %).
+
+**Por qué fallaban los rollers.** En 413 de los 519 rollers hay un giro arriba, pero 167 se
+quedaban en "turn" porque la regla pedía 90° de cambio de dirección y la trayectoria
+compensada mide unos 65° (la cámara de las retransmisiones panea y aplana la trayectoria).
+Ajustado en train+val (90° → 75° → 60° → 50° → 40°: 29 → 32 → 37 → 39 → 42 %, los cutbacks sin
+cambios); se deja **50°** porque el dataset no tiene clips sin giro arriba que penalicen bajar
+más. Los pies llegan de mediana a 0,34 cuerpos bajo la cresta: el re-entry (≥ 0,3 por encima)
+casi nunca salta, por eso el acierto estricto sigue bajo.
+
+Los modelos de pose y vídeo se reentrenaron con la caché nueva y pasan a ser los de por
+defecto (los anteriores, en `models/ola_vieja/`).
+
+### Señal del 360 con la pose (probada, no discrimina)
+
+En train+val, clips con dos o más cruces de hombros y caderas: 360 87 %, cutback 86 %, roller
+59 %. Dos o más estrechamientos de hombros (de perfil): 360 87 %, cutback 82 %. A la distancia
+de las retransmisiones la pose en 2D no capta hacia dónde mira el cuerpo y cambia izquierda por
+derecha. No se integra.

@@ -117,6 +117,9 @@ def main() -> int:
                         > 0
                     ] = 2
                     line = ctx["lineas"][k]
+                    if line is None:  # blank frame: nothing to label
+                        k += 1
+                        continue
                     wave, _foam = clip_model.maps(frame, h, w)
                     band = prob_band(rows_of(wave), float(cam["clipseg"]["threshold"]))
                     name = f"{cid}_{k:05d}"

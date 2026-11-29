@@ -130,3 +130,19 @@ class WaveSegmenter:
             up = torch.nn.functional.interpolate(logits, size=(h, w), mode="bilinear")
         lab = up[0].argmax(0).cpu().numpy()
         return np.asarray(lab == 1), np.asarray(lab == 2)
+
+
+def top_tilt(wave: npt.NDArray[np.bool_], min_cols: float = 0.3) -> float:
+    """Angle (degrees, + = rising to the right) of a straight line fitted to the top of the
+    wave mask's largest blob (first wave row of each column; loose blobs of foam elsewhere
+    would flatten it); NaN when too few columns have wave."""
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(wave.astype(np.uint8), connectivity=8)
+    if n > 1:
+        wave = np.asarray(lab == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA])))
+    has = wave.any(axis=0)
+    if has.mean() < min_cols:
+        return float("nan")
+    xs = np.nonzero(has)[0].astype(np.float64)
+    ys = wave.argmax(axis=0)[has].astype(np.float64)
+    a, _b = np.polyfit(xs, ys, 1)
+    return float(-np.degrees(np.arctan(a)))

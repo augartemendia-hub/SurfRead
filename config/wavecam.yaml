@@ -26,6 +26,20 @@ espuma:                     # foam of the surfed wave (HSV, relative to the wate
   water_margin: 70          # brighter than the water's median by this
   max_saturation: 50
 
+# Frames with nothing to look at (black, fades, title cards): no wave.
+vacio:
+  max_value: 30             # a pixel darker than this is dark …
+  dark_frac: 0.9            # … and a frame this dark all over is blank
+  cut_threshold: 0.5        # scene cut for the wave lines (colour histogram distance; a surfer
+                            # vanishing in a wipeout gives ~0.3, real cuts ~0.7)
+
+# A wave running clearly diagonal in the image (drone looking along it, rolled camera): the
+# learned segmenter's shape replaces the level crest / base band (surfread.wavelines).
+inclinada:
+  min_deg: 12.0             # running median of the segmenter's top-line angle beyond this …
+                            # (annotated clips: never above 10°; drone along the wave: 13-21°)
+  window_s: 0.5             # … over this window
+
 # Stage 5: the surfed wave as crest and base lines followed through the clip, wave first
 # (surfread.wavelines). Surfer heights from the feet. Chosen on the owner's annotation
 # (row-band IoU 0.70; the same values leaving each clip out).

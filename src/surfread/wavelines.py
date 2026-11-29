@@ -117,12 +117,54 @@ def _latest(seq: Sequence[FloatArray | None] | None, i: int) -> FloatArray | Non
     return None
 
 
+def is_blank(gray: Frame, cfg: dict[str, Any]) -> bool:
+    """A frame with nothing to look at: almost all dark (black, fades, title cards)."""
+    v = cfg["vacio"]
+    return bool(np.mean(gray < int(v["max_value"])) >= float(v["dark_frac"]))
+
+
+def runs(n: int, cuts: Sequence[int], blank: Sequence[bool]) -> list[tuple[int, int]]:
+    """[start, end) runs of frames with content, split at scene cuts and blank frames."""
+    cut = set(cuts)
+    out: list[tuple[int, int]] = []
+    start = None
+    for i in range(n + 1):
+        stop = i == n or blank[i] or (i in cut and start is not None)
+        if stop and start is not None:
+            out.append((start, i))
+            start = None
+        if i < n and not blank[i] and start is None:
+            start = i
+    return out
+
+
 def wave_lines(
+    profiles: Sequence[FloatArray], boxes: Sequence[Box | None], fps: float, h: int,
+    cfg: dict[str, Any], depth: Sequence[FloatArray | None] | None = None,
+    seg: Sequence[FloatArray | None] | None = None, cuts: Sequence[int] = (),
+    blank: Sequence[bool] | None = None,
+) -> list[tuple[float, float] | None]:  # fmt: skip
+    """(crest row, base row) for every frame of the clip, with or without a surfer; None on
+    blank frames. Each shot (``cuts``: first frame of every shot) and each run of frames
+    between blank ones is followed on its own: the crest of one shot says nothing about
+    the next."""
+    n = len(profiles)
+    out: list[tuple[float, float] | None] = [None] * n
+    for a, b in runs(n, cuts, blank if blank is not None else [False] * n):
+        part = _shot_lines(
+            profiles[a:b], boxes[a:b], fps, h, cfg,
+            None if depth is None else depth[a:b], None if seg is None else seg[a:b],
+        )  # fmt: skip
+        out[a:b] = part
+    return out
+
+
+def _shot_lines(
     profiles: Sequence[FloatArray], boxes: Sequence[Box | None], fps: float, h: int,
     cfg: dict[str, Any], depth: Sequence[FloatArray | None] | None = None,
     seg: Sequence[FloatArray | None] | None = None,
 ) -> list[tuple[float, float]]:  # fmt: skip
-    """(crest row, base row) for every frame of the clip, with or without a surfer."""
+    """``wave_lines`` for one run of frames of the same shot."""
     c = cfg["lineas"]
     if not profiles:
         return []
@@ -212,3 +254,20 @@ def bands_to_lines(
         pad = np.pad(v, win // 2, mode="edge")
         out.append(np.array([np.median(pad[i : i + win]) for i in range(n)]))
     return [(float(c), float(b)) for c, b in zip(out[0], out[1], strict=True)]
+
+
+def tilted_frames(tilts: Sequence[float], fps: float, cfg: dict[str, Any]) -> list[bool]:
+    """Frames whose wave runs clearly diagonal (a drone looking along the wave, a rolled
+    camera): the running median of the learned segmenter's top-line angle over
+    ``inclinada.window_s`` is beyond ``inclinada.min_deg``. There the level crest and base
+    lines cannot describe the wave and the segmenter's own shape is used instead."""
+    c = cfg["inclinada"]
+    a = np.array([np.nan if t is None else t for t in tilts], np.float64)
+    win = max(1, round(float(c["window_s"]) * fps)) | 1
+    half = win // 2
+    out = []
+    for i in range(a.size):
+        seg_ = a[max(0, i - half) : i + half + 1]
+        seg_ = seg_[np.isfinite(seg_)]
+        out.append(bool(seg_.size and abs(float(np.median(seg_))) >= float(c["min_deg"])))
+    return out

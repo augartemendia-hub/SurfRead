@@ -55,10 +55,10 @@ def test_wave_lines_with_and_without_surfer() -> None:
     prof = row_profile(_frame(80))
     out = wave_lines([prof, prof, prof], [BOX, None, BOX], 30.0, H, cfg)
     assert len(out) == 3
-    for crest, base in out:  # the gap frame keeps the same wave
-        assert abs(crest - 80) <= 4 and base > 140.0
-    alone = wave_lines([prof], [None], 30.0, H, cfg)  # no surfer in the whole clip
-    assert abs(alone[0][0] - 80) <= 4 and alone[0][1] > alone[0][0]
+    for line in out:  # the gap frame keeps the same wave
+        assert line is not None and abs(line[0] - 80) <= 4 and line[1] > 140.0
+    alone = wave_lines([prof], [None], 30.0, H, cfg)[0]  # no surfer in the whole clip
+    assert alone is not None and abs(alone[0] - 80) <= 4 and alone[1] > alone[0]
 
 
 def test_lines_wave_masks_between_lines() -> None:
@@ -115,3 +115,33 @@ def test_crest_is_not_the_foam_at_the_bottom_of_the_frame() -> None:
     g[172:] = stripes[:, None]  # foam texture in the bottom 14 %
     rows = track_crest([row_profile(g)] * 3, [None] * 3, None, H, _cfg())
     assert all(abs(r - 70) <= 3 for r in rows)
+
+
+def test_blank_frames_and_shots_split_the_runs() -> None:
+    from surfread.wavelines import is_blank, runs
+
+    cfg = _cfg()
+    assert is_blank(np.zeros((H, W), np.uint8), cfg)
+    assert not is_blank(_frame(80), cfg)
+    blank = [False] * 10
+    blank[4] = True
+    assert runs(10, [0, 7], blank) == [(0, 4), (5, 7), (7, 10)]
+
+
+def test_wave_lines_none_on_blank_frames_and_new_shot_restarts() -> None:
+    cfg = _cfg()
+    profs = [row_profile(_frame(60))] * 5 + [row_profile(_frame(120))] * 5
+    out = wave_lines(profs, [None] * 10, 30.0, H, cfg, cuts=[0, 5], blank=[False] * 9 + [True])
+    assert out[9] is None
+    first, second = out[0], out[5]
+    assert first is not None and second is not None
+    assert abs(first[0] - 60) <= 4 and abs(second[0] - 120) <= 4  # no smoothing across the cut
+
+
+def test_tilted_frames_need_a_sustained_angle() -> None:
+    from surfread.wavelines import tilted_frames
+
+    cfg = _cfg()
+    tilts = [2.0] * 20 + [40.0] * 30 + [float("nan")] * 5
+    flags = tilted_frames(tilts, 30.0, cfg)
+    assert not any(flags[:10]) and all(flags[30:45])

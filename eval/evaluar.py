@@ -27,7 +27,7 @@ import argparse
 import csv
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -155,19 +155,23 @@ def _frames(video: str) -> Any:
         cap.release()
 
 
-def _clip_lines(ctx: dict[str, Any]) -> list[tuple[float, float]]:
+def _clip_lines(ctx: dict[str, Any]) -> Sequence[tuple[float, float] | None]:
     """Stage 5 pre-pass: crest / base rows (work size) for every frame of the clip; from
     CLIPSeg when the colour cues fail (``waveclip.needs_clipseg``)."""
-    from surfread.track import water_fraction
+    from surfread.track import frame_hist, shot_starts, water_fraction
     from surfread.waveclip import clip_lines, needs_clipseg
-    from surfread.wavelines import row_profile, wave_lines
+    from surfread.wavelines import is_blank, row_profile, wave_lines
 
     cfg = ctx.setdefault("cfg", load_config("wave"))
     cam = ctx.setdefault("cam", load_config("wavecam"))
-    sel = load_config("tracking")["selection"]
+    tcfg = load_config("tracking")
+    sel, shots_cfg = tcfg["selection"], tcfg["shots"]
     profiles: list[Any] = []
     boxes: list[Any] = []
     water: list[float] = []
+    blank: list[bool] = []
+    cut_dist: list[float] = []
+    prev_hist = None
     size = (int(cfg["work_width_px"]), 0)
     for k, frame in enumerate(_frames(str(ctx["video"]))):
         small, s = _work(frame, int(cfg["work_width_px"]))
@@ -176,7 +180,16 @@ def _clip_lines(ctx: dict[str, Any]) -> list[tuple[float, float]]:
         boxes.append(None if box is None else (box[0] * s, box[1] * s, box[2] * s, box[3] * s))
         if box is not None and k % 5 == 0:  # the surfer's water fraction, as tracking does
             water.append(water_fraction(frame, box, sel))
-        profiles.append(row_profile(np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.uint8)))
+        gray = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.uint8)
+        profiles.append(row_profile(gray))
+        blank.append(is_blank(gray, cam))
+        hist = frame_hist(frame, shots_cfg)
+        cut_dist.append(
+            0.0 if prev_hist is None
+            else float(cv2.compareHist(prev_hist, hist, cv2.HISTCMP_BHATTACHARYYA))
+        )  # fmt: skip
+        prev_hist = hist
+    cuts = shot_starts(cut_dist, float(cam["vacio"]["cut_threshold"]))
     fps = float(ctx.get("fps", 25.0))
     surfer_water = float(np.median(water)) if water else None
     if not needs_clipseg(surfer_water, cam):
@@ -189,20 +202,25 @@ def _clip_lines(ctx: dict[str, Any]) -> list[tuple[float, float]]:
         lc = cam["lineas"]
         weights = resolve_repo_path(str(cam["segmentador"]["weights"]))
         if float(lc.get("seg_base_mix", 0.0)) and weights.is_file():
-            from surfread.waveseg import WaveSegmenter
+            from surfread.wavelines import tilted_frames
+            from surfread.waveseg import WaveSegmenter, top_tilt
 
             model = ctx.setdefault("seg", WaveSegmenter(cam))
             seg = []
+            tilts: list[float] = []
             for k, frame in enumerate(_frames(str(ctx["video"]))):
                 box = ctx["track"].get(k)
                 if k % 2:
                     seg.append(None)
+                    tilts.append(float("nan"))
                     continue
                 p = model.probs(frame, box, size)
                 seg.append(np.asarray(1.0 - p[0], np.float64).mean(axis=1))  # P(wave) per row
-        return wave_lines(profiles, boxes, fps, size[1], cam, depth, seg)
+                tilts.append(top_tilt(p.argmax(axis=0) > 0))
+            ctx["inclinada"] = tilted_frames(tilts, fps, cam)
+        return wave_lines(profiles, boxes, fps, size[1], cam, depth, seg, cuts, blank)
     lines, ctx["clip_foam"] = clip_lines(_frames(str(ctx["video"])), size, fps, cam)
-    return lines
+    return [None if b else line for line, b in zip(lines, blank, strict=True)]
 
 
 def metodo_lineas(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
@@ -225,8 +243,17 @@ def metodo_lineas(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
                    interpolation=cv2.INTER_NEAREST) > 0)  # fmt: skip
     from surfread.waveclip import nearest
 
+    line = ctx["lineas"][k]
+    if line is None:  # a blank frame (black, fade, title card): no wave
+        return np.zeros((h, w), bool), np.zeros((h, w), bool)
+    inclinada = ctx.get("inclinada")
+    if inclinada and inclinada[k]:  # diagonal wave: the segmenter's own shape
+        cara, espuma = ctx["seg"](frame, ctx["track"].get(k))
+        if sky is not None:
+            cara, espuma = cara & ~sky, espuma & ~sky
+        return cara, espuma
     extra = nearest(ctx.get("clip_foam", {}), k)  # CLIPSeg's foam when the colour fails
-    cara, espuma = lines_wave(small, ctx["lineas"][k], skys, cfg, cam, extra)
+    cara, espuma = lines_wave(small, line, skys, cfg, cam, extra)
 
     def up(m: Mask) -> Mask:
         return np.asarray(

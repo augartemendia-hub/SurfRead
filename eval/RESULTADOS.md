@@ -509,3 +509,23 @@ wave"). SAM 3 no se incluye (licencia restringida pendiente de aceptar). Tiempo 
 Por clip, las líneas ganan en los vídeos del dueño (Video_3 0,79, Video_4 0,77 frente a ≤ 0,64 del
 resto); CLIPSeg y el segmentador ganan en clips de una sola ola con cielo (ola hueca 0,89-0,91)
 y en los aéreos; CLIPSeg falla con varias olas en el plano (Video_3 0,12).
+
+## Fotogramas vacíos, cortes de plano y olas en diagonal (2026-11-29)
+
+Revisando el vídeo abierto Aerial Surfing (CC BY 3.0, recopilación de dron):
+
+- **Fotogramas sin contenido** (negro, fundidos, rótulos): ≥ 90 % de píxeles oscuros → sin ola
+  (`vacio`).
+- **Cortes de plano**: la cresta se sigue por separado en cada plano (distancia de histograma,
+  como el seguimiento). Con el umbral del seguimiento (0,25) un wipeout de Video_2 se tomaba por
+  corte (0,31; Video_2 0,81 → 0,77); con un umbral propio de 0,5 (cortes reales ≈ 0,7) Video_2
+  vuelve a 0,81 y Video_1 sube 0,76 → 0,78.
+- **Ola en diagonal** (el dron mira a lo largo de la ola, segundos 37-43): enderezar la imagen no
+  sirve (ni la orientación de bordes ni la de la profundidad detectan el giro: no es la cámara,
+  es la perspectiva). El segmentador aprendido sí sigue la diagonal: recta ajustada al borde
+  superior de su mancha de ola más grande; si su mediana en 0,5 s pasa de 12° (clips anotados:
+  nunca más de 10°; dron 13-21°) se usa su forma en lugar de la franja (`inclinada`). Funciona en
+  37-39 y 41 s; no en 40 s ni en 42-43 s (casi vertical).
+- Los 11 clips anotados quedan igual o mejor: 7 clips ola 0,79, espuma 0,60, estabilidad 0,92,
+  saltos 2 %; aéreos 0,69.
+- Pendiente: en 34-36 s la ola está casi recta pero la franja cae por debajo de ella.

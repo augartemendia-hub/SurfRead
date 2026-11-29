@@ -31,6 +31,7 @@ from __future__ import annotations
 import csv
 import math
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -347,18 +348,23 @@ def _ride_frames(info: VideoInfo, main: MainTrack) -> Any:
 
 def _ride_lines(
     info: VideoInfo, main: MainTrack, size: tuple[int, int], s: float, cam: dict[str, Any]
-) -> list[tuple[float, float]]:
-    """Pre-pass: crest / base rows (work pixels) for every ride frame (``wavelines``)."""
-    from surfread.wavelines import row_profile, wave_lines
+) -> tuple[Sequence[tuple[float, float] | None], list[bool] | None, Any]:
+    """Pre-pass: crest / base rows (work pixels) for every ride frame (``wavelines``);
+    None on blank frames. The ride is one shot (tracking never crosses a cut). Also the
+    frames whose wave runs diagonal and the learned segmenter (``_seg_rows``)."""
+    from surfread.wavelines import is_blank, row_profile, wave_lines
 
     profiles: list[FloatArray] = []
+    blank: list[bool] = []
     for idx, frame in enumerate(iter_frames(info.path)):
         if idx < main.start:
             continue
         if idx > main.end:
             break
         small = cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
-        profiles.append(row_profile(np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.uint8)))
+        gray = np.asarray(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), np.uint8)
+        profiles.append(row_profile(gray))
+        blank.append(is_blank(gray, cam))
     boxes: list[tuple[float, float, float, float] | None] = []
     for k in range(len(profiles)):
         x1, y1, x2, y2 = _box(main, k)
@@ -371,36 +377,43 @@ def _ride_lines(
             depth = depth_rows(_ride_frames(info, main), size, cam)
         except RuntimeError as exc:  # the optional extra is missing
             print(f"warning: {exc}; crest without depth", file=sys.stderr)
-    seg = _seg_rows(info, main, size, cam)
-    return wave_lines(profiles, boxes, float(info.fps or 25.0), size[1], cam, depth, seg)
+    seg, tilted, model = _seg_rows(info, main, size, cam)
+    fps = float(info.fps or 25.0)
+    lines = wave_lines(profiles, boxes, fps, size[1], cam, depth, seg, blank=blank)
+    return lines, tilted, model
 
 
 def _seg_rows(
     info: VideoInfo, main: MainTrack, size: tuple[int, int], cam: dict[str, Any]
-) -> list[FloatArray | None] | None:
-    """P(wave) per row from the learned segmenter (``waveseg``), one frame in two; None
-    when it is off, its weights are missing or the optional extra is not installed."""
+) -> tuple[list[FloatArray | None] | None, list[bool] | None, Any]:
+    """P(wave) per row from the learned segmenter (``waveseg``), one frame in two, the
+    frames where its wave runs clearly diagonal (``wavelines.tilted_frames``) and the
+    model; Nones when it is off, its weights are missing or the extra is not installed."""
     from surfread.config import resolve_repo_path
 
     if not float(cam["lineas"].get("seg_base_mix", 0.0)):
-        return None
+        return None, None, None
     if not resolve_repo_path(str(cam["segmentador"]["weights"])).is_file():
-        return None
-    from surfread.waveseg import WaveSegmenter
+        return None, None, None
+    from surfread.wavelines import tilted_frames
+    from surfread.waveseg import WaveSegmenter, top_tilt
 
     try:
         model = WaveSegmenter(cam)
     except RuntimeError as exc:
         print(f"warning: {exc}; base without the segmenter", file=sys.stderr)
-        return None
+        return None, None, None
     out: list[FloatArray | None] = []
+    tilts: list[float] = []
     for k, frame in enumerate(_ride_frames(info, main)):
         if k % 2:
             out.append(None)
+            tilts.append(math.nan)
             continue
         p = model.probs(frame, _box(main, k), size)
         out.append(np.asarray(1.0 - p[0], np.float64).mean(axis=1))
-    return out
+        tilts.append(top_tilt(p.argmax(axis=0) > 0))
+    return out, tilted_frames(tilts, float(info.fps or 25.0), cam), model
 
 
 def _foam_side(
@@ -430,6 +443,23 @@ def _foam_side(
     ] = False
     _ys, xs = np.nonzero(reg)
     return float(np.mean(xs + xa - cx) / bh) if xs.size else math.nan
+
+
+def _box_scaled(main: MainTrack, k: int, s: float) -> tuple[float, float, float, float]:
+    x1, y1, x2, y2 = _box(main, k)
+    return x1 * s, y1 * s, x2 * s, y2 * s
+
+
+def _lip(wave: BoolArray, crest: float, w: int, diagonal: bool, s: float) -> Lip:
+    """The lip in full-res pixels: the level crest, or for a diagonal wave a straight line
+    fitted to the top of its mask (``waveseg.top_tilt``'s line)."""
+    if diagonal and wave.any(axis=0).mean() >= 0.3:
+        has = wave.any(axis=0)
+        xs = np.nonzero(has)[0].astype(np.float64)
+        ys = wave.argmax(axis=0)[has].astype(np.float64)
+        a, b = np.polyfit(xs, ys, 1)
+        return Lip(np.array([a, b]), float(xs.min()), float(xs.max())).scaled(s)
+    return Lip(np.array([0.0, crest]), 0.0, float(w - 1)).scaled(s)
 
 
 def _resize_mask(m: BoolArray, size: tuple[int, int]) -> BoolArray:
@@ -472,6 +502,9 @@ def run_wave(
     ww, wh, s = _work_size(info, cfg)
     n = main.end - main.start + 1
     clip_foam: dict[int, BoolArray] = {}
+    lines: Sequence[tuple[float, float] | None]
+    tilted: list[bool] | None = None
+    segmenter: Any = None
     if needs_clipseg(main.water, cam):
         # The sea around the surfer is not blue / green (e.g. against the light): the
         # colour cues fail, the wave comes from CLIPSeg (waveclip).
@@ -481,9 +514,9 @@ def run_wave(
             )
         except RuntimeError as exc:  # the optional extra is missing
             print(f"warning: {exc}; classical wave lines", file=sys.stderr)
-            lines = _ride_lines(info, main, (ww, wh), s, cam)
+            lines, tilted, segmenter = _ride_lines(info, main, (ww, wh), s, cam)
     else:
-        lines = _ride_lines(info, main, (ww, wh), s, cam)
+        lines, tilted, segmenter = _ride_lines(info, main, (ww, wh), s, cam)
     horizon = HorizonTracker(cam, float(info.fps or 25.0))
     sam = None
     if wave_sam:
@@ -516,11 +549,20 @@ def run_wave(
         foam_all = whitewater_mask(hsv, cfg)  # every wave's foam: its side gives the direction
         face = face_mask(hsv, cfg)
         sky = _sky(frame, horizon, (ww, wh))
-        crest, base = lines[k]
-        cara, foam = lines_wave(
-            np.asarray(small, np.uint8), (crest, base), sky, cfg, cam, nearest(clip_foam, k)
-        )
-        if sam is not None:
+        line = lines[k]
+        diagonal = tilted is not None and tilted[k] and segmenter is not None and line is not None
+        if line is None:  # blank frame (black, fade, title card): no wave
+            cara, foam = np.zeros((wh, ww), bool), np.zeros((wh, ww), bool)
+            crest, base = math.nan, math.nan
+        elif diagonal:  # the wave runs diagonal: the learned segmenter's own shape
+            cara, foam = segmenter(np.asarray(small, np.uint8), _box_scaled(main, k, s))
+            crest, base = line
+        else:
+            crest, base = line
+            cara, foam = lines_wave(
+                np.asarray(small, np.uint8), line, sky, cfg, cam, nearest(clip_foam, k)
+            )
+        if sam is not None and line is not None:
             full = (frame.shape[1], frame.shape[0])
             rgb = np.asarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB), np.uint8)
             refined = sam.step(
@@ -534,7 +576,7 @@ def run_wave(
         masks.append(
             (np.asarray(np.packbits(foam), np.uint8), np.asarray(np.packbits(cara), np.uint8))
         )
-        lips.append(Lip(np.array([0.0, crest]), 0.0, float(ww - 1)).scaled(s))
+        lips.append(_lip(cara | foam, crest, ww, diagonal, s) if line is not None else None)
         base_y[k] = base / s
 
         # Surfer box in work pixels, and the foam around it.
@@ -555,7 +597,8 @@ def run_wave(
         if region.size:
             foam_near[k] = float(region.mean())
             face_near[k] = float(face_region.mean())
-            foam_side[k] = _foam_side(foam_all, (x1, y1, x2, y2), (crest, base), cfg)
+            if line is not None:
+                foam_side[k] = _foam_side(foam_all, (x1, y1, x2, y2), line, cfg)
 
         # Camera motion from background features (behind the lip, no surfer, no foam).
         mask = np.full((wh, ww), 255, dtype=np.uint8)
@@ -563,7 +606,7 @@ def run_wave(
         gy = margin * bh
         mask[max(0, int(y1 - gy)) : int(y2 + gy), max(0, int(x1 - gx)) : int(x2 + gx)] = 0
         region_mask = mask
-        if str(cfg["camera"]["region"]) == "behind_lip":
+        if str(cfg["camera"]["region"]) == "behind_lip" and line is not None:
             region_mask = mask.copy()
             region_mask[max(0, int(crest)) :] = 0
         if prev_gray is not None:

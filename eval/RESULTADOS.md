@@ -585,3 +585,13 @@ En train+val, clips con dos o más cruces de hombros y caderas: 360 87 %, cutbac
 59 %. Dos o más estrechamientos de hombros (de perfil): 360 87 %, cutback 82 %. A la distancia
 de las retransmisiones la pose en 2D no capta hacia dónde mira el cuerpo y cambia izquierda por
 derecha. No se integra.
+
+### Señal del 360 con la tabla (probada, no discrimina)
+
+SAM 2 sobre 36 clips de val (12 de 360, 12 de cutback, 12 de roller). Giro del eje de la tabla
+en la imagen, sumado solo en fotogramas con una máscara alargada (largo ≥ 2,5 × ancho) y
+huecos ≤ 3 fotogramas. La tabla se ve así el 45 % de los fotogramas en los 360, el 51 % en los
+cutbacks y el 22 % en los rollers. Rango de giro acumulado (mediana): 360 90°, cutback 72°,
+roller 20°; ningún clip llega a 270°. La tabla queda tapada o de punta justo en el giro, y el
+eje en la imagen no capta la vuelta en profundidad. No se integra: el 360 lo reconocen los
+modelos (pose 89 %, fusión 92 %), y las reglas no lo etiquetan.

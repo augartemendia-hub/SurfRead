@@ -42,8 +42,12 @@ resultados.
 
 ## Lo que hoy falla (medido con el dataset abierto, test, solo reglas)
 
-- **giro 360 (0 %)**: la rotación de la tabla no se mide de forma fiable.
-- **re-entry / roller (8 %)**: dependía de un labio por color que fallaba; con la cresta nueva
-  debería mejorar (pendiente de medir).
+- **giro 360 (0 %)**: probadas tres señales (cruces de hombros, estrechamiento de hombros y giro
+  de la tabla cuando se ve): ninguna lo separa del cutback (`eval/RESULTADOS.md`). Lo reconocen
+  los modelos aprendidos; las reglas no lo etiquetan.
+- **top turn**: el cambio de dirección mínimo bajó de 90° a 50° (la cámara aplana la
+  trayectoria); reglas 34 → 40 % en test.
+- **re-entry / roller**: con la cresta nueva y el ajuste del top turn, 6 → 42 % (amplio). Los pies
+  quedan ~0,3 cuerpos bajo la cresta, así que casi siempre sale "top turn", no "re-entry".
 - **snap / top turn / re-entry**: las fronteras dependen de matices (rapidez, radio, si llega al
   labio) con umbrales fijos.

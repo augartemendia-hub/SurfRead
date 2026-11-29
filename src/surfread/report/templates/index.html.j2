@@ -178,7 +178,9 @@
 
   <details>
     <summary>Body pose</summary>
-    {% if pose is none %}
+    {% if pose is none and pose_note %}
+    <p class="muted">Pose no disponible: {{ pose_note }}.</p>
+    {% elif pose is none %}
     <p class="muted">Pose not estimated (needs <code>uv sync --extra ml</code> and the RTMPose model in <code>models/</code>).</p>
     {% else %}
     <table>

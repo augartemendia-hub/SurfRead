@@ -199,6 +199,26 @@ class RobustPoseBackend:
         return frame_kp, sc
 
 
+def too_small_for_pose(
+    box_heights: npt.ArrayLike, frame_height: int, cfg: dict[str, Any]
+) -> str | None:
+    """Why the surfer is too small for a body pose (None when it is big enough): median
+    box height below ``min_surfer.height_frac`` of the frame or ``min_surfer.height_px``."""
+    c = cfg.get("min_surfer")
+    h = np.asarray(box_heights, np.float64)
+    h = h[np.isfinite(h)]
+    if c is None or not h.size or frame_height <= 0:
+        return None
+    med = float(np.median(h))
+    frac = med / frame_height
+    if frac < float(c["height_frac"]) or med < float(c["height_px"]):
+        return (
+            f"el surfista mide {med:.0f} px ({100 * frac:.0f} % del alto de la imagen): "
+            "demasiado pequeño para la pose; solo trayectoria sobre la ola"
+        )
+    return None
+
+
 def make_pose_backend(cfg: dict[str, Any], name: str | None = None) -> PoseBackend | None:
     """Build the pose backend; ``auto`` returns None (skip pose) if RTMPose is unavailable."""
     choice = name or str(cfg.get("backend", "auto"))

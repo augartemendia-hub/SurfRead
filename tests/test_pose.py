@@ -156,3 +156,13 @@ def test_report_without_pose(sample_video: Path, tmp_path: Path) -> None:
     out = tmp_path / "r"
     assert main(["analyze", str(sample_video), "--out", str(out), "--detector", "blob"]) == 0
     assert "Body pose" in (out / "index.html").read_text(encoding="utf-8")
+
+
+def test_too_small_for_pose() -> None:
+    from surfread.config import load_config
+    from surfread.pose import too_small_for_pose
+
+    cfg = load_config("pose")
+    assert too_small_for_pose([220.0, 230.0], 1080, cfg) is None  # owner's videos
+    assert too_small_for_pose([43.0, 45.0], 720, cfg) is not None  # drone: 6 % of the height
+    assert too_small_for_pose([22.0], 240, cfg) is not None  # tiny low-res clip

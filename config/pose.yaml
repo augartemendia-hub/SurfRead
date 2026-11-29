@@ -5,6 +5,12 @@
 #   auto: rtmpose if rtmlib and the model file are available, otherwise skip pose
 backend: auto
 
+# A surfer this small (drone or far camera) has no usable body pose: the analysis keeps the
+# trajectory on the wave and skips pose, stance and technique. Owner's videos: ~220 px, 15-17 %.
+min_surfer:
+  height_frac: 0.08            # median box height below this share of the frame height …
+  height_px: 50                # … or below this many pixels
+
 rtmpose:
   onnx: models/rtmpose/rtmpose-m-halpe26-256x192.onnx   # resolved relative to the repo root
   input_size: [192, 256]       # model input (width, height)

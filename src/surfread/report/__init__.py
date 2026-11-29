@@ -37,8 +37,10 @@ def render_report(
     technique: TechniqueResult | None = None,
     gif: Path | None = None,
     peaks: dict[int, Path] | None = None,
+    pose_note: str | None = None,
 ) -> Path:
-    """Render ``index.html`` for ``info`` into ``out_dir`` and return its path."""
+    """Render ``index.html`` for ``info`` into ``out_dir`` and return its path.
+    ``pose_note``: why the pose was skipped (surfer too small), shown in the report."""
     out_dir.mkdir(parents=True, exist_ok=True)
     html = (
         _env()
@@ -47,6 +49,7 @@ def render_report(
             info=info,
             tracking=tracking,
             pose=pose,
+            pose_note=pose_note,
             wave=wave,
             gif=_rel(gif, out_dir),
             peaks={k: _rel(v, out_dir) for k, v in (peaks or {}).items()},

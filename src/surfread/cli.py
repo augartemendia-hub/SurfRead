@@ -32,6 +32,7 @@ from surfread.pose import (
     make_pose_backend,
     rewrite_pose_csvs,
     run_pose,
+    too_small_for_pose,
 )
 from surfread.report import render_report
 from surfread.report.coach_video import render_coach_video
@@ -269,6 +270,7 @@ def cmd_analyze(
         return 2
     tracking = run_tracking(info, out, cfg, backend)
     pose_result: PoseResult | None = None
+    pose_note: str | None = None
     if tracking.main is None:
         print("warning: no surfer track found", file=sys.stderr)
     wave_result: WaveResult | None = None
@@ -277,7 +279,10 @@ def cmd_analyze(
     gif: Path | None = None
     peaks: dict[int, Path] = {}
     if tracking.main is not None:
-        if pose_backend is not None:
+        pose_note = too_small_for_pose(tracking.main.size[:, 1], info.height, pose_cfg)
+        if pose_note is not None:
+            print(f"note: pose no disponible: {pose_note}", file=sys.stderr)
+        elif pose_backend is not None:
             pose_result = run_pose(info, out, pose_cfg, tracking.main, pose_backend)
         known = stance if stance in ("regular", "goofy") else None
         est = pose_result.stance.label if pose_result is not None else None
@@ -377,7 +382,16 @@ def cmd_analyze(
             info, out, tracking.main, pose_result, wave_result, man_result, report_cfg
         )
     report = render_report(
-        info, out, tracking, pose_result, wave_result, man_result, tech_result, gif, peaks
+        info,
+        out,
+        tracking,
+        pose_result,
+        wave_result,
+        man_result,
+        tech_result,
+        gif,
+        peaks,
+        pose_note,
     )
     print(f"Report written to {report}")
     return 0

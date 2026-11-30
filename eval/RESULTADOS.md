@@ -1045,3 +1045,22 @@ La oclusión pasa (cambia con la cabeza aleatoria; el lift cae a 1). SmoothGrad 
 la cabeza aleatoria: refleja bordes de la red, no la clase (por eso "miraba al surfista" también
 al fallar). La atención no depende de la cabeza (1,00 por construcción). En el artículo solo la
 oclusión se lee como evidencia de la decisión.
+
+## Resolución y fps (`eval/resolucion.py`, 2026-12-01)
+
+Seis olas propias a 1080p (51 maniobras del entrenador), recodificadas con OpenCV a 720p y 480p
+(lado corto) y a la mitad de fps (12,5-15). Pipeline completo en cada una (2 procesos en paralelo;
+el tiempo incluye la competencia entre ellos).
+
+| Entrada | Surfista encontrado | Cambio cresta / base (fracción del alto) | F1 tIoU 0,3 segmento / familia / exacta | s por s de vídeo |
+|---|---|---|---|---|
+| Original | 82 % | — | 68 / 56 / 49 | 23 |
+| 720p | 80 % | 0,000 / 0,002 | 71 / 61 / 54 | 20 |
+| 480p | 79 % | 0,000 / 0,004 | 66 / 59 / 51 | 20 |
+| Mitad de fps | 69 % | 0,021 / 0,008 | 38 / 28 / 25 | 10 |
+
+La resolución apenas importa (la ola se calcula a un ancho de trabajo fijo: cresta idéntica). Los
+fps sí: varios parámetros del seguidor y de las reglas están en fotogramas (`smooth_sigma_frames`,
+`fill_gap_frames`, `velocity_frames`, `min_track_frames`, `center_sigma_frames`…), así que a la
+mitad de fps duran el doble. Pendiente: pasarlos a segundos y repetir. Recomendación de grabación:
+720p y 25-30 fps.

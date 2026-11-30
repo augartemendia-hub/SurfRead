@@ -98,7 +98,7 @@ def rows(path: Path) -> list[dict[str, str]]:
 def wave_at(run_dir: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """(time_s, crest height, base height) at the surfer, as fractions of the frame height."""
     w = rows(run_dir / "wave.csv")
-    cap = cv2.VideoCapture(str(next(VID.glob(f"*/{run_dir.name}.mp4"))))
+    cap = cv2.VideoCapture(str(VID / run_dir.parent.name / f"{run_dir.name}.mp4"))
     h = cap.get(4) or 1.0
     cap.release()
 

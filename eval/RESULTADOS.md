@@ -867,3 +867,26 @@ total 60,5 → 61 %; val igual.
 El entrenador no usa "fade" (no lo marca en ningún vídeo). Se deja de mostrar (`fade.report: false`)
 pero sigue evitando que el primer tramo hacia atrás tras el take-off se lea como cutback. MAH00012:
 take-off y luego bottom turn. Métricas sin cambio.
+
+## Revisión científica del artículo (2026-11-30)
+
+Revisión como revisor externo y cambios hechos:
+
+- **Ablación de la ola en el modelo de pose** (`eval/ablacion_ola.py`, 3 semillas): test público
+  pose+movimiento+ola 91 ± 1 %, sin ola 90 ± 1 %, solo pose 88 ± 1 %; Zarautz 71 / 68 / 64 %
+  (medio por clase 64 / 79 / 70 %). **La ola apenas aporta al modelo aprendido**: la ventaja sobre
+  el ST-GCN viene de sus rasgos y arquitectura. La ola aporta en las reglas (19 → 60 %) y en la
+  explicación. El artículo deja de afirmar que "la ola es el contexto que falta" para el modelo.
+- **Modelos públicos reproducidos** (`eval/baselines_publicos.py --muestreo tutorial`: ventana
+  centrada de 4n fotogramas submuestreada a n, 224² sin recorte): test público VideoMAE 90 %
+  (medio 88 %), TimeSformer 91 % (91 %), por encima de su ficha (85,3 %). Con muestreo uniforme y
+  recorte central: 77-78 %. Zarautz: 45 % / 62 % (medio 68 % / 73 %). En el test público nuestros
+  modelos empatan con ellos (90-92 %).
+- **Intervalos por vídeo** en Zarautz (`evaluar_modelos.bootstrap(groups=...)`): más anchos, p. ej.
+  pose 75 % (60-86), fusión 64 % (47-80).
+- **Reglas ajustadas dejando un vídeo fuera** (`eval/reglas_lovo.py`, 4 umbrales, 81
+  combinaciones): vídeos fuera 53 % exacto, 63 % familia, frente a 45 % / 55 % con los valores
+  fijados: los valores del artículo no son optimistas.
+- Texto: resumen, contribuciones, protocolo y métricas definidas, tabla de criterios de las
+  maniobras, ética y disponibilidad, discusión y conclusión reescritas; referencias SSD, proyecto
+  UFRN y Flowstate.

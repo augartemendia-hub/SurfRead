@@ -104,13 +104,22 @@ def rules_label(it: SplitClip, rules: dict[str, Any]) -> str:
     return clip_maneuver(label_ride(sig, rules, clip=True), sig, rules).label
 
 
-def bootstrap(hits: np.ndarray, classes: np.ndarray, n: int = 2000) -> tuple[float, ...]:
-    """95 % intervals of (accuracy, balanced accuracy) by resampling clips."""
+def bootstrap(
+    hits: np.ndarray, classes: np.ndarray, n: int = 2000, groups: np.ndarray | None = None
+) -> tuple[float, ...]:
+    """95 % intervals of (accuracy, balanced accuracy) by resampling clips, or whole groups
+    (``groups``: e.g. the source video of each clip, whose clips are not independent)."""
     rng = np.random.default_rng(0)
     acc, bal = [], []
     m = len(hits)
+    uniq = np.unique(groups) if groups is not None else None
+    members = [np.nonzero(groups == g)[0] for g in uniq] if uniq is not None else []
     for _ in range(n):
-        idx = rng.integers(0, m, m)
+        if uniq is not None:
+            pick = rng.integers(0, len(uniq), len(uniq))
+            idx = np.concatenate([members[i] for i in pick])
+        else:
+            idx = rng.integers(0, m, m)
         h, c = hits[idx], classes[idx]
         acc.append(h.mean())
         bal.append(np.mean([h[c == k].mean() for k in np.unique(c)]))
@@ -174,7 +183,9 @@ def main(argv: list[str] | None = None) -> int:
     for mode in MODES:
         hits = np.array([is_correct(r["clase"], r[mode], cfg) for r in out_rows], dtype=float)
         bal = np.mean([hits[labels == c].mean() for c in present])
-        lo, hi, blo, bhi = bootstrap(hits, labels)
+        groups = np.array([str(r["clip"]).split("/")[-1].split("__")[0] for r in out_rows])
+        by_video = len(set(groups)) < len(groups)
+        lo, hi, blo, bhi = bootstrap(hits, labels, groups=groups if by_video else None)
         per = ", ".join(f"{c} {100 * hits[labels == c].mean():.0f}" for c in present)
         print(f"| {mode} | {100 * hits.mean():.0f} % | {100 * lo:.0f}-{100 * hi:.0f} | "
               f"{100 * bal:.0f} % | {100 * blo:.0f}-{100 * bhi:.0f} |  ({per})")  # fmt: skip

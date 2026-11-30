@@ -37,18 +37,26 @@ MODELS = {
 }
 
 
-def sample_frames(path: Path, n: int) -> list[np.ndarray]:
-    """``n`` RGB frames spread evenly over the clip."""
+def sample_frames(path: Path, n: int, mode: str = "uniforme") -> list[np.ndarray]:
+    """``n`` RGB frames: spread evenly over the clip (``uniforme``), or over a centred window
+    of ``n * 4`` frames squashed to 224 x 224 (``tutorial``: the pytorchvideo recipe of the
+    Hugging Face VideoMAE fine-tuning tutorial, sample rate 4, Resize without crop)."""
     cap = cv2.VideoCapture(str(path))
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    lo, hi = 0, max(total - 1, 0)
+    if mode == "tutorial" and total > 4 * n:
+        mid = total // 2
+        lo, hi = mid - 2 * n, mid + 2 * n - 1
     frames: list[np.ndarray] = []
-    for i in np.linspace(0, max(total - 1, 0), n).round().astype(int):
+    for i in np.linspace(lo, hi, n).round().astype(int):
         cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
         ok, f = cap.read()
         if not ok:
             f = frames[-1] if frames else np.zeros((224, 224, 3), np.uint8)
         else:
             f = cv2.cvtColor(f, cv2.COLOR_BGR2RGB)
+            if mode == "tutorial":
+                f = cv2.resize(f, (224, 224), interpolation=cv2.INTER_AREA)
         frames.append(f)
     cap.release()
     return frames
@@ -62,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--root", type=Path, help="dataset root (default: config/eval_hf.yaml)")
     ap.add_argument("--split", default="test")
     ap.add_argument("--out", type=Path, help="where to write the CSV (default: config out)")
+    ap.add_argument("--muestreo", choices=["uniforme", "tutorial"], default="uniforme")
     args = ap.parse_args(argv)
     cfg = load_eval_config()
     root = resolve_repo_path(str(args.root)) if args.root else cfg["root"]
@@ -81,7 +90,12 @@ def main(argv: list[str] | None = None) -> int:
         model.eval().to(device)
         n = int(getattr(conf, "num_frames", 16))
         for row, (_, _, path) in zip(rows, clips, strict=True):
-            inputs = proc(sample_frames(path, n), return_tensors="pt").to(device)
+            frames = sample_frames(path, n, args.muestreo)
+            if args.muestreo == "tutorial":
+                inputs = proc(frames, do_resize=False, do_center_crop=False, return_tensors="pt")
+            else:
+                inputs = proc(frames, return_tensors="pt")
+            inputs = inputs.to(device)
             with torch.no_grad():
                 logits = model(**inputs).logits
             row[name] = str(conf.id2label[int(logits.argmax(-1))])
@@ -108,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"| {name} | {100 * hits.mean():.0f} % | {100 * lo:.0f}-{100 * hi:.0f} | "
               f"{100 * bal:.0f} % | {100 * blo:.0f}-{100 * bhi:.0f} |  ({per})")  # fmt: skip
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"publicos_{args.split}.csv"
+    path = out / f"publicos_{args.split}_{args.muestreo}.csv"
     with path.open("w", newline="", encoding="utf-8") as fh:
         wr = csv.DictWriter(fh, fieldnames=list(rows[0]))
         wr.writeheader()

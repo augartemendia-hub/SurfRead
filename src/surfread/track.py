@@ -322,9 +322,41 @@ def frame_hist(frame: Frame, shots_cfg: dict[str, Any]) -> npt.NDArray[np.float3
     return np.asarray(hist, dtype=np.float32)
 
 
-def shot_starts(cut_dist: list[float], threshold: float) -> list[int]:
-    """First frame of every shot, given the histogram distance of each frame to the previous."""
-    return [0] + [i for i, d in enumerate(cut_dist) if i > 0 and d >= threshold]
+def shot_starts(
+    cut_dist: list[float],
+    threshold: float,
+    hists: list[npt.NDArray[np.float32]] | None = None,
+    revert_frames: int = 0,
+    revert_dist: float | None = None,
+) -> list[int]:
+    """First frame of every shot, given the histogram distance of each frame to the previous.
+
+    With ``hists`` and ``revert_frames``, a jump is not a cut when the picture comes back
+    within ``revert_frames``: some frame up to that far matches the frame before the jump
+    again (distance below ``revert_dist``, default ``threshold``). Someone walking past the
+    camera or a flash changes the colours for a moment; a real cut does not come back (own
+    clip: a backpack in front of the lens for 0.6 s split one ride in two).
+    """
+    starts = [0]
+    i = 1
+    while i < len(cut_dist):
+        if cut_dist[i] < threshold:
+            i += 1
+            continue
+        back = None
+        if hists is not None and revert_frames > 0:
+            before = hists[i - 1]
+            for j in range(i, min(len(hists), i + revert_frames + 1)):
+                d = float(cv2.compareHist(before, hists[j], cv2.HISTCMP_BHATTACHARYYA))
+                if d < (threshold if revert_dist is None else revert_dist):
+                    back = j
+                    break
+        if back is None:
+            starts.append(i)
+            i += 1
+        else:
+            i = back + 1
+    return starts
 
 
 # --------------------------------------------------------------------------- selection
@@ -393,12 +425,13 @@ def _size_ok(a: Box, b: Box, max_ratio: float) -> bool:
     return 1 / max_ratio <= ratio <= max_ratio
 
 
-def link_frame(a: Tracklet, b: Tracklet, cfg: dict[str, Any]) -> int | None:
+def link_frame(a: Tracklet, b: Tracklet, cfg: dict[str, Any], fps: float = 25.0) -> int | None:
     """Hand-off frame if ``b`` plausibly continues ``a`` (same person, new id), else None.
 
     Overlapping tracklets hand off where their boxes are closest (this also cuts an
     id switch out of ``b``); otherwise ``b`` must reappear close to where ``a`` ended,
-    within a short gap, and the hand-off is b's first frame after ``a.end``.
+    within a short gap, and the hand-off is b's first frame after ``a.end``. Gaps are
+    measured in seconds (``stitching.max_gap_s``), so the same limit holds at 25 and 60 fps.
     """
     st = cfg["stitching"]
     if b.shot != a.shot or b.end <= a.end or b.start <= a.start:
@@ -416,16 +449,22 @@ def link_frame(a: Tracklet, b: Tracklet, cfg: dict[str, Any]) -> int | None:
         return None
     first_b = min(later)
     gap = first_b - a.end
-    if gap > int(st["max_gap_frames"]):
+    if gap > float(st["max_gap_s"]) * fps:
         return None
-    limit = float(st["max_gap_dist"]) + float(st["gap_dist_per_frame"]) * (gap - 1)
+    limit = min(
+        float(st["max_gap_dist"]) + float(st["gap_dist_per_frame"]) * (gap - 1),
+        float(st["gap_dist_cap"]),
+    )
     n = int(st["velocity_frames"])
     predicted = _extrapolate(a, first_b, n)
     # Sizes are compared as medians over a few frames: the last boxes before a
     # detector loses someone (spray, a jump) are often truncated and much smaller.
     h_a = _median_height(a, n, last=True)
     h_b = _median_height(b, n, last=False, after=a.end)
-    size_ok = 1 / max_ratio <= h_a / max(h_b, 1e-6) <= max_ratio
+    # Across a gap the pose may change a lot (crouched in an aerial, standing up after it):
+    # a looser size ratio (own clip 2: 1.64 after an aerial).
+    gap_ratio = float(st.get("gap_max_size_ratio", max_ratio))
+    size_ok = 1 / gap_ratio <= h_a / max(h_b, 1e-6) <= gap_ratio
     ok = _box_dist(predicted, b.boxes[first_b]) <= limit and size_ok
     return first_b if ok else None
 
@@ -447,7 +486,10 @@ class Selection:
 
 
 def select_main_track(
-    per_frame: list[list[Box]], cfg: dict[str, Any], shots: list[int] | None = None
+    per_frame: list[list[Box]],
+    cfg: dict[str, Any],
+    shots: list[int] | None = None,
+    fps: float = 25.0,
 ) -> Selection | None:
     """Stitch tracklets into chains and pick the longest chain surrounded by water.
 
@@ -472,7 +514,7 @@ def select_main_track(
         cand = (len(b.boxes), -1, b.start)
         for j in range(i):
             a = tracklets[j]
-            h = link_frame(a, b, cfg)
+            h = link_frame(a, b, cfg, fps)
             if h is None:
                 continue
             value = (
@@ -714,12 +756,14 @@ def debug_indices(info_frames: int, main: MainTrack | None, n: int) -> list[int]
 
 def detect_tracks(
     info: VideoInfo, cfg: dict[str, Any], backend: TrackerBackend
-) -> tuple[list[list[Box]], list[float]]:
+) -> tuple[list[list[Box]], list[float], list[npt.NDArray[np.float32]]]:
     """Pass 1: run the backend on every frame, attach each box's water fraction, and
-    measure the histogram distance of each frame to the previous one (scene cuts)."""
+    measure the histogram distance of each frame to the previous one (scene cuts).
+    The small histograms are returned too, to tell a cut from a brief occlusion."""
     sel = cfg["selection"]
     per_frame: list[list[Box]] = []
     cut_dist: list[float] = []
+    hists: list[npt.NDArray[np.float32]] = []
     prev_hist: npt.NDArray[np.float32] | None = None
     for frame, boxes in zip(
         iter_frames(info.path), backend.track(iter_frames(info.path)), strict=True
@@ -731,6 +775,7 @@ def detect_tracks(
             else float(cv2.compareHist(prev_hist, hist, cv2.HISTCMP_BHATTACHARYYA))
         )
         prev_hist = hist
+        hists.append(hist)
         per_frame.append(
             [
                 Box(b.track_id, b.x1, b.y1, b.x2, b.y2, b.score,
@@ -738,7 +783,19 @@ def detect_tracks(
                 for b in boxes
             ]
         )  # fmt: skip
-    return per_frame, cut_dist
+    return per_frame, cut_dist, hists
+
+
+def find_shots(
+    cut_dist: list[float], hists: list[npt.NDArray[np.float32]], cfg: dict[str, Any], fps: float
+) -> list[int]:
+    """Shot starts with the tracking config (cut threshold, occlusion revert window)."""
+    sh = cfg["shots"]
+    revert = round(float(sh.get("revert_s", 0.0)) * fps)
+    dist = sh.get("revert_dist")
+    return shot_starts(
+        cut_dist, float(sh["cut_threshold"]), hists, revert, None if dist is None else float(dist)
+    )
 
 
 ALL_TRACKS_HEADER = ["frame", "track_id", "x1", "y1", "x2", "y2", "score", "water"]
@@ -783,18 +840,21 @@ def run_tracking(
     16 -> 80 and 35 -> 103 frames) but splits or loses others (Video_4, backlight, a
     barrel), so it is only a second try.
     """
-    per_frame, cut_dist = detect_tracks(info, cfg, backend)
-    shots = shot_starts(cut_dist, float(cfg["shots"]["cut_threshold"]))
+    fps = info.fps or 25.0
+    per_frame, cut_dist, hists = detect_tracks(info, cfg, backend)
+    shots = find_shots(cut_dist, hists, cfg, fps)
     y = cfg.get("yolo", {})
     alt_path = y.get("fallback_weights")
     if backend.name == "yolo" and alt_path and resolve_repo_path(str(alt_path)).is_file():
-        chosen = select_main_track(per_frame, cfg, shots)
+        chosen = select_main_track(per_frame, cfg, shots, fps)
         found = 0 if chosen is None else len(chosen.boxes)
         if found < float(y["fallback_below"]) * len(per_frame):
             alt_cfg = {**cfg, "yolo": {**y, "weights": y["fallback_weights"]}}
-            alt_frames, alt_cut = detect_tracks(info, alt_cfg, make_backend(alt_cfg, "yolo"))
-            alt_shots = shot_starts(alt_cut, float(cfg["shots"]["cut_threshold"]))
-            alt = select_main_track(alt_frames, cfg, alt_shots)
+            alt_frames, alt_cut, alt_hists = detect_tracks(
+                info, alt_cfg, make_backend(alt_cfg, "yolo")
+            )
+            alt_shots = find_shots(alt_cut, alt_hists, cfg, fps)
+            alt = select_main_track(alt_frames, cfg, alt_shots, fps)
             if alt is not None and len(alt.boxes) > found:
                 per_frame, shots = alt_frames, alt_shots
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -815,7 +875,7 @@ def finish_tracking(
     width, height = info.width, info.height
 
     shots = shots or [0]
-    chosen = select_main_track(per_frame, cfg, shots)
+    chosen = select_main_track(per_frame, cfg, shots, info.fps or 25.0)
     main = build_main_track(chosen, (width, height), cfg) if chosen is not None else None
     result = TrackingResult(backend_name, len(per_frame), n_tracks, main, shots=shots)
 

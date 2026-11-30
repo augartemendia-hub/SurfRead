@@ -28,15 +28,24 @@ simple_tracker:                # used by the blob backend
 
 shots:                         # scene-cut detection (edited clips with several rides)
   cut_threshold: 0.25          # Bhattacharyya distance between consecutive HSV histograms
+  revert_s: 1.5                # not a cut if the picture comes back within this (someone
+  revert_dist: 0.35            # walking past the camera, a flash): distance to the frame
+                               # before the jump below this (own clip: 0.30-0.35 after a
+                               # backpack passed and the framing shifted; real cuts ~0.7)
   hist_bins: 32
   resize_width: 160
 
 stitching:                     # join tracker ids that belong to the same surfer
-  max_gap_frames: 15
+  max_gap_s: 1.0               # longest gap bridged (s): an aerial or a wipe into foam
+                               # hides the surfer ~0.8 s (own clip 2); was 15 frames (0.6 s
+                               # at 25 fps, 0.25 s at 60 fps)
   max_overlap_dist: 0.5        # centre distance / box size (longer side) at the hand-off
   max_gap_dist: 0.6            # same, across a gap of 1 frame …
-  gap_dist_per_frame: 0.1      # … plus this per extra missing frame
+  gap_dist_per_frame: 0.1      # … plus this per extra missing frame …
+  gap_dist_cap: 2.0            # … up to this (the old 15-frame limit): a long gap may not
+                               # reach a far-away surfer (own MAH00010: a wrong link after a fall)
   max_size_ratio: 1.6          # box height ratio at the hand-off
+  gap_max_size_ratio: 2.0      # … across a gap (crouched in the air, standing after it)
   velocity_frames: 5           # frames used to extrapolate across a gap
 
 selection:

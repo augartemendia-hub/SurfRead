@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from itertools import pairwise
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 
@@ -122,6 +124,37 @@ def test_stitching_never_crosses_a_cut(cfg: dict[str, object]) -> None:
 
 def test_shot_starts() -> None:
     assert shot_starts([0.0, 0.05, 0.6, 0.1, 0.3], 0.25) == [0, 2, 4]
+
+
+def _hist(v: float) -> np.ndarray:
+    h = np.zeros((4, 4), np.float32)
+    h[0, 0], h[3, 3] = 1.0 - v, v
+    return h
+
+
+def test_shot_starts_ignores_a_brief_occlusion() -> None:
+    # Frames 0-4 scene A, 5-6 someone in front of the lens, 7-9 scene A again, 10+ scene B.
+    hists = [_hist(0.0)] * 5 + [_hist(1.0)] * 2 + [_hist(0.0)] * 3 + [_hist(1.0)] * 5
+    dist = [0.0] + [
+        float(cv2.compareHist(a, b, cv2.HISTCMP_BHATTACHARYYA)) for a, b in pairwise(hists)
+    ]
+    assert shot_starts(dist, 0.25) == [0, 5, 7, 10]
+    # The picture comes back within 3 frames after frame 5: not a cut; frame 10 never does.
+    assert shot_starts(dist, 0.25, hists, revert_frames=3) == [0, 10]
+
+
+def test_gap_limit_is_in_seconds(cfg: dict[str, object]) -> None:
+    # The same surfer lost for 20 frames (0.8 s at 25 fps, 0.33 s at 60 fps).
+    per_frame: list[list[Box]] = [[] for _ in range(60)]
+    for d in (_walker(1, 0, range(0, 20), dx=1.0), _walker(2, 0, range(40, 60), dx=1.0)):
+        for f, b in d.items():
+            per_frame[f].append(b)
+    for fps in (25.0, 60.0):
+        chosen = select_main_track(per_frame, cfg, fps=fps)
+        assert chosen is not None and [s[0] for s in chosen.segments] == [1, 2]
+    # 20 frames at 10 fps is 2 s: too long.
+    chosen = select_main_track(per_frame, cfg, fps=10.0)
+    assert chosen is not None and len(chosen.segments) == 1
 
 
 def test_build_main_track_interpolates_gaps(cfg: dict[str, object]) -> None:

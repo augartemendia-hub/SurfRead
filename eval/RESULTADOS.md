@@ -609,3 +609,32 @@ Lo único que sí separa el 360 del cutback es la trayectoria: tiempo máximo ye
 mediana 0 s en 360 y roller frente a 0,9 s en cutback (lo que ya usa la regla del cutback). Entre
 360 y roller ninguna de las cinco señales probadas (cruces y anchura de hombros, tabla, flujo,
 trayectoria) separa. Conclusión: el 360 lo nombra el modelo aprendido; las reglas no.
+
+## Seguimiento: unir trozos del surfista (2026-11-30)
+
+En los 22 clips propios de Zarautz el surfista se seguía solo en parte de la ola: el 23 % de
+las maniobras anotadas (anotación de Claude, no experta) quedaba fuera del tramo seguido.
+Causas: (1) el margen para unir trozos era de 15 fotogramas (0,6 s a 25 fps, 0,25 s a 60 fps)
+y en un aéreo el surfista desaparece ~0,8 s; tras él reaparece de pie (altura ×1,64, límite
+1,6); (2) una persona pasando delante de la cámara contaba como corte de plano y la cadena
+no lo cruza.
+
+Cambios (`config/tracking.yaml`): hueco máximo en segundos (`max_gap_s` 1,0), distancia del
+hueco con tope (`gap_dist_cap` 2,0: con 5 cuerpos/s se unía a otro surfista lejano en
+MAH00010), tamaño más tolerante tras un hueco (`gap_max_size_ratio` 2,0) y un salto de color
+no es corte si la imagen vuelve (distancia < 0,35) en 1,5 s (`revert_s`, `revert_dist`).
+
+| | Antes | Ahora |
+|---|---|---|
+| Zarautz: maniobras encontradas (71) | 44 % | **52 %** |
+| Zarautz: familia correcta | 14 % | 14 % |
+| HF: clips con otro seguimiento | — | 149 de 1.062 (147 más largos) |
+| HF test: reglas (amplio) | 40,0 % | **42,4 %** (roller 42 → 47 %) |
+| HF val: reglas | 44,5 % | **46,4 %** |
+| HF test: pose | 89 % | **91 %** |
+| HF test: fusión | 92 % | 92 % |
+
+Modelos reentrenados con la caché nueva (`out/eval_hf_ola6`) pasan a ser los de por defecto.
+En Zarautz el problema que queda es el nombre: la mayoría de giros salen como "turn" (13 "a
+media pared", 6 "en el labio pero la trayectoria gira solo 16-45°"). Pendiente de la
+anotación del entrenador: en surf libre muchos giros no son maniobras (tipo "giro").

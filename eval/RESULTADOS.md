@@ -802,3 +802,24 @@ Re-entry (ir y volver): en la ventana anotada separa (inversiones en 71 % de re-
 18 % de top turns, AUC 0,77, n = 7), pero en el giro segmentado no: los re-entries muestran
 0,03-0,24 s hacia atrás y varios snaps 0,4-0,8 s. Implementada y **desactivada**
 (`re_entry.min_back_s: .inf`) hasta tener más re-entries anotados.
+
+## Modelos entrenados también con Zarautz (2026-11-30, dejando fuera un vídeo)
+
+`eval/entrenar_con_propios.py`: para cada uno de los 21 vídeos de origen, pose y cabeza de
+vídeo entrenadas con HF train + los clips propios de los otros vídeos (×5), época elegida en HF
+val, predicción de los clips del vídeo dejado fuera. 55 clips (roller 44, 360 7, cutback 2,
+take-off 2).
+
+| | Sin Zarautz | Con Zarautz (LOVO) | medio por clase (LOVO, IC 95 %) |
+|---|---|---|---|
+| siempre roller | 80 % | 80 % | 25 % |
+| reglas | 51 % | 51 % | 58 % (32-83) |
+| pose | 75 % | 73 % (62-84) | 65 % (48-90) |
+| vídeo | 38 % | **65 %** (53-78) | 59 % (41-85) |
+| fusión | 64 % | **73 %** (62-84) | 62 % (43-87) |
+
+El vídeo mejora mucho en rollers (25 → 66 %) y la fusión llega al 73 %, pero nada supera
+"siempre roller" (80 %) y el acierto medio por clase no sube (los cutbacks y take-offs propios
+son 2 cada uno; la pose no aprende nada de 44 clips propios frente a 741 públicos). Hacen falta
+más clips propios anotados, sobre todo de clases distintas de roller, para que el
+entrenamiento con datos propios sirva.

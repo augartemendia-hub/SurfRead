@@ -307,7 +307,10 @@ transfer}: the pose model falls from 91\% to 75\%, below always answering ``roll
 the video model to 38\%, calling a 360 or a take-off 24 of the 44 rollers. They were trained on
 professional broadcast footage; here the waves are smaller, the surfer is smaller in the frame and
 the surfing is free surfing. The rules, which use no training data, keep a balanced accuracy of
-58\%. Intervals are wide: two classes have two clips each.
+58\%. Intervals are wide: two classes have two clips each. Adding the own clips of the other
+videos to training (leave one video out, own clips repeated five times) lifts the video model to
+65\% and the fusion to 73\%, still below the majority baseline, and leaves the balanced accuracy
+unchanged: 55 own clips, 44 of them rollers, are too few to adapt the models.
 
 \begin{table}[t]
 \caption{Models trained on the public dataset, tested on own clips (55)}\label{tab:own}
@@ -322,6 +325,11 @@ Rules & 51\% & 38--64 & 58\% & 33--84 \\
 Pose & 75\% & 62--85 & 65\% & 49--91 \\
 Video & 38\% & 25--51 & 69\% & 44--83 \\
 Fusion & 64\% & 51--76 & 62\% & 45--87 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Also trained on the other own videos (leave one video out)}} \\
+Pose & 73\% & 62--84 & 65\% & 48--90 \\
+Video & 65\% & 53--78 & 59\% & 41--85 \\
+Fusion & 73\% & 62--84 & 62\% & 43--87 \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -12,3 +12,13 @@ Build (needs a LaTeX distribution, e.g. `brew install tectonic`):
     cd paper && tectonic main.tex
 
 Or upload the folder to Overleaf (choose the IEEE journal template or just upload these files).
+
+## Planned figures (own Zarautz / Video_3-4 footage, or open clips with attribution)
+
+1. Qualitative wave detection: 6-8 frames (big, small, aerial, whitewater) with face, foam,
+   crest and base drawn.
+2. Method comparison on the same frames: colour, CLIPSeg, learned segmenter, SurfRead.
+3. One ride end to end: trajectory on the face + manoeuvre timeline with key frames and the
+   rule's reason for each label.
+4. Failure cases: tiny surfer (trajectory only), diagonal drone wave (Aerial Surfing, CC BY 3.0,
+   Daniel Peckham), foam marked on the open face.

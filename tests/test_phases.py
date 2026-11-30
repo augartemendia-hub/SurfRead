@@ -149,7 +149,7 @@ def test_phases_on_synthetic_clip(sample_video: Path, tmp_path: Path, cfg: dict[
     assert main(["analyze", str(sample_video), "--out", str(out), "--detector", "blob"]) == 0
     data = json.loads((out / "phases.json").read_text())
     seqs = data["sequences"]
-    assert seqs[0]["maniobra"] in ("reentry", "snap") and len(seqs[0]["m4_items"]) == 2
+    assert seqs[0]["maniobra"] in ("reentry", "snap", "aereo") and len(seqs[0]["m4_items"]) == 2
     assert [p["nombre"] for p in seqs[0]["phases"]] == cfg["phases"][seqs[0]["maniobra"]]
     for s in seqs:
         keys = [p["keyframe"] for p in s["phases"]]

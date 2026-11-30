@@ -291,6 +291,9 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> 
             "lip_min": float(np.nanmin(lip[lo : hi + 1])) if np.isfinite(lip[lo : hi + 1]).any()
             else math.nan,
             "face_pos": float(pos[i]) if pos_raw is not None else math.nan,
+            "face_pos_min": float(np.nanmin(pos[lo : hi + 1]))
+            if pos_raw is not None and np.isfinite(pos[lo : hi + 1]).any()
+            else math.nan,
             "heading_in_deg": h_in,
             "heading_out_deg": h_out,
             "turn_angle_deg": angle,
@@ -380,7 +383,13 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
     lip_trusted = not np.isfinite(face) or face >= float(ae["min_face"])
     aerial_lip = float(ae["max_lip"])
     band = float(amb["aerial_lip_band"])
-    if m.kind == "top" and f["lip_min"] <= float(re["max_lip"]) and not lip_trusted:
+    above_face = np.isfinite(f.get("face_pos_min", math.nan)) and f["face_pos_min"] <= float(
+        ae.get("max_face_pos", -math.inf)
+    )
+    if (
+        m.kind == "top" and f["lip_min"] <= float(re["max_lip"]) and not lip_trusted
+        and not above_face
+    ):  # fmt: skip
         r.append(
             f"looks above the lip, but there is no unbroken wave face around the surfer "
             f"(face {_f(face)} < {ae['min_face']}): riding in whitewater, lip not reliable"
@@ -395,6 +404,19 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
     if m.kind == "top" and f["lip_min"] <= aerial_lip:
         m.label = "aerial"
         r.append(f"feet {_f(-f['lip_min'])} body heights above the lip (≥ {_f(-aerial_lip)})")
+        return m
+    # Small waves: the feet clear the crest by a fraction of the face (coach's Zarautz
+    # aerials -0.04..-0.28; snaps and top turns stay at or below it, >= 0.04).
+    fmin = f.get("face_pos_min", math.nan)
+    # In the air the ring around the surfer is sky and spray, not an unbroken face, so the
+    # face check would veto every aerial; with the crest and base tracked it is not needed.
+    if (
+        m.kind == "top" and np.isfinite(fmin)
+        and fmin <= float(ae.get("max_face_pos", -math.inf))
+    ):  # fmt: skip
+        m.label = "aerial"
+        thr = -float(ae["max_face_pos"])
+        r.append(f"feet {_f(-fmin)} of the face above the crest (≥ {_f(thr)})")
         return m
     if (
         m.kind == "top"
@@ -496,7 +518,11 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
     if not np.isfinite(fpos) and lip > float(tt["max_lip"]):
         r.append(f"up→down reversal {_f(lip)} below the lip (> {tt['max_lip']}): not near the lip")
         return _label_carve(m, cfg, "open face")
-    if np.isfinite(angle) and angle < float(tt["min_angle_deg"]):
+    # On the face-fraction path the up→down reversal high on the face already is the turn
+    # (the zig-zag saw the climb and the descent); the trajectory angle, flattened by the
+    # camera, is only required on the body-height path (``top_turn.angle_with_face``).
+    need_angle = not np.isfinite(fpos) or bool(tt.get("angle_with_face", True))
+    if need_angle and np.isfinite(angle) and angle < float(tt["min_angle_deg"]):
         r.append(f"near the lip ({_f(lip)}) but heading changes only {_f(angle, 0)}° "
                  f"(< {tt['min_angle_deg']}°)")  # fmt: skip
         return m

@@ -222,7 +222,7 @@ def test_run_maneuvers_on_fixture(sample_video: Path, tmp_path: Path, vcfg: dict
     queue = tmp_path / "queue.jsonl"
     res = run_maneuvers(info, tmp_path, load_config("rules"), vcfg, tr.main, wave, None, vlm, queue)
     labels = [it.rule.label for it in res.items]
-    assert labels[0] == labels[2] == "bottom_turn" and labels[1] in ("top_turn", "snap")
+    assert labels[0] == labels[2] == "bottom_turn" and labels[1] in ("top_turn", "snap", "aerial")
     assert len(labels) == 3
     assert [it.status for it in res.items] == ["accepted", "needs_review", "accepted"]
     assert all(3 <= n <= 5 for n in vlm.seen)
@@ -275,3 +275,20 @@ def test_label_turn_with_face_position(
     rules: dict[str, Any], kind: str, feats: dict[str, float], label: str
 ) -> None:
     assert label_turn(_turn(kind, **feats), rules).label == label
+
+
+def test_face_path_top_turn_needs_no_angle(rules: dict[str, Any]) -> None:
+    # High on the face and back down: a top turn even if pans flatten the trajectory angle.
+    m = _turn("top", lip_at_peak=0.5, lip_min=0.5, face_pos=0.15, turn_angle_deg=20.0)
+    assert label_turn(m, rules).label in {"top_turn", "snap"}
+    # Without the face fraction the angle is still required.
+    m = _turn("top", lip_at_peak=0.5, lip_min=0.5, turn_angle_deg=20.0)
+    assert label_turn(m, rules).label == "turn"
+
+
+def test_aerial_above_the_crest_on_a_small_wave(rules: dict[str, Any]) -> None:
+    # Feet a little above the tracked crest; no unbroken face around (sky and spray).
+    m = _turn("top", lip_at_peak=-0.3, lip_min=-0.3, face_pos=-0.15, face_pos_min=-0.15, face=0.0)
+    assert label_turn(m, rules).label == "aerial"
+    m = _turn("top", lip_at_peak=0.3, lip_min=0.3, face_pos=0.1, face_pos_min=0.1, face=0.0)
+    assert label_turn(m, rules).label != "aerial"

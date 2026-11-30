@@ -186,7 +186,7 @@ def test_traits_on_synthetic_clip(sample_video: Path, tmp_path: Path) -> None:
     # its "recepcion_compacta" landing before, when the segment was longer).
     first = data["sequences"][0]
     seq1 = {e["etiqueta"] for p in first["phases"] for e in p["etiquetas"]}
-    assert first["maniobra"] in {"snap", "reentry", "top_turn"} and seq1
+    assert first["maniobra"] in {"snap", "reentry", "top_turn", "aereo"} and seq1
 
 
 # ---------------------------------------------------------------- R3

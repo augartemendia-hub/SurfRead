@@ -702,3 +702,28 @@ Reproducido desde las cachés (mismas señales, reglas nuevas):
 Probado: oscilación 0,15 / 0,25 (familia 44 / 35 %); se deja 0,2 sin ajustar más a la
 anotación. Efecto colateral: en el clip sintético el giro de arriba es más corto y pasa de
 re-entry a snap; el rasgo "recepcion_compacta" de los consejos desaparece (test relajado).
+
+## Giros arriba y aéreos con la fracción de la pared (2026-11-30)
+
+Diagnóstico con la anotación del entrenador: de sus giros arriba mal clasificados, 16 no se
+segmentan (subida pequeña) y 11 salen "turn" porque la trayectoria gira < 50°. Sus aéreos
+quedan todos por encima de la cresta (-0,04 a -0,28 de la pared; snaps y top turns ≥ 0,04),
+pero la regla pedía 1 cuerpo por encima y además los vetaba por "no hay pared alrededor" (en
+el aire alrededor hay cielo y spray). Snap frente a top turn: la trayectoria no los separa
+(tasa de giro mediana 220 frente a 310 °/s, núcleo 0,68 frente a 0,73 s).
+
+Cambios: (1) por la vía de la fracción, el giro arriba no exige ángulo de trayectoria
+(`top_turn.angle_with_face: false`: el zig-zag ya vio subir y bajar); (2) aéreo si los pies
+pasan la cresta ≥ 0,03 de la pared (`aerial.max_face_pos: -0.03`; probado -0,1: peor), sin el
+veto de la pared alrededor.
+
+| | Fracción (antes) | + sin ángulo | + aéreo por fracción |
+|---|---|---|---|
+| Zarautz, entrenador: familia | 41 % | 49 % | **54 %** (aéreo 0 → 71 %) |
+| Zarautz: snap / top turn | 38 / 36 % | 62 / 55 % | 62 / 55 % |
+| Zarautz: "giro" | 22 % | 11 % | 11 % |
+| HF val | 44,5 % | 50,9 % | **55,5 %** (360 0 → 26 %) |
+| HF test | 47,1 % | 52,4 % | **56,7 %** (360 0 → 31 %) |
+
+En el clip sintético el giro de arriba (un tercio de pared sobre la cresta) pasa a aéreo; los
+tests del clip aceptan aéreo. Sigue sin resolver: snap frente a top turn.

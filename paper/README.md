@@ -1,8 +1,15 @@
-# Paper (IEEEtran draft; applied journal, see "Target")
+# Paper (Engineering Applications of Artificial Intelligence, Elsevier)
 
-- `main.tex`: manuscript, IEEEtran journal template v1.8b (CTAN, LPPL licence: `IEEEtran.cls`,
-  `IEEEtran.bst`). `plantilla_bare_jrnl.tex` is the untouched IEEE example, for reference.
-- `refs.bib`: references; entries marked "TODO verify" come from search results.
+Target (chosen 2026-11-30): *Engineering Applications of Artificial Intelligence* (Elsevier,
+JCR Q1, hybrid; publishing without open access is free, and open access is covered by the
+CRUE–Elsevier agreement 2025–2028 for eligible hybrid journals: check with the UNAV library).
+Alternative with the same template: *Expert Systems with Applications*. Framing: explainable,
+wave-aware system plus an honest benchmark; no accuracy claim over learned models (see the
+memory "paper scope": paper 2 with new data aims higher).
+
+- `main.tex`: manuscript, `elsarticle` class (CTAN, LPPL; tectonic fetches it), numbered
+  references (`elsarticle-num`), highlights and keywords in the front matter.
+- `refs.bib`: references, all checked against the publisher / DOI record (2026-11-30).
 - `figs/`: figures. Only own, consented or open (CC0 / CC BY) footage. Images of people are not
   committed (git-ignored); keep them local or in Overleaf.
 - `[TODO]` in red marks what needs the own dataset or a check.
@@ -11,7 +18,7 @@ Build (needs a LaTeX distribution, e.g. `brew install tectonic`):
 
     cd paper && tectonic main.tex
 
-Or upload the folder to Overleaf (choose the IEEE journal template or just upload these files).
+Or upload the folder to Overleaf (Elsevier article template, or just upload these files).
 
 ## Planned figures (own Zarautz / Video_3-4 footage, or open clips with attribution)
 
@@ -42,16 +49,15 @@ Goal: the minimum recording quality a coach needs.
         A03CDBD5-0919-4B95-8819-039269C151DC:8.4:aerial 2:0.7:bottom_turn
     uv run python eval/figuras.py recorrido MAH00012
 
-## Pending at the end (the 7 TODOs in main.tex)
+## Pending at the end (TODOs in main.tex)
 
-1. Author block: department, address, e-mail, co-authors (`\thanks`).
-2. Manuscript received date.
-3. Month of the running head (`\markboth`).
-4. Related work: check CVsports (CVPR) and MMSports (ACM MM) proceedings.
-5. Own dataset: second annotator on 10-15 clips (inter-annotator agreement) and wave IoU on
-   ~100 own frames.
-6. Sensitivity to resolution and frame rate (1080p/720p/480p, 30/15 fps).
-7. Acknowledgment: coach annotators and the surfers who consented to be filmed.
-Also: verify the references marked "TODO verify" in refs.bib; long URL of ref. [10].
+1. Author block: department, address, e-mail, co-authors (`\cortext`, `\affiliation`).
+2. Own dataset: second annotator (package ready: `data/segundo_anotador/para_el_entrenador.zip`;
+   score with `eval/acuerdo_anotadores.py`) and wave IoU on ~100 own frames.
+3. Acknowledgment: coach annotators and the surfers who consented to be filmed.
+
+Done 2026-11-30: CVsports 2023–2026 and MMSports checked (no surfing paper; river-surfing pose
+paper added), references verified, long URL fixed, journal chosen, resolution experiment
+(`eval/resolucion.py`).
     # explainable-AI figure (heat maps on own clips), then stack the three VideoMAE strips:
     uv run python eval/explicar_video.py --root data/propios_clips --cache out/propios_clips

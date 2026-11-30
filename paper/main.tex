@@ -1,36 +1,35 @@
-% SurfRead -- manuscript draft (IEEEtran journal layout; applied journal, target to be chosen).
-% Template: IEEEtran v1.8b (journal mode), from CTAN. Build: see paper/README.md.
+% SurfRead -- manuscript for Engineering Applications of Artificial Intelligence (Elsevier).
+% Template: elsarticle (CTAN, LPPL). Build: see paper/README.md. For a two-column preview of the
+% printed layout, use \documentclass[5p,twocolumn]{elsarticle}.
 % Figures use own or consented footage only (CLAUDE.md). Third-party data appear as numbers only.
 % [TODO] marks parts that need the own dataset or a check before submission.
-\documentclass[journal]{IEEEtran}
+\documentclass[preprint,12pt]{elsarticle}
 
 \usepackage[T1]{fontenc}
-\usepackage{cite}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{xcolor}
-\usepackage{url}
+\usepackage{xurl}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
 
 \definecolor{todored}{rgb}{0.8,0,0}
-\definecolor{TODORED}{rgb}{0.8,0,0} % IEEEtran upper-cases running heads
 \newcommand{\todo}[1]{\textcolor{todored}{[TODO: #1]}}
+
+\journal{Engineering Applications of Artificial Intelligence}
 
 \begin{document}
 
-\title{SurfRead: Wave-Aware Detection, Tracking and\\Manoeuvre Recognition in Surfing Video}
+\begin{frontmatter}
 
-\author{Axier~Ugartemendia%
-\thanks{A. Ugartemendia is with the Universidad de Navarra, Spain. \todo{department, address, e-mail; co-authors}}%
-\thanks{Manuscript received \todo{date}.}}
+\title{SurfRead: Wave-Aware, Explainable Manoeuvre Recognition in Surfing Video}
 
-\markboth{\todo{Target journal},~Vol.~XX, No.~X, \todo{month}~2027}%
-{Ugartemendia: SurfRead: Wave-Aware Manoeuvre Recognition in Surfing Video}
-
-\maketitle
+\author[unav]{Axier Ugartemendia\corref{cor1}}
+\cortext[cor1]{Corresponding author. \todo{department, address, e-mail; co-authors}}
+\affiliation[unav]{organization={Universidad de Navarra},
+            country={Spain}}
 
 \begin{abstract}
 Surfing manoeuvres are defined relative to the wave, yet video action recognisers ignore it and
@@ -50,13 +49,24 @@ checks) shows the learned models rely less on the surfer on recreational footage
 SurfRead-guided crop recovers part of the gap. Turn kinematics agree with coaching.
 \end{abstract}
 
-\begin{IEEEkeywords}
-Sports video analysis, surfing, action recognition, wave segmentation, explainable rules,
-pseudo-labelling.
-\end{IEEEkeywords}
+\begin{highlights}
+\item The surfed wave is segmented without manual labels (IoU 0.79 vs.\ 0.72 for SegFormer).
+\item Coach-derived rules use the wave and explain every manoeuvre label.
+\item Learned models tie on broadcast surfing but fail on recreational footage.
+\item Temporal detection, paired tests and leave-one-video-out tuning give honest numbers.
+\item Sanity-checked explainable AI shows where models stop looking at the surfer.
+\end{highlights}
+
+\begin{keyword}
+Sports video analysis \sep surfing \sep action recognition \sep wave segmentation \sep
+explainable artificial intelligence \sep pseudo-labelling
+\end{keyword}
+
+\end{frontmatter}
+
 
 \section{Introduction}
-\IEEEPARstart{S}{urfing} manoeuvres are defined relative to the wave: a bottom turn happens at
+Surfing manoeuvres are defined relative to the wave: a bottom turn happens at
 the base of the wave, a top turn near its crest, and a cutback turns back towards the breaking
 section. A generic action classifier does not know where the wave is, so it cannot explain its
 decision in the terms a coach uses. Surfing is also a hard scene for computer vision: the wave
@@ -120,13 +130,16 @@ we adopt its evaluation protocol for the rules (Section~\ref{sec:data}).
 skeleton clips of competition surfing with frame-wise phase labels (12 phases), without video or
 wave; a student project compares a frozen V-JEPA~2 encoder with fine-tuned
 VideoMAE~\cite{ufrn2026surf}. Commercial surf-park systems claim manoeuvre recognition and
-scoring~\cite{flowstate2025}, but publish neither models, data nor evaluations.
-\todo{Check CVsports (CVPR) and MMSports (ACM MM) proceedings.}
+scoring~\cite{flowstate2025}, but publish neither models, data nor evaluations. Human pose
+estimation has been evaluated on river surfing as a function of the camera viewing
+angle~\cite{zollner2025river}. We found no surfing paper in the CVsports (CVPR 2023--2026)
+or MMSports (ACM MM) workshops.
 
 \section{Method}\label{sec:method}
 
 \begin{figure*}[t]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
   box/.style={draw, rounded corners=2pt, align=left, font=\small, text width=3.7cm,
               minimum height=1.9cm, inner sep=5pt, anchor=north},
@@ -137,7 +150,7 @@ scoring~\cite{flowstate2025}, but publish neither models, data nor evaluations.
 \node[box, right=0.45cm of w] (t) {\textbf{3 Trajectory}\\height on the face\\up/down turning points\\heading, whitewater};
 \node[box, right=0.45cm of t] (m) {\textbf{4 Manoeuvre}\\explainable rules\\pose + video models\\fusion};
 \draw[arr] (s) -- (w); \draw[arr] (w) -- (t); \draw[arr] (t) -- (m);
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{SurfRead pipeline. The surfed wave (highlighted) gives stages 3 and 4 the reference a
 generic classifier lacks. All thresholds live in configuration files; no language model is called.}
 \label{fig:pipeline}
@@ -357,7 +370,7 @@ component that says why.
 \textbf{Comparison with known methods.} Table~\ref{tab:base} compares SurfRead with the public
 models of the dataset authors, VideoMAE~\cite{tong2022videomae} and
 TimeSformer~\cite{bertasius2021timesformer} fine-tuned end to end on this dataset
-(\texttt{2nzi/videomae-surf-analytics}, \texttt{2nzi/timesformer-surf-analytics}; their card
+(\url{2nzi/videomae-surf-analytics}, \url{2nzi/timesformer-surf-analytics}; their card
 reports 85.3\% on the 211-clip test split; with the frame sampling of the standard fine-tuning
 recipe, a centred window of $4n$ frames sub-sampled to $n$ and resized to $224^2$, we obtain
 90--91\%; sampling over the whole clip with a centre crop gives 77--78\%), and with
@@ -710,7 +723,7 @@ such as the board's slide, that monocular video does not yet resolve.
 \section*{Acknowledgment}
 \todo{Coach annotators; surfers who consented to be filmed.}
 
-\bibliographystyle{IEEEtran}
+\bibliographystyle{elsarticle-num}
 \bibliography{refs}
 
 \end{document}

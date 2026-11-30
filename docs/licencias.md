@@ -26,6 +26,8 @@ comercial, que lo confirme alguien de la universidad o un abogado.
 | DINOv2 small | base del segmentador de ola | Apache-2.0 | Ninguno. |
 | Depth Anything V2 Small | profundidad para la cresta | Apache-2.0 | Ninguno (los modelos Base y Large son no comerciales: no usarlos). |
 | CLIPSeg rd64 | ola sin surfista visible | Apache-2.0 | Ninguno. |
+| SegFormer-B0 (`nvidia/mit-b0`) | solo comparación del artículo (`eval/entrenar_segformer.py`) | NVIDIA Source Code License (**no comercial**) | No forma parte de SurfRead; sus pesos ajustados no se publican. |
+| VideoMAE / TimeSformer de `2nzi` | solo comparación del artículo | CC BY-NC | Igual: solo evaluación. |
 | PyTorch, transformers, OpenCV, numpy, onnxruntime, Jinja2, jsonschema | infraestructura | BSD / Apache-2.0 / MIT | Ninguno. |
 | matplotlib | gráficas | licencia PSF de matplotlib (permisiva) | Ninguno. |
 | API de Anthropic | consejos (fuera del artículo) | condiciones del servicio | No forma parte del pipeline de detección. |

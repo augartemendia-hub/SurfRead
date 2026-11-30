@@ -45,11 +45,12 @@ coach criteria (a snap stalls; an aerial clears the crest), raise rule accuracy 
 four-class dataset from 19\% to 60\% while every decision is explained; learned models, ours
 and public end-to-end video transformers, reach 90--92\%. On 21 own recreational videos
 annotated by a coach (110 manoeuvres), all learned models drop below a majority baseline, the
-rules recover 55\% of manoeuvre families (63\% with thresholds tuned leaving each video out),
+rules detect them with an F1 of 66\% at temporal IoU 0.3 (54\% with the label family; 57\%
+with thresholds tuned leaving each video out),
 and turn kinematics agree with coaching: bottom turns gain speed, snaps lose it. Explainable-AI
 methods (exact SHAP, permutation, SmoothGrad, occlusion, attention) show that the learned models
-rely less on the surfer on recreational footage; a SurfRead-guided crop on small surfers lifts
-a public VideoMAE's balanced accuracy there from 68\% to 88\%.
+rely less on the surfer on recreational footage; a SurfRead-guided crop on small surfers, chosen
+leaving each video out, lifts a public VideoMAE's balanced accuracy there from 68\% to 81\%.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -83,7 +84,8 @@ end-to-end video models reproduced, an ablation of the wave signals in a learned
 coach-annotated set of own recreational footage that exposes a large domain gap.
 \item Explainable-AI analysis of the learned models (exact group SHAP, permutation, SmoothGrad,
 occlusion, attention rollout) with a measure of how much each looks at the surfer, and a
-SurfRead-guided crop that follows from it (balanced accuracy 68\% $\rightarrow$ 88\% on own clips).
+SurfRead-guided crop that follows from it (balanced accuracy 68\% $\rightarrow$ 81\% on own clips,
+configuration chosen leaving each video out).
 \item Turn kinematics from monocular video (speed, radius, centripetal acceleration) that agree
 with coaching, and measured negative results (snap vs.\ top turn turn by turn; the 360 spin).
 \end{enumerate}
@@ -106,6 +108,12 @@ methods assume a fixed shore camera and do not segment the specific wave being r
 \textbf{Fine-grained sports actions.} FineGym~\cite{shao2020finegym} and
 Diving48~\cite{li2018diving48} benchmark fine-grained actions, where skeleton models perform
 well. Their background is static; in surfing the context (the wave) defines the action.
+
+\textbf{Temporal action detection.} Finding actions in untrimmed video is evaluated by matching
+predicted and annotated segments at temporal-IoU thresholds (ActivityNet~\cite{heilbron2015activitynet});
+current detectors such as ActionFormer~\cite{zhang2022actionformer} learn segment boundaries and
+scores end to end from large annotated sets. With 110 annotated manoeuvres we cannot train one;
+we adopt its evaluation protocol for the rules (Section~\ref{sec:data}).
 
 \textbf{Surf skeletons and commercial systems.} SSD~\cite{qiu2025ssd} provides 3{,}200 2D
 skeleton clips of competition surfing with frame-wise phase labels (12 phases), without video or
@@ -229,15 +237,25 @@ frames whose crest moves more than half a body height from the previous frame; l
 mean distance between predicted and annotated crest/base at the surfer, in body heights.
 \emph{Manoeuvres}: on the public dataset, broad accuracy (a roller counts as re-entry, top turn
 or snap; a 360 as 360 or aerial) and balanced accuracy (mean per-class recall); on own rides, a
-coach manoeuvre is found when a SurfRead segment overlaps it ($\pm$0.3~s), with the exact label
-or within its family (bottom; top: top turn, snap, re-entry; cutback; aerial; take-off).
+we follow temporal action detection: SurfRead segments and coach segments are matched one to one
+(highest temporal IoU first) and a match needs tIoU $\geq \tau$, $\tau \in \{0.1, 0.3, 0.5\}$;
+we report precision, recall and F1 at three levels: any manoeuvre (timing only), the label family
+(bottom; top: top turn, snap, re-entry; cutback; aerial; take-off) and the exact label. The rules
+output no confidence, so mAP, which ranks detections, reduces to precision $\times$ recall and is
+not reported. Paired comparisons of two methods on the same clips use exact McNemar
+tests~\cite{dietterich1998tests} with Holm's correction over the planned comparisons.
 Intervals are 95\% bootstrap intervals resampling clips (public) or whole videos (own clips,
 whose clips are not independent).
 
 \textbf{Protocol.} Learned models are trained on the public train split, the epoch is chosen
 on public val, and the public test is reported. Rule thresholds were developed on public
-train/val and on the coach's annotation; to bound the optimism of the latter, we also tune
-the rule thresholds leaving each own video out (Section~\ref{sec:experiments}).
+train/val and on the coach's annotation, and the public test was scored repeatedly during
+development, so its rule accuracy is a development estimate rather than a single blind run; to
+bound the optimism on own footage, we also tune the rule thresholds leaving each own video out
+(Section~\ref{sec:experiments}). The broad criterion accepts an aerial for the public 360 class
+because a 360 is often done in the air (\emph{air 360}; the coach labels one own aerial so) and
+the own aerials are mapped to that class; the rules do not measure
+the rotation (Section~\ref{sec:experiments}), so an aerial is the most they can say.
 
 \begin{table}[t]
 \caption{Data used in this work}\label{tab:data}
@@ -354,7 +372,7 @@ Method & Acc. & Bal. & Acc. & Bal. \\
 Always ``roller'' & 49\% & 25\% & 80\% & 25\% \\
 VideoMAE, public fine-tuned & 90\% & 88\% & 45\% & 68\% \\
 TimeSformer, public fine-tuned & 91\% & 91\% & 62\% & 73\% \\
-VideoMAE + SurfRead surfer crop & 89\% & 86\% & 60\% & \textbf{88\%} \\
+VideoMAE + SurfRead surfer crop$^\dagger$ & 89\% & 86\% & 49\% & \textbf{81\%} \\
 ST-GCN (skeleton only) & 82\% & 84\% & 56\% & 74\% \\
 \midrule
 SurfRead rules & 60\% & 52\% & 51\% & 58\% \\
@@ -362,6 +380,8 @@ SurfRead pose (skeleton + wave) & 91\% & 91\% & 75\% & 65\% \\
 SurfRead video (frozen VideoMAE) & 82\% & 85\% & 38\% & 69\% \\
 SurfRead fusion & \textbf{92\%} & \textbf{93\%} & 64\% & 62\% \\
 \bottomrule
+\multicolumn{5}{@{}p{8.4cm}@{}}{$^\dagger$Own clips: crop configuration chosen leaving each video
+out; public test: $R=6$, $S=0.15$.}
 \end{tabular}
 \end{table}
 
@@ -444,10 +464,14 @@ correct predictions depend on the surfer (lift 2.4) and its errors do not (0.1).
 less on the surfer on own clips than on the public test (occlusion: VideoMAE 1.4 vs.\ 2.3,
 TimeSformer 1.8 vs.\ 3.9), and the methods agree only partly (Spearman 0.04--0.86 between
 methods, clip by clip). This motivated a SurfRead-guided crop: when the surfer is small
-(box below 15\% of the frame height), VideoMAE sees a square of 6 box sizes around the surfer.
-On own clips its balanced accuracy rises from 68\% to 88\%, the best of all methods, while the
-public test barely moves (90\% $\rightarrow$ 89\%); TimeSformer does not benefit (62\% $\rightarrow$
-42\% on own clips).
+(median box below a share $S$ of the frame height), the model sees a square of $R$ box sizes
+around the surfer. Choosing $R$ and $S$ on the own clips themselves would be optimistic
+(balanced accuracy 68\% $\rightarrow$ 88\% for $R=6$, $S=0.15$), so each own video is scored
+with the configuration that is best on the other 20 (13 configurations: none, or
+$R \in \{3,6,9\}$ $\times$ $S \in \{0.1, 0.15, 0.25, 1\}$). Chosen this way, VideoMAE's
+balanced accuracy on own clips rises from 68\% to 81\% (accuracy 45\% $\rightarrow$ 49\%;
+$S = 0.15$ is chosen for every video), while the public test barely moves (90\% $\rightarrow$
+89\% with $R=6$, $S=0.15$). TimeSformer does not benefit: ``no crop'' is chosen for every video.
 
 \begin{table}[t]
 \caption{Heat-map lift on the surfer (median; 1 = chance)}\label{tab:xai}
@@ -535,6 +559,19 @@ videos to training (leave one video out, own clips repeated five times) lifts th
 65\% and the fusion to 73\%, still below the majority baseline, and leaves the balanced accuracy
 unchanged: 55 own clips, 44 of them rollers, are too few to adapt the models.
 
+\textbf{Which differences are significant?} Overlapping intervals are not a test, so the planned
+comparisons were tested pairwise (exact McNemar, Holm-corrected; ``only A / only B'' = clips only
+one method gets right). On the public test our pose model beats ST-GCN and our frozen-feature
+video model (25/7, $p_\text{Holm}=0.013$ each) and the rules (71/6, $p<10^{-13}$), but it is
+\emph{not} distinguishable from the public VideoMAE (20/17, $p=1$), nor is the fusion (20/14,
+$p=1$) or the fusion from the pose model alone (6/3): on broadcast footage we match the state of
+the art, we do not beat it. On the 55 own clips only two differences survive: the pose model is
+more accurate than the rules (16/3, $p=0.031$; the rules' advantage is in balanced accuracy and
+in the explanation), and training on the other own videos helps the video model (18/3,
+$p=0.012$). The SurfRead-guided crop changes the accuracy of VideoMAE by only 6/4 clips: its gain
+is on the small classes (balanced accuracy), which this test, on accuracy, does not see. Own clips
+of the same video are not independent, so these $p$-values are, if anything, optimistic.
+
 \begin{table}[t]
 \caption{Own clips (55, 21 videos); 95\% intervals resample videos}\label{tab:own}
 \centering\scriptsize
@@ -560,13 +597,39 @@ Fusion & 73\% & 25--87 & 62\% & 37--64 \\
 \end{table}
 
 
-\textbf{Rules against the coach, whole rides.} On the 21 own videos (110 manoeuvres), SurfRead
-finds 76\% of the coach's manoeuvres; the label is exact for 45\% and right within its family
-for 55\% (bottom turns 56\%, snaps 62\%, top turns 64\%, aerials 71\%). Because several
-thresholds were developed while looking at this annotation, we tuned four of them again leaving
-each video out (grid of 81 combinations, best exact accuracy on the other 20 videos): the
-held-out videos score 53\% exact and 63\% family, so the reported values are not optimistic.
-Plain linking turns of free surfing (``giro'', 9) are mostly read as top turns (11\% right).
+\textbf{Rules against the coach, whole rides.} On the 21 own videos the coach marked 110
+manoeuvres and SurfRead outputs 93 segments. Table~\ref{tab:det} scores them as temporal
+detection. The timing is mostly right (F1 66\% at tIoU 0.3), and the label carries real
+information: with the same segments all labelled ``bottom turn'', the coach's most frequent
+manoeuvre, the family F1 falls from 54\% to 29\%. At tIoU 0.5 every score drops by about 15
+points: the coach marks the turn itself, SurfRead the whole swing between two turning points.
+Because several thresholds were developed while looking at this annotation, we tuned four of
+them again leaving each video out (grid of 81 combinations, best exact F1 at tIoU 0.3 on the
+other 20 videos): the held-out videos score as well or slightly better (family F1 57\%, exact
+49\%), so the reported values are not optimistic. Plain linking turns of free surfing
+(``giro'', 9) are mostly read as top turns.
+
+\begin{table}[t]
+\caption{Temporal detection on 21 own rides (110 coach manoeuvres): precision / recall / F1 (\%), 95\% CI of F1 resampling videos}\label{tab:det}
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Method & Level & tIoU 0.1 & tIoU 0.3 & tIoU 0.5 \\
+\midrule
+Rules & any & 78/66/\textbf{72} & 72/61/\textbf{66} [51--78] & 55/46/\textbf{50} \\
+ & family & 62/53/\textbf{57} & 59/50/\textbf{54} [39--67] & 43/36/\textbf{39} \\
+ & exact & 54/45/\textbf{49} & 51/43/\textbf{46} [32--58] & 37/31/\textbf{33} \\
+\midrule
+Same segments, & family & 37/31/33 & 31/26/29 [20--36] & 20/17/19 \\
+\quad all ``bottom turn'' & exact & 37/31/33 & 31/26/29 & 20/17/19 \\
+\midrule
+Rules, thresholds & any & 77/72/74 & 69/65/67 [53--78] & 51/48/50 \\
+\quad tuned leaving & family & 63/59/61 & 59/55/57 [43--68] & 45/42/43 \\
+\quad each video out & exact & 54/51/53 & 50/47/49 [37--59] & 37/35/36 \\
+\bottomrule
+\end{tabular}
+\end{table}
 \todo{Second annotator; wave IoU on $\sim$100 own frames.}
 
 \subsection{Sensitivity to resolution and frame rate}

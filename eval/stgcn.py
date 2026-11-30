@@ -9,12 +9,13 @@ the hip and scaled by the torso length (x, y, confidence), resampled to 32 steps
 signals: it sees only the body, which is what a generic skeleton model sees. Trained on the
 public train split (class-balanced loss, time-crop and mirror augmentation), epoch chosen on
 public val; scored on public test and on the own clips with the baselines and 95 % intervals of
-``evaluar_modelos.py``. No API calls.
+``evaluar_modelos.py``; per-clip predictions in ``<cache>/stgcn_test.csv``. No API calls.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import sys
 from pathlib import Path
 from typing import Any
@@ -148,7 +149,13 @@ def train_stgcn(tr: list[tuple[FloatArray, int]], va: list[tuple[FloatArray, int
 
 
 def score(name: str, items: list[SplitClip], preds: list[str | None], cfg: dict[str, Any],
-          classes: list[str]) -> None:  # fmt: skip
+          classes: list[str], out_csv: Path | None = None) -> None:  # fmt: skip
+    if out_csv is not None:
+        with out_csv.open("w", newline="", encoding="utf-8") as fh:
+            wr = csv.writer(fh)
+            wr.writerow(["clip", "clase", "stgcn"])
+            for it, p in zip(items, preds, strict=True):
+                wr.writerow([it.result.clip, it.result.clase, p or ""])
     labels = np.array([it.result.clase for it in items])
     present = sorted(set(labels))
     hits = np.array([p is not None and is_correct(it.result.clase, p, cfg)
@@ -189,11 +196,20 @@ def main(argv: list[str] | None = None) -> int:
             out.append(str(mcfg["label_map"][classes[p]]))
         return out
 
-    score("HF test", split["test"], predict(sk["test"]), cfg, classes)
+    score(
+        "HF test", split["test"], predict(sk["test"]), cfg, classes, cfg["out"] / "stgcn_test.csv"
+    )
     own_cfg = {**cfg, "root": resolve_repo_path("data/propios_clips"),
                "out": resolve_repo_path(str(args.own))}  # fmt: skip
     own = load_split_clips("test", own_cfg, classes)
-    score("own", own, predict([skeleton(it) for it in own]), cfg, classes)
+    score(
+        "own",
+        own,
+        predict([skeleton(it) for it in own]),
+        cfg,
+        classes,
+        own_cfg["out"] / "stgcn_test.csv",
+    )
     return 0
 
 

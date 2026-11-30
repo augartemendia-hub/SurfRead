@@ -937,3 +937,73 @@ En Zarautz dependen menos del surfista que en el público (oclusión 1,4 frente 
 3,9). Acuerdo entre métodos, clip a clip: Spearman 0,04-0,86. Límite: el lift usa la caja del
 seguidor; en algún clip está en otra persona. En el artículo: sección "What do the models look
 at?", tablas VII y VIII, figura 4.
+
+## Revisión Q1 (2026-11-30): métricas y pruebas que pediría un revisor
+
+### A · Detección temporal estándar en las olas completas (`eval/deteccion_temporal.py`)
+
+La medida anterior ("encontrada" si cualquier segmento se solapa ±0,3 s) es blanda. Ahora, como en
+detección temporal de acciones: emparejamiento uno a uno (mayor tIoU primero), acierto si tIoU ≥ τ;
+segmentos sobrantes = falsos positivos, maniobras sin pareja = falsos negativos. Las reglas no dan
+puntuación de confianza, así que en lugar de mAP se da precisión / recall / F1 (con puntuación
+constante, AP = P × R). IC 95 % remuestreando vídeos. 21 vídeos, 110 maniobras del entrenador,
+93 segmentos de SurfRead.
+
+| | nivel | tIoU 0,1 P / R / F1 | tIoU 0,3 | tIoU 0,5 |
+|---|---|---|---|---|
+| Reglas | segmento | 78 / 66 / **72** [57-83] | 72 / 61 / **66** [51-78] | 55 / 46 / **50** [36-62] |
+| Reglas | familia | 62 / 53 / **57** [41-70] | 59 / 50 / **54** [39-67] | 43 / 36 / **39** [26-50] |
+| Reglas | exacta | 54 / 45 / **49** [34-62] | 51 / 43 / **46** [32-58] | 37 / 31 / **33** [22-43] |
+| Mismos segmentos, todo «bottom_turn» | familia/exacta | 37 / 31 / 33 | 31 / 26 / 29 | 20 / 17 / 19 |
+| Reglas, umbrales dejando un vídeo fuera | segmento | 77 / 72 / 74 | 69 / 65 / 67 | 51 / 48 / 50 |
+| | familia | 63 / 59 / 61 | 59 / 55 / **57** [43-68] | 45 / 42 / 43 |
+| | exacta | 54 / 51 / 53 | 50 / 47 / **49** [37-59] | 37 / 35 / 36 |
+
+Lectura: el momento de la maniobra se encuentra bien (F1 66 % a tIoU 0,3); la etiqueta añade
+información real (familia 54 % frente a 29 % de la referencia ciega); a tIoU 0,5 todo baja porque
+los segmentos de SurfRead y los del entrenador tienen fronteras distintas (los del entrenador son
+cortos). Ajustar dejando un vídeo fuera no empeora: los números no son optimistas.
+
+### C · El recorte guiado, elegido de forma honesta (`eval/recorte_lovo.py`)
+
+R × la caja ∈ {3, 6, 9}, aplicado si el surfista mide < S del alto, S ∈ {0,1; 0,15; 0,25; 1}, o sin
+recorte: 13 configuraciones. Para cada vídeo propio se elige con los otros 20.
+
+| | sin recorte | R6 S0,15 (elegido mirando todo) | mejor en todo (optimista) | **dejando un vídeo fuera** |
+|---|---|---|---|---|
+| VideoMAE | 45 % (68) | 60 % (88) | 62 % (85), R9 S0,15 | **49 % (81)** |
+| TimeSformer | 62 % (73) | 42 % (67) | 62 % (73), sin recorte | **62 % (73)** |
+
+El recorte ayuda a VideoMAE también de forma honesta (equilibrado 68 → 81 %), pero menos de lo que
+decía el artículo (88 %). Se elige casi siempre S 0,15 (R9 ×16, R6 ×4). A TimeSformer no le ayuda.
+
+### B · Pruebas emparejadas de McNemar (`eval/mcnemar.py`)
+
+McNemar exacto sobre los clips donde solo acierta uno de los dos métodos; Holm sobre las
+comparaciones planeadas de cada conjunto. (ST-GCN reentrenado para guardar predicciones por clip:
+mismos números, 82 % / 56 %.) * = p de Holm < 0,05.
+
+| Público (211) | acierto A / B | solo A / solo B | p (Holm) |
+|---|---|---|---|
+| fusión vs pose | 92 / 91 % | 6 / 3 | 1 |
+| pose vs vídeo (nuestro) | 91 / 82 % | 25 / 7 | **0,013 *** |
+| pose vs VideoMAE público | 91 / 90 % | 20 / 17 | 1 |
+| fusión vs VideoMAE público | 92 / 90 % | 20 / 14 | 1 |
+| pose vs ST-GCN | 91 / 82 % | 25 / 7 | **0,013 *** |
+| pose vs reglas | 91 / 60 % | 71 / 6 | **< 10⁻¹³ *** |
+| VideoMAE vs TimeSformer públicos | 90 / 91 % | 11 / 15 | 1 |
+
+| Zarautz (55) | acierto A / B | solo A / solo B | p (Holm) |
+|---|---|---|---|
+| reglas vs pose | 51 / 75 % | 3 / 16 | **0,031 *** |
+| reglas vs VideoMAE público | 51 / 45 % | 11 / 8 | 1 |
+| VideoMAE + recorte (dejando un vídeo fuera) vs sin recorte | 49 / 45 % | 6 / 4 | 1 |
+| fusión LOVO vs fusión | 73 / 64 % | 6 / 1 | 0,63 |
+| vídeo LOVO vs vídeo | 65 / 38 % | 18 / 3 | **0,012 *** |
+| pose vs ST-GCN | 75 / 56 % | 15 / 5 | 0,25 |
+
+Lectura: en el público, nuestros modelos aprendidos empatan con los públicos (no se puede decir
+que sean mejores) y superan a ST-GCN; en Zarautz casi nada es significativo con 55 clips, salvo
+pose > reglas en acierto y la mejora del vídeo al entrenar con los otros vídeos propios. La
+mejora del recorte es de acierto medio por clase (clases pequeñas), no de acierto. Los clips de un
+mismo vídeo no son independientes: en Zarautz los p son algo optimistas.

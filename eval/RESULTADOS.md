@@ -727,3 +727,22 @@ veto de la pared alrededor.
 
 En el clip sintético el giro de arriba (un tercio de pared sobre la cresta) pasa a aéreo; los
 tests del clip aceptan aéreo. Sigue sin resolver: snap frente a top turn.
+
+## Cinemática de los giros (2026-11-30)
+
+Trayectoria compensada (σ = 3 fotogramas), escala con la altura del surfista (1,6 m
+supuestos): velocidad, aceleración centrípeta |ẋÿ − ẏẍ| / v, radio v²/a y velocidad de salida
+/ entrada (0,4 s antes y después). Anotación del entrenador, Zarautz, medianas:
+
+| Maniobra | n | v entrada | v salida | salida/entrada | pico (g) | radio mín. |
+|---|---|---|---|---|---|---|
+| bottom turn | 41 | 3,9 m/s | 4,9 | **1,21** | 0,6 | 4,1 m |
+| top turn | 11 | 6,3 | 4,5 | 0,68 | 0,8 | 1,6 m |
+| snap | 23 | 4,8 | 1,6 | **0,39** | 0,6 | 0,8 m |
+| re-entry | 5 | 6,2 | 3,5 | 0,49 | 0,7 | 0,5 m |
+| aéreo | 7 | 6,4 | 2,3 | 0,38 | **1,1** | 0,9 m |
+
+Coherente con el entrenamiento: el bottom turn gana velocidad, el snap frena (la cola
+derrapa). Snap frente a top turn, solo orilla (20 / 5): pérdida de velocidad AUC 0,60; radio y
+aceleración no separan. Planar, picos aplanados por el suavizado (giros reales 1-3 g), escala
+según lo agachado que vaya el surfista. En el artículo: sección "Turn kinematics", tabla IV.

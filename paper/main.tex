@@ -149,10 +149,19 @@ diagonal-wave mode (drone views) uses the segmenter's shape when $\geq 20\%$ of 
 least 1~s, is tilted by more than $12^\circ$.
 
 \subsection{Trajectory on the wave}
-Camera motion is compensated and the surfer's height on the face is expressed as the distance
-below the crest, in body heights. Up/down turning points are found with a zig-zag filter
-(minimum swing 0.8 body heights). We also measure the heading relative to the wave, contact with
-whitewater and height relative to the lip.
+Camera motion is compensated and the surfer's height on the face is expressed as a fraction of
+the face, $p = (y_\text{feet} - y_\text{crest}) / (y_\text{base} - y_\text{crest})$ (0 at the
+crest, 1 at the base), as a coach says ``low'' or ``high'' whatever the wave size. Up/down
+turning points are found with a zig-zag filter on $p$ (minimum swing 0.2 of the face); when the
+face height is unknown, the distance below the crest in body heights is used instead (minimum
+swing 0.8). We also measure the heading relative to the wave, contact with whitewater and height
+relative to the crest.
+
+\textbf{Turn kinematics.} From the compensated trajectory, smoothed with a Gaussian
+($\sigma$ = 3 frames) and scaled to metres with the surfer's standing height (1.6~m assumed), we
+estimate the speed $v$, the centripetal acceleration
+$a_\perp = |\dot{x}\ddot{y} - \dot{y}\ddot{x}| / v$, the turn radius $r = v^2 / a_\perp$ and the
+ratio of exit to entry speed (0.4~s before and after the turn).
 
 \subsection{Manoeuvres}
 \textbf{Rules.} Each turn is labelled from measurable criteria: where on the face it happens, its
@@ -235,9 +244,9 @@ Wave used & Rules & Pose & Video & Fusion \\
 Colour wave & 19\% & 86\% & 82\% & 91\% \\
 SurfRead wave & 34\% & 89\% & 82\% & 92\% \\
 \quad + top turn $\geq 50^\circ$ & 40\% & -- & -- & -- \\
-\quad + tracklet stitching in seconds & 42\% & \textbf{91\%} & 82\% & \textbf{92\%} \\
-\quad + height as a fraction of the face & 47\% & -- & -- & -- \\
-\quad + no angle on the face path, aerial above the crest & \textbf{57\%} & -- & -- & -- \\
+\quad + stitching (s) & 42\% & \textbf{91\%} & 82\% & \textbf{92\%} \\
+\quad + face fraction & 47\% & -- & -- & -- \\
+\quad + no angle, aerial $>$ crest & \textbf{57\%} & -- & -- & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -246,6 +255,37 @@ A better wave improves the rules and the pose model, which use the surfer's posi
 video model does not use it. Rules are less accurate than learned models but are the only
 component that says why. \todo{Per-class results; comparison with the public VideoMAE model of
 the dataset authors; own-dataset results per class.}
+
+\subsection{Turn kinematics}
+Table~\ref{tab:kin} reports the kinematics of the coach-annotated manoeuvres on the own
+Zarautz clips. The values agree with how coaches describe the turns: the bottom turn
+\emph{gains} speed (exit/entry 1.21) on a wide radius ($\approx$4~m), the snap loses most of its
+speed (0.39) on a short radius ($\approx$0.8~m), as expected when the tail slides out, the top
+turn keeps more speed (0.68), and the aerial shows the largest acceleration. Speeds of
+4--6~m/s are plausible for these waves.
+
+\begin{table}[t]
+\caption{Turn kinematics on the own clips (coach annotation, medians)}\label{tab:kin}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Manoeuvre & $n$ & $v_\text{in}$ (m/s) & $v_\text{out}$ (m/s) & $v_\text{out}/v_\text{in}$ & peak $a_\perp$ (g) & min.\ $r$ (m) \\
+\midrule
+Bottom turn & 41 & 3.9 & 4.9 & \textbf{1.21} & 0.6 & 4.1 \\
+Top turn & 11 & 6.3 & 4.5 & 0.68 & 0.8 & 1.6 \\
+Snap & 23 & 4.8 & 1.6 & \textbf{0.39} & 0.6 & 0.8 \\
+Re-entry & 5 & 6.2 & 3.5 & 0.49 & 0.7 & 0.5 \\
+Aerial & 7 & 6.4 & 2.3 & 0.38 & \textbf{1.1} & 0.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These measures do not yet separate a snap from a top turn turn by turn: on shore clips (20 snaps,
+5 top turns) the speed loss gives an AUC of 0.60 and the radius and acceleration do not separate
+them. The estimates are planar (motion towards the camera is not seen), the smoothing flattens
+peaks (real turns reach 1--3~g; ours read 0.6--1.1~g), and the scale depends on how much the
+surfer crouches. \todo{More annotated top turns; combine with board slip (SAM~2).}
 
 \subsection{Limits: the 360 spin}
 We tested five cues on train+val; none separates the 360 from both the re-entry and the
@@ -267,13 +307,15 @@ with the 1080p/30 run. First data point: 4K/60 and 1080p/30 give the same result
 \section{Limitations and Discussion}
 Five of the seven wave clips and all manoeuvre numbers above come from third-party footage, with
 a single annotator. All footage is medium-high or professional level, and the own dataset comes
-from one beach. The public dataset has only four classes. The top-turn threshold was lowered to
-$50^\circ$ because camera pans flatten the trajectory, but the dataset has no clips without a top
-turn to measure false positives. Re-entry and top turn are separated by the crest height (feet
-0.34 body heights below it on median), so the boundary depends on crest accuracy. One ride per
-video is analysed. Tiny surfers (drone) have no pose. Foam is the weakest part (IoU 0.60).
+from one beach. The public dataset has only four classes. Camera pans flatten the trajectory,
+so on the face-fraction path a top turn needs no trajectory angle; plain linking turns of free
+surfing (``giro'') are then often read as top turns. Snap and top turn are not yet separated
+turn by turn (Section~\ref{sec:experiments}), and the 360 rotation of an aerial is not measured.
+The crest of a wave can rise with an airborne surfer, which underestimates the height of
+aerials. One ride per video is analysed. Tiny surfers (drone) have no pose. Foam is the weakest
+part (IoU 0.60).
 
-Rules do not reach learned models (40\% vs.\ 92\%), but they are the only component that
+Rules do not reach learned models (57\% vs.\ 92\%), but they are the only component that
 explains a decision. We propose that the learned model names the manoeuvre and the rules provide
 the explanation and a consistency check.
 

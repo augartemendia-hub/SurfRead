@@ -199,6 +199,16 @@ surf-maneuvers~\cite{2nzi2024dataset} & 1{,}062 clips, 4 classes & one label per
 
 \section{Experiments}\label{sec:experiments}
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/cuadricula_ola_surfista_pose.jpg}
+\caption{SurfRead on own, consented footage (Zarautz): the surfed wave's face (green) and
+whitewater (magenta), its crest (red) and base (yellow), the surfer box (white), the
+camera-compensated path (cyan) and the pose. Labels are the coach's. Remaining errors are
+visible: foam marked on the open face (f, i) and a crest that stays below an airborne surfer (g).}
+\label{fig:qual}
+\end{figure*}
+
 \subsection{Wave detection}
 Metrics: IoU of the surfed wave (face $\cup$ foam) and of the foam; temporal stability;
 ``jumps'' (visible abrupt changes between frames); line error at the surfer (body heights); time
@@ -291,6 +301,17 @@ SurfRead fusion & \textbf{92\%} & \textbf{93\%} & 64\% & 62\% \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figs/recorrido_MAH00012.png}
+\caption{One own ride end to end. Top: frames at the coach's manoeuvres. Middle: height on the
+face (0 crest, 1 base) and speed; the snaps (9.2 and 12.4~s) climb to the crest and the speed
+drops almost to zero, as the coach describes (``the tail slides and throws spray''). Bottom: the
+coach's manoeuvres and SurfRead's. Bottom turns and snaps are found in place; the final aerial
+is missed.}
+\label{fig:ride}
+\end{figure*}
 
 \subsection{Turn kinematics}
 Table~\ref{tab:kin} reports the kinematics of the coach-annotated manoeuvres on the own

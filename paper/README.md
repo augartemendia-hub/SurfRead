@@ -30,3 +30,14 @@ On the Zarautz clips with a clearly visible surfer: analyse each at 1080p, 720p 
 and manoeuvres (same labels and times). First data point (1DA12D54): 4K/60 vs 1080p/30 gave the
 same result (detection 97 % vs 98 %, crest 100 %, cutback at 1.5 vs 1.4 s), 8 times faster.
 Goal: the minimum recording quality a coach needs.
+
+## Regenerating the figures (images of people, not committed)
+
+    # high-resolution wave render: set render.video_width_px: 1280 in config/wave.yaml, then
+    uv run surfread analyze data/propios/<clip>.<ext> --out out/figuras/<clip> --board off --coach-vlm off
+    # restore video_width_px: 360 afterwards
+    uv run python eval/figuras.py cuadricula MAH00012:4.7:bottom_turn F253D005_a:6.8:top_turn \
+        MAH00012:12.0:snap A03CDBD5-0919-4B95-8819-039269C151DC:3.1:snap \
+        MAH00012:5.8:roundhouse_cutback F253D005_a:9.4:re-entry 2:1.6:aerial \
+        A03CDBD5-0919-4B95-8819-039269C151DC:8.4:aerial 2:0.7:bottom_turn
+    uv run python eval/figuras.py recorrido MAH00012

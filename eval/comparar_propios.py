@@ -29,7 +29,7 @@ FAMILY = {
     "top_turn": "arriba", "snap": "arriba", "re_entry": "arriba", "closeout_re_entry": "arriba",
     "cutback": "cutback", "roundhouse_cutback": "cutback", "carve": "cutback",
     "bottom_turn": "bottom", "aerial": "aerial", "caida": "caida", "take_off": "take_off",
-    "floater": "floater", "tube": "tube", "giro_360": "360",
+    "floater": "floater", "tube": "tube", "giro_360": "360", "giro": "giro", "turn": "giro",
 }  # fmt: skip
 
 

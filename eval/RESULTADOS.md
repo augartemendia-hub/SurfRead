@@ -495,7 +495,7 @@ piezas más largas.
 
 Mismos datos y métricas: 7 clips (polígonos + líneas) y 4 aéreos (polígonos). `clipseg` = modelo
 fundacional sin entrenar, por fotograma, sin surfista ("a wave" + "white foam of a breaking
-wave"). SAM 3 no se incluye (licencia restringida pendiente de aceptar). Tiempo en el Mac
+wave"). SAM 3 no se incluye (Meta rechazó el acceso; no se vuelve a pedir). Tiempo en el Mac
 (CPU + GPU Apple), incluye pasadas previas.
 
 | Método | 7 clips: ola | espuma | estab. | saltos | error líneas | Aéreos: ola | espuma | ms/fot. |

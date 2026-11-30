@@ -1007,3 +1007,41 @@ que sean mejores) y superan a ST-GCN; en Zarautz casi nada es significativo con 
 pose > reglas en acierto y la mejora del vídeo al entrenar con los otros vídeos propios. La
 mejora del recorte es de acierto medio por clase (clases pequeñas), no de acierto. Los clips de un
 mismo vídeo no son independientes: en Zarautz los p son algo optimistas.
+
+### E · Referencia estándar para la ola: SegFormer con las mismas autoetiquetas (`eval/entrenar_segformer.py`)
+
+SegFormer-B0 (`nvidia/mit-b0`, licencia NVIDIA no comercial: solo comparación) ajustado entero,
+mismas 659 autoetiquetas, clases, pérdida y clips de validación que nuestro segmentador; 40 épocas
+en la GPU del Mac (~1 min/época). Variantes: solo RGB y RGB + mapa de la caja del surfista (4.º canal).
+Métodos `segformer` y `segformer_caja` de `eval/evaluar.py`.
+
+| Método | 7 clips: ola | espuma | estab. | saltos | error líneas | Aéreos: ola | espuma |
+|---|---|---|---|---|---|---|---|
+| SegFormer-B0 RGB | 0,72 | 0,44 | 0,90 | 11 % | 0,42 | 0,77 | 0,40 |
+| SegFormer-B0 RGB + caja | 0,73 | 0,46 | 0,90 | 10 % | 0,42 | 0,76 | 0,41 |
+| Segmentador DINOv2 + caja (nuestro) | 0,74 | 0,54 | 0,91 | 6 % | 0,50 | **0,81** | **0,52** |
+| **Líneas + segmentador (SurfRead)** | **0,79** | **0,60** | **0,92** | **2 %** | **0,27** | 0,69 | 0,30 |
+
+Un segmentador estándar moderno con los mismos datos no llega a nuestro segmentador ni, sobre todo,
+al método completo: lo que más aporta es el seguimiento de cresta y base (error de líneas 0,27
+frente a 0,42). Tiempos medidos con la GPU compartida (otro proceso entrenando).
+
+### D · Prueba de cordura de los mapas de calor (`eval/cordura_xai.py`)
+
+Prueba de aleatorización de parámetros (Adebayo et al., NeurIPS 2018) en 20 clips propios y 20
+públicos (muestra; todos los clips eran ~7 h). Para la misma entrada y clase: mapa del modelo
+entrenado frente al de la cabeza reiniciada ("head") y al de la red entera aleatoria ("all").
+ρ = Spearman entre mapas (28 × 28 por fotograma); lift sobre el surfista.
+
+| | | Propios ρ head / all | lift entr. / head / all | Público ρ head / all | lift entr. / head / all |
+|---|---|---|---|---|---|
+| VideoMAE | SmoothGrad | 0,93 / 0,48 | 5,1 / 4,0 / 1,0 | 0,96 / 0,21 | 2,9 / 2,4 / 1,0 |
+| | Oclusión | **0,03** / −0,11 | 1,6 / **1,0** / 0,6 | **0,31** / 0,05 | 1,9 / **1,0** / 0,4 |
+| | Atención | 1,00 / −0,05 | 1,5 / 1,5 / 1,0 | 1,00 / 0,00 | 1,4 / 1,4 / 1,0 |
+| TimeSformer | SmoothGrad | 0,65 / 0,22 | 3,1 / 3,3 / 1,1 | 0,70 / 0,13 | 3,3 / 3,0 / 1,0 |
+| | Oclusión | 0,51 / 0,14 | 2,2 / 2,0 / 0,9 | **0,17** / 0,17 | 3,7 / 1,8 / 0,8 |
+
+La oclusión pasa (cambia con la cabeza aleatoria; el lift cae a 1). SmoothGrad casi no cambia con
+la cabeza aleatoria: refleja bordes de la red, no la clase (por eso "miraba al surfista" también
+al fallar). La atención no depende de la cabeza (1,00 por construcción). En el artículo solo la
+oclusión se lee como evidencia de la decisión.

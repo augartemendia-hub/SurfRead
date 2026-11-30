@@ -284,6 +284,34 @@ def metodo_segmentador(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     return cara, espuma
 
 
+def _segformer(frame: Frame, ctx: dict[str, Any], caja: bool) -> tuple[Mask, Mask]:
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from entrenar_segformer import SegFormerWave
+
+    seg = ctx.get("segformer")
+    if seg is None:
+        seg = ctx["segformer"] = SegFormerWave(caja)
+    box = ctx.get("track", {}).get(ctx.get("k", -1)) if caja else None
+    cara, espuma = seg(frame, box)
+    sky = _horizon_sky(frame, ctx)
+    if sky is not None:
+        cara, espuma = cara & ~sky, espuma & ~sky
+    return cara, espuma
+
+
+def metodo_segformer(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
+    """Standard baseline: SegFormer-B0 fine-tuned on the same pseudo-labels, RGB only
+    (``eval/entrenar_segformer.py``), per frame; sky removed."""
+    return _segformer(frame, ctx, caja=False)
+
+
+def metodo_segformer_caja(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
+    """SegFormer-B0 with the surfer-box heat map as a 4th channel (``--caja``)."""
+    return _segformer(frame, ctx, caja=True)
+
+
 def metodo_clipseg(frame: Frame, ctx: dict[str, Any]) -> tuple[Mask, Mask]:
     """Zero-shot baseline: per frame, the band CLIPSeg calls "a wave" and the foam it calls
     "white foam of a breaking wave" (no surfer, no tracking); sky removed."""
@@ -315,6 +343,8 @@ METODOS: dict[str, Metodo] = {
     "lineas": metodo_lineas,
     "segmentador": metodo_segmentador,
     "clipseg": metodo_clipseg,
+    "segformer": metodo_segformer,
+    "segformer_caja": metodo_segformer_caja,
 }
 
 

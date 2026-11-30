@@ -1,4 +1,4 @@
-# Paper (IEEE TCSVT draft)
+# Paper (IEEEtran draft; applied journal, see "Target")
 
 - `main.tex`: manuscript, IEEEtran journal template v1.8b (CTAN, LPPL licence: `IEEEtran.cls`,
   `IEEEtran.bst`). `plantilla_bare_jrnl.tex` is the untouched IEEE example, for reference.

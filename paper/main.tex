@@ -1,4 +1,4 @@
-% SurfRead -- manuscript draft for IEEE Transactions on Circuits and Systems for Video Technology.
+% SurfRead -- manuscript draft (IEEEtran journal layout; applied journal, target to be chosen).
 % Template: IEEEtran v1.8b (journal mode), from CTAN. Build: see paper/README.md.
 % Figures use own or consented footage only (CLAUDE.md). Third-party data appear as numbers only.
 % [TODO] marks parts that need the own dataset or a check before submission.
@@ -27,30 +27,27 @@
 \thanks{A. Ugartemendia is with the Universidad de Navarra, Spain. \todo{department, address, e-mail; co-authors}}%
 \thanks{Manuscript received \todo{date}.}}
 
-\markboth{IEEE Transactions on Circuits and Systems for Video Technology,~Vol.~XX, No.~X, \todo{month}~2027}%
+\markboth{\todo{Target journal},~Vol.~XX, No.~X, \todo{month}~2027}%
 {Ugartemendia: SurfRead: Wave-Aware Manoeuvre Recognition in Surfing Video}
 
 \maketitle
 
 \begin{abstract}
-Surfing manoeuvres are defined relative to the wave, yet video action recognisers ignore it. We
-present SurfRead, a pipeline that detects and tracks the surfer, segments the \emph{surfed} wave
-into face and whitewater, tracks its crest and base, places the surfer on the wave face and
-recognises manoeuvres with explainable rules derived from a coach's definitions, alongside
-learned pose and video models. The surfed wave is found without manual training labels: a
-dynamic-programming crest tracker over edge and monocular-depth cues is combined with a
-lightweight segmenter trained on agreement-filtered pseudo-labels, raising the wave IoU from
-0.36 (colour) to 0.79. Measuring the surfer's height as a fraction of the wave face, and two
-coach criteria (a snap stalls; an aerial clears the crest), raise rule accuracy on a public
-four-class dataset from 19\% to 60\% while every decision is explained; learned models, ours
-and public end-to-end video transformers, reach 90--92\%. On 21 own recreational videos
-annotated by a coach (110 manoeuvres), all learned models drop below a majority baseline, the
-rules detect them with an F1 of 66\% at temporal IoU 0.3 (54\% with the label family; 57\%
-with thresholds tuned leaving each video out),
-and turn kinematics agree with coaching: bottom turns gain speed, snaps lose it. Explainable-AI
-methods (exact SHAP, permutation, SmoothGrad, occlusion, attention) show that the learned models
-rely less on the surfer on recreational footage; a SurfRead-guided crop on small surfers, chosen
-leaving each video out, lifts a public VideoMAE's balanced accuracy there from 68\% to 81\%.
+Surfing manoeuvres are defined relative to the wave, yet video action recognisers ignore it and
+cannot say why they chose a label. We present SurfRead, an explainable pipeline that tracks the
+surfer, finds the \emph{surfed} wave, places the surfer on its face and recognises manoeuvres
+with rules built from a coach's definitions, each label with its reasons. The wave is found
+without manual training labels (crest tracking over edge and depth cues plus a segmenter trained
+on agreement-filtered pseudo-labels): wave IoU 0.79, above colour (0.36), zero-shot CLIPSeg
+(0.55) and a SegFormer trained on the same pseudo-labels (0.72). Measuring height as a fraction of
+the wave face raises rule accuracy on a public four-class dataset from 19\% to 60\%. We do not
+claim higher accuracy than learned models: ours and public video transformers are statistically
+tied there (90--92\%). Instead we provide an honest benchmark of recreational surfing: on 21 own
+videos annotated by a coach (110 manoeuvres), every learned model falls below a majority baseline,
+while the rules detect manoeuvres with F1 66\% at temporal IoU 0.3 (54\% with the label family).
+Explainable-AI analysis (exact SHAP, permutation, occlusion, gradients, attention, with sanity
+checks) shows the learned models rely less on the surfer on recreational footage, and a
+SurfRead-guided crop recovers part of the gap. Turn kinematics agree with coaching.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -79,9 +76,10 @@ cues (wave IoU 0.36 $\rightarrow$ 0.79).
 height as a fraction of the wave face (bottom vs.\ top turns: AUC 0.99 against 0.88 in body
 heights), a snap as a stall in the turn, an aerial as feet above the crest. Rule accuracy on a
 public dataset rises from 19\% to 60\%, and each label comes with its reasons.
-\item An honest benchmark: baselines, confidence intervals resampled by video, public
-end-to-end video models reproduced, an ablation of the wave signals in a learned model, and a
-coach-annotated set of own recreational footage that exposes a large domain gap.
+\item An honest benchmark: baselines, confidence intervals resampled by video, paired
+significance tests, public end-to-end video models reproduced, temporal-detection metrics on whole
+rides, an ablation of the wave signals in a learned model, and a coach-annotated set of own
+recreational footage that exposes a large domain gap.
 \item Explainable-AI analysis of the learned models (exact group SHAP, permutation, SmoothGrad,
 occlusion, attention rollout) with a measure of how much each looks at the surfer, and a
 SurfRead-guided crop that follows from it (balanced accuracy 68\% $\rightarrow$ 81\% on own clips,
@@ -89,6 +87,9 @@ configuration chosen leaving each video out).
 \item Turn kinematics from monocular video (speed, radius, centripetal acceleration) that agree
 with coaching, and measured negative results (snap vs.\ top turn turn by turn; the 360 spin).
 \end{enumerate}
+The aim is not a higher accuracy than learned recognisers, which SurfRead's own learned models
+only match on broadcast footage, but a recogniser whose decisions a coach can read and check, and
+a measured account of where all current methods fail on recreational surfing.
 
 \section{Related Work}\label{sec:related}
 \textbf{Surfing with wearable sensors.} Inertial and GNSS sensors detect ridden waves with
@@ -292,22 +293,29 @@ Metrics: IoU of the surfed wave (face $\cup$ foam) and of the foam; temporal sta
 per frame on a laptop (Apple CPU+GPU). Table~\ref{tab:wave} compares methods.
 
 \begin{table}[t]
-\caption{Wave detection on 7 annotated clips and 4 aerial clips}\label{tab:wave}
+\caption{Wave detection on 7 annotated clips (IoU, stability, jumps, line error in body heights) and wave IoU on 4 aerial clips (Aer.)}\label{tab:wave}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lccccccc@{}}
 \toprule
-Method & Wave & Foam & Stab. & Jumps & Line err. & Wave (aer.) & ms \\
+Method & Wave & Foam & Stab. & Jumps & Line & Aer. & ms \\
 \midrule
 Colour & 0.36 & 0.36 & 0.90 & 20\% & 0.69 & 0.37 & 12 \\
 Fixed band at surfer & 0.64 & 0.46 & \textbf{0.93} & \textbf{2\%} & 0.47 & 0.48 & 28 \\
 CLIPSeg (zero-shot) & 0.55 & 0.47 & 0.84 & 22\% & 0.58 & 0.66 & 200 \\
-Learned segmenter & 0.74 & 0.54 & 0.91 & 6\% & 0.50 & \textbf{0.81} & 77 \\
+SegFormer-B0, RGB & 0.72 & 0.44 & 0.90 & 11\% & 0.42 & 0.77 & 80 \\
+SegFormer-B0, RGB + box & 0.73 & 0.46 & 0.90 & 10\% & 0.42 & 0.76 & 80 \\
+Our segmenter (DINOv2+box) & 0.74 & 0.54 & 0.91 & 6\% & 0.50 & \textbf{0.81} & 77 \\
 \textbf{SurfRead (lines + seg.)} & \textbf{0.79} & \textbf{0.60} & 0.92 & \textbf{2\%} & \textbf{0.27} & 0.69 & 135 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+To check that the gain is not just that of any modern segmenter trained on our pseudo-labels,
+we fine-tuned SegFormer-B0~\cite{xie2021segformer} end to end on the same 659 frames, classes,
+loss and held-out clips, with RGB input and with the surfer-box map as a fourth channel. It
+reaches 0.72--0.73 (foam 0.44--0.46, jumps 10--11\%): below the frozen-DINOv2 segmenter and well
+below the full method, whose crest/base tracking adds the most (0.79, line error 0.27 vs.\ 0.42).
 The line tracker wins on waves with several crests in the frame (CLIPSeg drops to 0.12 on one
 own clip); the segmenter wins on aerials, where the crest rises with the airborne surfer.
 Ablations that did not help and were removed: a tilted crest, SAM~2~\cite{ravi2024sam2} for the
@@ -500,6 +508,35 @@ read as take-off), heat on the foam; here the tracker's box is on another person
 lift measure.}
 \label{fig:xai}
 \end{figure}
+
+\textbf{Are the heat maps trustworthy?} We ran the model-parameter randomisation
+test~\cite{adebayo2018sanity} on 20 own and 20 public clips (Table~\ref{tab:sanity}): a map that
+explains the decision must change when the classification head, or the whole network, is
+re-initialised. Occlusion passes: with a random head its map is unrelated to the trained one
+(Spearman 0.03--0.51 own, 0.17--0.31 public) and its lift on the surfer falls to chance (1.0).
+SmoothGrad barely changes with a random head (0.93--0.96 for VideoMAE) and keeps a lift of
+2.4--4.0: it mostly reflects the backbone's edges, not the class, which explains why it pointed
+at the surfer also for wrong predictions. Attention rollout does not depend on the head at all
+(1.00): it shows what the network processes, not what it decides. Only the occlusion results
+above are therefore read as evidence about the decision.
+
+\begin{table}[t]
+\caption{Sanity check of the heat maps (median over 20 clips): Spearman similarity of the trained map to the map with a random head / random network, and surfer lift of each}\label{tab:sanity}
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{Own clips} & \multicolumn{2}{c}{Public test} \\
+Model & Method & $\rho$ head / all & lift tr./head/all & $\rho$ head / all & lift tr./head/all \\
+\midrule
+VideoMAE & SmoothGrad & 0.93 / 0.48 & 5.1 / 4.0 / 1.0 & 0.96 / 0.21 & 2.9 / 2.4 / 1.0 \\
+ & Occlusion & \textbf{0.03} / $-$0.11 & 1.6 / \textbf{1.0} / 0.6 & \textbf{0.31} / 0.05 & 1.9 / \textbf{1.0} / 0.4 \\
+ & Attention & 1.00 / $-$0.05 & 1.5 / 1.5 / 1.0 & 1.00 / 0.00 & 1.4 / 1.4 / 1.0 \\
+TimeSformer & SmoothGrad & 0.65 / 0.22 & 3.1 / 3.3 / 1.1 & 0.70 / 0.13 & 3.3 / 3.0 / 1.0 \\
+ & Occlusion & 0.51 / 0.14 & 2.2 / 2.0 / 0.9 & \textbf{0.17} / 0.17 & 3.7 / 1.8 / 0.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 Post-hoc methods say where a model looked, and they disagree with each other; the rules say what
 happened, in the coach's terms (``stops for 0.36~s high on the wave: snap'').

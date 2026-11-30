@@ -1,4 +1,4 @@
-# ruff: noqa: E501  (the embedded page is one long template)
+# ruff: noqa: E501, RUF001  (the embedded page is one long template with UI symbols)
 """Local page for a coach to annotate manoeuvres (start, end, type) on the own footage.
 
     uv run python scripts/anotar_maniobras.py [--videos data/propios] [--out out/anotar_maniobras]

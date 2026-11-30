@@ -22,3 +22,11 @@ Or upload the folder to Overleaf (choose the IEEE journal template or just uploa
    rule's reason for each label.
 4. Failure cases: tiny surfer (trajectory only), diagonal drone wave (Aerial Surfing, CC BY 3.0,
    Daniel Peckham), foam marked on the open face.
+
+## Planned experiment: sensitivity to resolution and frame rate
+
+On the Zarautz clips with a clearly visible surfer: analyse each at 1080p, 720p and 480p and at
+30 and 15 fps; measure surfer detection, wave (crest found, line agreement with the 1080p/30 run)
+and manoeuvres (same labels and times). First data point (1DA12D54): 4K/60 vs 1080p/30 gave the
+same result (detection 97 % vs 98 %, crest 100 %, cutback at 1.5 vs 1.4 s), 8 times faster.
+Goal: the minimum recording quality a coach needs.

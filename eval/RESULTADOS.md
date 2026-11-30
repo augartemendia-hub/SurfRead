@@ -654,3 +654,26 @@ varios "top turn" anotados tienen spray claro (A03CDBD5 8,4-8,8 s): según el cr
 snaps, así que la etiqueta, no la medida, explica parte del solape. Contaminación: el labio
 que rompe por encima de la línea de cresta también cuenta. Pendiente: umbral con la
 anotación del entrenador antes de integrarlo en las reglas.
+
+## Anotación del entrenador en Zarautz (2026-11-30)
+
+El dueño (entrenador) anotó 21 clips con `scripts/anotar_maniobras.py` (a ciegas): 112
+maniobras (`data/labels/anotacion_propios_Axier.csv`): bottom turn 45, snap 26, top turn 11,
+giro 9, aéreo 7 (varios "aéreo 360"), re-entry 6, otras 8. Descarta C7B95FCB (varias olas) y
+C0C0FE5F desde 12 s (otros surfistas y cambios de plano).
+
+- **SurfRead frente al entrenador** (`eval/comparar_propios.py`): maniobra encontrada 55 %,
+  nombre exacto 12 %, familia 16 %. SurfRead segmenta pocos giros (MAH00023: 14 anotados,
+  4 trozos).
+- **Claude frente al entrenador** (16 clips comunes, 83 maniobras): Claude marca algo en el
+  87 %, mismo nombre 37 %, misma familia 52 %; se salta muchos bottom turns. La anotación de
+  Claude no sirve de referencia; la del entrenador sí.
+- **Causa principal: la altura en cuerpos.** Las paredes miden ~2,3 cuerpos (mediana); entre
+  el bottom turn y el giro de arriba el surfista sube ~0,5-0,7 cuerpos, menos que el mínimo del
+  zig-zag (0,8), y el bottom turn exige 1,2 cuerpos bajo la cresta. En **fracción de la pared**
+  (0 cresta, 1 base, con `base_y`): bottom turn mediana 0,54 (p25 0,43), giros arriba 0,18
+  (p75 0,24); separación AUC **0,99** frente a 0,88 en cuerpos.
+- **Spray con las etiquetas del entrenador**: en los vídeos verticales de plano abierto la
+  medida (en unidades de caja) se dispara con surfistas diminutos; solo orilla: snap frente a
+  top turn AUC 0,69 con 20 snaps y 5 top turns (pocos para fijar umbral), snap frente a
+  bottom turn 0,85. No se integra.

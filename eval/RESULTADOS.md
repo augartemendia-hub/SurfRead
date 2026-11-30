@@ -823,3 +823,29 @@ El vídeo mejora mucho en rollers (25 → 66 %) y la fusión llega al 73 %, pero
 son 2 cada uno; la pose no aprende nada de 44 clips propios frente a 741 públicos). Hacen falta
 más clips propios anotados, sobre todo de clases distintas de roller, para que el
 entrenamiento con datos propios sirva.
+
+## Comparación con métodos conocidos (2026-11-30)
+
+- **Modelos públicos del autor del dataset** (`eval/baselines_publicos.py`):
+  `2nzi/videomae-surf-analytics` y `2nzi/timesformer-surf-analytics` (CC BY-NC 4.0, ajustados de
+  extremo a extremo; su ficha: VideoMAE 85,3 % en un test de 211 clips, el tamaño del nuestro).
+  Descargados solo config, preprocesador y safetensors, versión fijada. 16 / 8 fotogramas
+  repartidos por todo el clip.
+- **ST-GCN** (`eval/stgcn.py`): red de grafo espacio-temporal sobre los 26 puntos (sin ola),
+  entrenada por nosotros con HF train, época elegida en HF val (87 % equilibrado).
+
+| | HF test acierto | medio por clase | Zarautz acierto | medio por clase |
+|---|---|---|---|---|
+| siempre roller | 49 % | 25 % | 80 % | 25 % |
+| VideoMAE público | 77 % (72-83) | 80 % | 42 % (29-55) | 67 % |
+| TimeSformer público | 78 % (73-83) | 82 % | 53 % (40-65) | 70 % |
+| ST-GCN (solo esqueleto) | 82 % (77-87) | 84 % | 56 % (44-69) | 74 % |
+| reglas SurfRead (actuales) | 60 % (54-67) | 52 % | 51 % | 58 % |
+| pose SurfRead (esqueleto + ola) | 91 % | 91 % | 75 % | 65 % |
+| fusión SurfRead | **92 %** | **93 %** | 64 % | 62 % |
+
+En el test público, la pose con la ola supera en 9 puntos al ST-GCN que ve el mismo esqueleto
+sin ola, y los modelos públicos quedan en 77-78 % (85 % en su ficha: nuestro muestreo de
+fotogramas no es necesariamente el suyo). En Zarautz todos caen; ninguno supera "siempre
+roller" en acierto; en acierto medio por clase los intervalos son muy anchos (dos clases con 2
+clips) y no hay un ganador claro.

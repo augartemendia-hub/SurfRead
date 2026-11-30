@@ -257,8 +257,40 @@ Chance (4 classes) & \multicolumn{4}{c}{25\%} \\
 
 A better wave improves the rules and the pose model, which use the surfer's position on it; the
 video model does not use it. Rules are less accurate than learned models but are the only
-component that says why. \todo{Per-class results; comparison with the public VideoMAE model of
-the dataset authors; own-dataset results per class.}
+component that says why.
+
+\textbf{Comparison with known methods.} Table~\ref{tab:base} compares SurfRead with the public
+models of the dataset authors, VideoMAE~\cite{tong2022videomae} and
+TimeSformer~\cite{bertasius2021timesformer} fine-tuned end to end on this dataset
+(\texttt{2nzi/videomae-surf-analytics}, \texttt{2nzi/timesformer-surf-analytics}; their card
+reports 85.3\% on a 211-clip test set, we sample 16 or 8 frames evenly over each clip and read
+77--78\%), and with ST-GCN~\cite{yan2018stgcn}, the standard skeleton action recogniser, trained
+by us on the same 26 keypoints as our pose model but without the wave. Our pose model sees the
+same body plus its position on the wave and gains 9 points over ST-GCN on the public test
+(91\% vs.\ 82\%), which is the main claim of this paper: the wave is the missing context. On
+the own clips every method falls (Table~\ref{tab:own}).
+
+\begin{table}[t]
+\caption{Comparison with known methods (accuracy / balanced accuracy)}\label{tab:base}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Public test (211)} & \multicolumn{2}{c}{Own clips (55)} \\
+Method & Acc. & Bal. & Acc. & Bal. \\
+\midrule
+Always ``roller'' & 49\% & 25\% & 80\% & 25\% \\
+VideoMAE, public fine-tuned & 77\% & 80\% & 42\% & 67\% \\
+TimeSformer, public fine-tuned & 78\% & 82\% & 53\% & 70\% \\
+ST-GCN (skeleton only) & 82\% & 84\% & 56\% & 74\% \\
+\midrule
+SurfRead rules & 60\% & 52\% & 51\% & 58\% \\
+SurfRead pose (skeleton + wave) & 91\% & 91\% & 75\% & 65\% \\
+SurfRead video (frozen VideoMAE) & 82\% & 85\% & 38\% & 69\% \\
+SurfRead fusion & \textbf{92\%} & \textbf{93\%} & 64\% & 62\% \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Turn kinematics}
 Table~\ref{tab:kin} reports the kinematics of the coach-annotated manoeuvres on the own

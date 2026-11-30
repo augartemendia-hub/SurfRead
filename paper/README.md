@@ -41,3 +41,15 @@ Goal: the minimum recording quality a coach needs.
         MAH00012:5.8:roundhouse_cutback F253D005_a:9.4:re-entry 2:1.6:aerial \
         A03CDBD5-0919-4B95-8819-039269C151DC:8.4:aerial 2:0.7:bottom_turn
     uv run python eval/figuras.py recorrido MAH00012
+
+## Pending at the end (the 7 TODOs in main.tex)
+
+1. Author block: department, address, e-mail, co-authors (`\thanks`).
+2. Manuscript received date.
+3. Month of the running head (`\markboth`).
+4. Related work: check CVsports (CVPR) and MMSports (ACM MM) proceedings.
+5. Own dataset: second annotator on 10-15 clips (inter-annotator agreement) and wave IoU on
+   ~100 own frames.
+6. Sensitivity to resolution and frame rate (1080p/720p/480p, 30/15 fps).
+7. Acknowledgment: coach annotators and the surfers who consented to be filmed.
+Also: verify the references marked "TODO verify" in refs.bib; long URL of ref. [10].

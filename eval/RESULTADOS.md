@@ -890,3 +890,31 @@ Revisión como revisor externo y cambios hechos:
 - Texto: resumen, contribuciones, protocolo y métricas definidas, tabla de criterios de las
   maniobras, ética y disponibilidad, discusión y conclusión reescritas; referencias SSD, proyecto
   UFRN y Flowstate.
+
+## IA explicable (XAI) y recorte guiado por SurfRead (2026-11-30)
+
+**Modelo de pose: importancia por permutación** (`eval/importancia_pose.py`, 10 permutaciones):
+caída de acierto al mezclar cada grupo entre clips. Test público (91 %): articulaciones -52 pts,
+visibilidad -1, señales del cuerpo +1, recuadro 0, movimiento 0, ola -1. Zarautz (75 %):
+articulaciones -13, el resto 0 a ±2.
+
+**Modelo de pose: SHAP exacto por grupos** (`eval/shap_pose.py`, 6 grupos, 64 coaliciones por
+clip, ausente = media de train): parte de |φ| en test público: articulaciones 66 % (grupo
+principal en el 90 % de los clips), visibilidad 6, señales 6, recuadro 5, movimiento 8, ola 8 %.
+Zarautz: articulaciones 43 % (principal en 64 %), recuadro 18 % (18 %), ola 12 % (13 %),
+visibilidad 10, señales 10, movimiento 7 %. Acuerdo de orden SHAP-permutación en el público:
+Spearman 0,60. Con surfistas pequeños el modelo se apoya menos en la pose y más en el recuadro y
+la ola.
+
+**Recorte en el surfista para los modelos de vídeo públicos** (`baselines_publicos.py --recorte
+--si-menor`): cuadrado de 6× la caja del surfista (seguidor de SurfRead), solo si el surfista
+mide < 15 % del alto (mediana: público 23 %, Zarautz 10 %).
+
+| | Público entero | Público recorte adapt. | Zarautz entero | Zarautz recorte adapt. |
+|---|---|---|---|---|
+| VideoMAE público | 90 % (88) | 89 % (86) | 45 % (68) | **60 % (88)** |
+| TimeSformer público | 91 % (91) | 89 % (90) | 62 % (73) | 42 % (67) |
+
+(acierto, entre paréntesis acierto medio por clase). Recorte siempre (6×): público VideoMAE 82 %,
+TimeSformer 81 %. VideoMAE + recorte adaptativo: el mejor acierto medio por clase en Zarautz;
+TimeSformer empeora (sus 8 fotogramas y su atención dividida parecen necesitar contexto).

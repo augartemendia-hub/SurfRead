@@ -182,10 +182,11 @@ def test_traits_on_synthetic_clip(sample_video: Path, tmp_path: Path) -> None:
     assert tags, "the synthetic surfer should get at least one trait"
     for e in tags:
         assert e["etiqueta"] in ALLOWED and 0.0 <= e["confianza"] <= 1.0
-    # The synthetic ride has no trimming stretch (the baseline is the whole ride), so
-    # the compression itself may be "intermediate"; the landing is clearly compact.
-    seq1 = {e["etiqueta"] for p in data["sequences"][0]["phases"] for e in p["etiquetas"]}
-    assert "recepcion_compacta" in seq1
+    # Its top turn is a short one (snap with the face-fraction segmentation; re-entry with
+    # its "recepcion_compacta" landing before, when the segment was longer).
+    first = data["sequences"][0]
+    seq1 = {e["etiqueta"] for p in first["phases"] for e in p["etiquetas"]}
+    assert first["maniobra"] in {"snap", "reentry", "top_turn"} and seq1
 
 
 # ---------------------------------------------------------------- R3

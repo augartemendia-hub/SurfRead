@@ -68,6 +68,11 @@ def ride_signals(
         lean_back=lean_back(pose, sign) if pose is not None else None,
         hip_height=pose.signals["hip_height"] if pose is not None else None,
         box_aspect=main.size[:, 0] / np.maximum(main.size[:, 1], 1e-6),
+        face_h=(
+            (wave.base_y - wave.lip_y) / np.maximum(main.size[:, 1], 1.0)
+            if wave.base_y is not None and len(wave.base_y) == len(wave.lip_y)
+            else None
+        ),
     )
 
 

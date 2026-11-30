@@ -677,3 +677,28 @@ C0C0FE5F desde 12 s (otros surfistas y cambios de plano).
   medida (en unidades de caja) se dispara con surfistas diminutos; solo orilla: snap frente a
   top turn AUC 0,69 con 20 snaps y 5 top turns (pocos para fijar umbral), snap frente a
   bottom turn 0,85. No se integra.
+
+## Reglas en fracción de la pared (2026-11-30)
+
+Altura en la pared = distancia bajo la cresta / altura de la pared (0 cresta, 1 base; la
+pared = `base_y - lip_y`, en cajas). El zig-zag y los límites de giro usan esa fracción
+(`segmentation.face`: oscilación mínima 0,2, núcleo 0,1, banda arriba 0,4) cuando se conoce
+la pared en ≥ 50 % de los fotogramas; si no, cuerpos como antes. Bottom turn: ≥ 0,4 de la
+pared **o** ≥ 1,2 cuerpos bajo la cresta; giro arriba: ≤ 0,3 de la pared **o** ≤ 0,8 cuerpos
+(cualquiera de las dos: en olas pequeñas manda la fracción, en retransmisiones la base es
+menos fiable y mandan los cuerpos). Re-entry, aéreo y floater siguen en cuerpos (por encima
+del labio). El entrenador señala que casi toda maniobra arriba empieza con un bottom turn:
+el zig-zag ya alterna abajo → arriba.
+
+Reproducido desde las cachés (mismas señales, reglas nuevas):
+
+| | Cuerpos | Fracción (solo) | Fracción o cuerpos |
+|---|---|---|---|
+| Zarautz, entrenador (110 maniobras): encontradas | 55 % | 75 % | **76 %** |
+| Zarautz, entrenador: familia | 20 % | 40 % | **41 %** |
+| HF test (211) | 42,4 % | 41,9 % | **47,1 %** (roller 47 → 57 %) |
+| HF val (110) | **46,4 %** | 41,8 % | 44,5 % (cutback 80 → 72 %) |
+
+Probado: oscilación 0,15 / 0,25 (familia 44 / 35 %); se deja 0,2 sin ajustar más a la
+anotación. Efecto colateral: en el clip sintético el giro de arriba es más corto y pasa de
+re-entry a snap; el rasgo "recepcion_compacta" de los consejos desaparece (test relajado).

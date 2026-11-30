@@ -16,6 +16,7 @@ from surfread.maneuvers.rules import (
     Maneuver,
     RideSignals,
     detect_takeoff,
+    face_position,
     label_ride,
     label_turn,
     zigzag,
@@ -243,3 +244,34 @@ def test_report_has_timeline(sample_video: Path, tmp_path: Path) -> None:
 def test_merged_dataclass_defaults() -> None:
     mm = MergedManeuver(Maneuver("turn", "top", 0, 1, 2), None, "turn", "rules_only", "")
     assert mm.key_frame_paths == []
+
+
+def test_face_position_and_small_wave_turns(rules: dict[str, Any]) -> None:
+    """On a small face the surfer climbs ~0.6 body heights from bottom turn to snap: too
+    little in body heights (min swing 0.8), enough as a fraction of the face."""
+    n, fps = 80, 25.0
+    t = np.arange(n) / fps
+    face_h = np.full(n, 1.4)  # swing 0.5 of the face = 0.7 body heights
+    pos = 0.35 - 0.25 * np.cos(2 * np.pi * t / 1.6)  # 0.1 (near the crest) .. 0.6 (low)
+    lip = pos * face_h
+    stab_x = 40.0 * t * 25.0
+    sig = RideSignals(np.arange(n), fps, lip, stab_x, np.full(n, 0.05), 100.0, 1.0,
+                      face_h=face_h)  # fmt: skip
+    np.testing.assert_allclose(face_position(sig, rules), pos)
+    kinds = {m.kind for m in label_ride(sig, rules)}
+    assert {"bottom", "top"} <= kinds
+    off = {**rules, "segmentation": {**rules["segmentation"], "face": {"enabled": False}}}
+    assert face_position(sig, off) is None
+    assert not [m for m in label_ride(sig, off) if m.kind in ("bottom", "top")]
+
+
+@pytest.mark.parametrize(("kind", "feats", "label"), [
+    ("bottom", {"lip_at_peak": 1.0, "face_pos": 0.5}, "bottom_turn"),   # low on a small wave
+    ("bottom", {"lip_at_peak": 0.5, "face_pos": 0.2}, "carve"),         # high: not a bottom turn
+    ("top", {"lip_at_peak": 0.9, "lip_min": 0.9, "face_pos": 0.2}, "top_turn"),  # high, small wave
+    ("top", {"lip_at_peak": 1.5, "lip_min": 1.5, "face_pos": 0.6}, "carve"),     # low on the face
+])  # fmt: skip
+def test_label_turn_with_face_position(
+    rules: dict[str, Any], kind: str, feats: dict[str, float], label: str
+) -> None:
+    assert label_turn(_turn(kind, **feats), rules).label == label

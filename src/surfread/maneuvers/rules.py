@@ -57,6 +57,7 @@ class RideSignals:
     lean_back: FloatArray | None = None  # torso tilt against the travel direction (-1..1), pose
     hip_height: FloatArray | None = None  # hips above ankles (torso lengths), pose
     box_aspect: FloatArray | None = None  # surfer box width / height (lying ≫ 1, standing < 1)
+    face_h: FloatArray | None = None  # wave face height (base - crest) in box heights, per frame
 
     @property
     def t(self) -> FloatArray:
@@ -189,14 +190,43 @@ def _segment_bounds(
     return lo, hi
 
 
+def face_position(sig: RideSignals, cfg: dict[str, Any]) -> FloatArray | None:
+    """Height on the wave face as a fraction of the face (0 = crest, 1 = base), or None.
+
+    A coach says "low" or "high" on the wave whatever its size; body heights do not: on a
+    2-body face the surfer climbs only ~0.6 body heights from bottom turn to snap (own
+    Zarautz clips, coach's annotation: bottom turns at 0.54 of the face, top turns at 0.18,
+    AUC 0.99 against 0.88 in body heights). None when the face height is unknown in too many
+    frames (``segmentation.face.min_known``) or the option is off."""
+    fc = cfg["segmentation"].get("face")
+    if not fc or not fc.get("enabled", False) or sig.face_h is None:
+        return None
+    fh = np.asarray(sig.face_h, dtype=float)
+    ok = np.isfinite(fh) & (fh > float(fc["min_face_h"]))
+    if ok.mean() < float(fc["min_known"]):
+        return None
+    fh = _fill_nan(np.where(ok, fh, np.nan))
+    return np.asarray(sig.lip, dtype=float) / fh
+
+
 def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> list[Maneuver]:
     """Find turns (vertical heading reversals) and measure their features.
 
+    The zig-zag runs on the height as a fraction of the face (:func:`face_position`) when it
+    is known, else on the distance below the lip in body heights.
     ``clip``: the series may end mid-turn (``clip.end_swing`` closes the last one)."""
     seg = cfg["segmentation"]
     fps = sig.fps if sig.fps > 0 else 1.0
-    lip = gaussian_smooth(_fill_nan(sig.lip), float(cfg["signals"]["smooth_sigma_frames"]))
+    sigma = float(cfg["signals"]["smooth_sigma_frames"])
+    lip = gaussian_smooth(_fill_nan(sig.lip), sigma)
     lip[~np.isfinite(sig.lip)] = np.nan
+    pos_raw = face_position(sig, cfg)
+    if pos_raw is not None:
+        pos = gaussian_smooth(_fill_nan(pos_raw), sigma)
+        pos[~np.isfinite(pos_raw)] = np.nan
+        units = seg["face"]
+    else:
+        pos, units = lip, seg
     along, up = wave_velocities(sig, cfg)
     heading = np.degrees(np.arctan2(up, along))
     speed = np.hypot(along, up)
@@ -205,7 +235,9 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> 
     rate[speed < min_speed] = 0.0
 
     end_swing = float(cfg["clip"]["end_swing"]) if clip else None
-    ext = zigzag(lip, float(seg["min_vertical_swing"]), end_swing)
+    if end_swing is not None and pos_raw is not None:
+        end_swing = float(units.get("end_swing", end_swing))
+    ext = zigzag(pos, float(units["min_vertical_swing"]), end_swing)
     n = len(lip)
     max_half = max(1, round(float(seg["max_half_duration_s"]) * fps))
     win = max(1, round(float(seg["heading_window_s"]) * fps))
@@ -214,10 +246,10 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> 
         kind = "bottom" if mm == "max" else "top"
         lo_lim = (ext[k - 1][0] + i) // 2 + 1 if k > 0 else 0
         hi_lim = (i + ext[k + 1][0]) // 2 if k + 1 < len(ext) else n - 1
-        core = float(seg["core_band"])
-        c_lo, c_hi = _segment_bounds(lip, i, kind, lo_lim, hi_lim, core, max_half)
-        band = core if kind == "bottom" else float(seg["top_band"])
-        lo, hi = _segment_bounds(lip, i, kind, lo_lim, hi_lim, band, max_half)
+        core = float(units["core_band"])
+        c_lo, c_hi = _segment_bounds(pos, i, kind, lo_lim, hi_lim, core, max_half)
+        band = core if kind == "bottom" else float(units["top_band"])
+        lo, hi = _segment_bounds(pos, i, kind, lo_lim, hi_lim, band, max_half)
         h_in = _median_heading(along, up, slice(max(0, c_lo - win), c_lo + 1), min_speed)
         h_out = _median_heading(along, up, slice(c_hi, min(n, c_hi + win + 1)), min_speed)
         angle = (
@@ -256,7 +288,9 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> 
             "duration_s": float((hi - lo + 1) / fps),
             "core_s": float((c_hi - c_lo + 1) / fps),
             "lip_at_peak": float(lip[i]),
-            "lip_min": float(np.nanmin(lip[lo : hi + 1])),
+            "lip_min": float(np.nanmin(lip[lo : hi + 1])) if np.isfinite(lip[lo : hi + 1]).any()
+            else math.nan,
+            "face_pos": float(pos[i]) if pos_raw is not None else math.nan,
             "heading_in_deg": h_in,
             "heading_out_deg": h_out,
             "turn_angle_deg": angle,
@@ -373,6 +407,21 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
         r.append(f"on the lip ({_f(lip)}) over whitewater (foam {_f(foam)} ≥ {fl['min_foam']}), "
                  f"travelling along the wave for {_f(f['duration_s'])} s")  # fmt: skip
         return m
+    fpos = f.get("face_pos", math.nan)
+    bt = cfg["bottom_turn"]
+    if m.kind == "bottom" and np.isfinite(fpos):
+        if fpos >= float(bt["min_face_pos"]) or lip >= float(bt["min_lip"]):
+            m.label = "bottom_turn"
+            r.append(
+                f"lowest point at {_f(fpos)} of the face below the crest "
+                f"(≥ {bt['min_face_pos']}), heading turns from down to up"
+            )
+            return m
+        r.append(
+            f"down→up reversal at only {_f(fpos)} of the face below the crest "
+            f"(< {bt['min_face_pos']}): not in the lower part of the wave"
+        )
+        return _label_carve(m, cfg, "mid-face")
     if m.kind == "bottom":
         if lip >= float(cfg["bottom_turn"]["min_lip"]):
             m.label = "bottom_turn"
@@ -438,7 +487,13 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
             f"wide turn that travels back only {_f(f['reverse_s'])} s "
             f"(cutback needs {cb['min_reverse_s']} s)",
         )  # fmt: skip
-    if lip > float(tt["max_lip"]):
+    # High on the wave by either measure: the face fraction (small waves) or the distance
+    # to the lip in body heights (broadcast clips, where the base is less certain).
+    if np.isfinite(fpos) and fpos > float(tt["max_face_pos"]) and lip > float(tt["max_lip"]):
+        r.append(f"up→down reversal at {_f(fpos)} of the face below the crest "
+                 f"(> {tt['max_face_pos']}): not in the upper part of the wave")  # fmt: skip
+        return _label_carve(m, cfg, "open face")
+    if not np.isfinite(fpos) and lip > float(tt["max_lip"]):
         r.append(f"up→down reversal {_f(lip)} below the lip (> {tt['max_lip']}): not near the lip")
         return _label_carve(m, cfg, "open face")
     if np.isfinite(angle) and angle < float(tt["min_angle_deg"]):

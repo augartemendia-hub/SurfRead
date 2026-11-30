@@ -15,6 +15,14 @@ segmentation:
                                 # lip and flattens the lip distance, so the extreme alone lags
   max_half_duration_s: 0.8
   heading_window_s: 0.3         # window before/after a turn for entry/exit heading
+  face:                         # same, in fractions of the wave face (0 crest, 1 base), used
+    enabled: true               # when the face height is known (coach: "low"/"high" on the
+    min_known: 0.5              # wave whatever its size); share of frames with a face height
+    min_face_h: 0.8             # faces lower than this (box heights) are not trusted
+    min_vertical_swing: 0.2     # coach's Zarautz turns: bottom 0.54, top 0.18 (medians)
+    core_band: 0.1
+    top_band: 0.4
+    end_swing: 0.05
 
 takeoff:
   # The ride/clip STARTS lying and the surfer later stands up. Lying again later and
@@ -32,10 +40,12 @@ takeoff:
   standing_torso_deg: 35
 
 bottom_turn:
-  min_lip: 1.2                  # must happen at least this far below the lip
+  min_lip: 1.2                  # must happen at least this far below the lip (body heights) …
+  min_face_pos: 0.4             # … or this far down the face (fraction; coach p25 0.43)
 
 top_turn:
-  max_lip: 0.8                  # must reach at least this close to the lip
+  max_lip: 0.8                  # must reach at least this close to the lip (body heights) …
+  max_face_pos: 0.3             # … or this high on the face (fraction; coach p75 0.24)
   min_angle_deg: 50             # heading change back down. README says > 90°, but broadcast
                                 # pans flatten the compensated trajectory: rollers measure ~65°
                                 # (HF train+val: 90° → 29 % broad, 50° → 39 %; cutbacks unchanged)

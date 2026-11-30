@@ -15,7 +15,9 @@
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
 
-\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\definecolor{todored}{rgb}{0.8,0,0}
+\definecolor{TODORED}{rgb}{0.8,0,0} % IEEEtran upper-cases running heads
+\newcommand{\todo}[1]{\textcolor{todored}{[TODO: #1]}}
 
 \begin{document}
 
@@ -100,23 +102,23 @@ student projects on surf-manoeuvre recognition need citing.}
 
 \section{Method}\label{sec:method}
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
 \begin{tikzpicture}[
-  box/.style={draw, rounded corners=2pt, align=left, font=\scriptsize, text width=1.75cm,
-              minimum height=1.35cm, inner sep=3pt},
-  arr/.style={-{Stealth[length=4pt]}, semithick}]
-\node[box] (s) {\textbf{1 Surfer}\\YOLO11 + ByteTrack\\RTMPose-m\\no pose if tiny};
-\node[box, right=0.22cm of s, fill=blue!8, draw=blue!60, very thick] (w)
-  {\textbf{2 Surfed wave}\\crest/base Viterbi\\edges + depth\\DINOv2 segmenter};
-\node[box, right=0.22cm of w] (t) {\textbf{3 Trajectory}\\height on face\\up/down turns\\heading, foam};
-\node[box, right=0.22cm of t] (m) {\textbf{4 Manoeuvre}\\explainable rules\\pose + video\\fusion};
+  box/.style={draw, rounded corners=2pt, align=left, font=\small, text width=3.7cm,
+              minimum height=1.9cm, inner sep=5pt, anchor=north},
+  arr/.style={-{Stealth[length=5pt]}, semithick}]
+\node[box] (s) {\textbf{1 Surfer}\\YOLO11 + ByteTrack\\RTMPose-m (26 keypoints)\\no pose if tiny};
+\node[box, right=0.45cm of s, fill=blue!8, draw=blue!60, very thick] (w)
+  {\textbf{2 Surfed wave}\\crest/base: Viterbi\\edges + monocular depth\\DINOv2 segmenter};
+\node[box, right=0.45cm of w] (t) {\textbf{3 Trajectory}\\height on the face\\up/down turning points\\heading, whitewater};
+\node[box, right=0.45cm of t] (m) {\textbf{4 Manoeuvre}\\explainable rules\\pose + video models\\fusion};
 \draw[arr] (s) -- (w); \draw[arr] (w) -- (t); \draw[arr] (t) -- (m);
 \end{tikzpicture}
 \caption{SurfRead pipeline. The surfed wave (highlighted) gives stages 3 and 4 the reference a
 generic classifier lacks. All thresholds live in configuration files; no language model is called.}
 \label{fig:pipeline}
-\end{figure}
+\end{figure*}
 
 \subsection{Surfer}
 Surfers are detected with YOLO11n~\cite{jocher2024yolo11} and tracked with

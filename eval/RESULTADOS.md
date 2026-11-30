@@ -849,3 +849,15 @@ sin ola, y los modelos públicos quedan en 77-78 % (85 % en su ficha: nuestro mu
 fotogramas no es necesariamente el suyo). En Zarautz todos caen; ninguno supera "siempre
 roller" en acierto; en acierto medio por clase los intervalos son muy anchos (dos clases con 2
 clips) y no hay un ganador claro.
+
+## Take-off con las caderas bajas (2026-11-30)
+
+El entrenador señaló que SurfRead llamaba bottom turn al inicio de MAH00012 (tumbado, manos en
+la tabla, se levanta). Causa: el recuadro tumbado solo era 1,4-1,5 veces más ancho que alto
+(regla: ≥ 1,6) y la pose de un surfista tumbado es inestable (tronco 3-87°), con huecos; un
+tronco "vertical" suelto en un hueco cerraba el take-off a los 0,6 s. Señal clara: caderas
+sobre los pies -0,3..0,2 troncos tumbado, 1,0-1,6 de pie. Regla: tumbado = recuadro ≥ 1,25 y
+caderas ≤ 0,3 (huecos de ≤ 4 fotogramas rellenados); de pie por el tronco solo con las caderas
+vistas arriba, si no, solo por el recuadro alto. MAH00012: take-off 0,1-1,7 s (entrenador
+1,3-2,3); los dos take-offs anotados de Zarautz, bien. HF test take-off 38 → 42 % (+1 clip),
+total 60,5 → 61 %; val igual.

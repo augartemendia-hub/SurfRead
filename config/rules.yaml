@@ -38,6 +38,9 @@ takeoff:
   max_lying_hip_height: 0.5     # hips higher than this above the ankles (torso lengths) = crouching,
                                 # not lying, even with a wide box
   standing_torso_deg: 35
+  lying_low_hips_aspect: 1.25   # box at least this wide AND hips at the feet's height = lying
+  lying_low_hips: 0.3           # hips above the ankles (torso lengths) at most this
+  fill_gap_frames: 4            # pose gaps up to this long are interpolated for the hips
 
 bottom_turn:
   min_lip: 1.2                  # must happen at least this far below the lip (body heights) …

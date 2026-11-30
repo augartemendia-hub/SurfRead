@@ -633,6 +633,24 @@ def _runs(mask: npt.NDArray[np.bool_]) -> list[tuple[int, int]]:
     return out
 
 
+def _fill_gaps(x: FloatArray, max_gap: int) -> FloatArray:
+    """Linear interpolation over NaN runs of at most ``max_gap`` samples (longer stay NaN)."""
+    out = x.copy()
+    bad = ~np.isfinite(out)
+    i, n = 0, len(out)
+    while i < n:
+        if not bad[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and bad[j]:
+            j += 1
+        if i > 0 and j < n and j - i <= max_gap:
+            out[i:j] = np.linspace(out[i - 1], out[j], j - i + 2)[1:-1]
+        i = j
+    return out
+
+
 def body_states(
     sig: RideSignals, cfg: dict[str, Any]
 ) -> tuple[npt.NDArray[np.bool_], npt.NDArray[np.bool_]]:
@@ -658,12 +676,30 @@ def body_states(
             box_wide = sig.box_aspect >= float(c["lying_min_aspect"])
             lying |= box_wide & ~hips_up
             standing |= sig.box_aspect <= float(c["standing_max_aspect"])
+            # A prone surfer's box is often only ~1.4 wide (arms and board foreshortened); with
+            # the hips at the feet's height (pose, short gaps filled) that is lying too
+            # (own MAH00012: aspect 1.2-1.5 and hips -0.3..0.2 torso lengths before the pop-up).
+            if sig.hip_height is not None and c.get("lying_low_hips_aspect") is not None:
+                hh = _fill_gaps(np.asarray(sig.hip_height, dtype=float), int(c["fill_gap_frames"]))
+                hips_low = hh <= float(c["lying_low_hips"])
+                lying |= (sig.box_aspect >= float(c["lying_low_hips_aspect"])) & hips_low
         if sig.torso is not None:
             tor = sig.torso
             flat = (tor >= float(c["lying_torso_deg"])) & (tor <= float(c["max_lying_torso_deg"]))
             lying |= flat & ~hips_up
             # An upright torso counts unless the box still says the surfer is lying.
             standing |= (tor <= float(c["standing_torso_deg"])) & ~box_wide
+    if sig.hip_height is not None and c.get("lying_low_hips_aspect") is not None:
+        # With hip data, an upright torso counts as standing only with the hips seen up; where
+        # the pose is missing (often while the surfer pops up) only a tall box says standing.
+        hh = _fill_gaps(np.asarray(sig.hip_height, dtype=float), int(c["fill_gap_frames"]))
+        tall = (
+            sig.box_aspect <= float(c["standing_max_aspect"])
+            if sig.box_aspect is not None
+            else np.zeros(n, dtype=bool)
+        )
+        with np.errstate(invalid="ignore"):
+            standing &= tall | (hh > float(c["lying_low_hips"]))
     standing &= ~lying
     return lying, standing
 

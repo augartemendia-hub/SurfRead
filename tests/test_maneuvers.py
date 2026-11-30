@@ -292,3 +292,19 @@ def test_aerial_above_the_crest_on_a_small_wave(rules: dict[str, Any]) -> None:
     assert label_turn(m, rules).label == "aerial"
     m = _turn("top", lip_at_peak=0.3, lip_min=0.3, face_pos=0.1, face_pos_min=0.1, face=0.0)
     assert label_turn(m, rules).label != "aerial"
+
+
+def test_takeoff_with_low_hips_and_a_moderately_wide_box(rules: dict[str, Any]) -> None:
+    # Prone surfer: box only ~1.45 wide (< lying_min_aspect) but hips at the feet's height,
+    # with a pose gap and noisy upright-looking torsos; stands up (tall box, hips up) at 1.2 s.
+    n = 60
+    aspect = np.concatenate([np.full(25, 1.45), np.linspace(1.45, 0.9, 5), np.full(30, 0.6)])
+    hips = np.concatenate([np.full(25, -0.2), np.full(5, np.nan), np.full(30, 1.4)])
+    hips[10:13] = np.nan
+    torso = np.concatenate([np.full(25, 80.0), np.full(35, 20.0)])
+    torso[[8, 15]] = 5.0  # pose noise while lying
+    sig = _sine_ride(n, fps=25.0, torso=torso)
+    sig.hip_height, sig.box_aspect = hips, aspect
+    m = detect_takeoff(sig, rules)
+    assert m is not None and m.label == "take_off"
+    assert m.features["t_end"] >= 1.0  # not ended by the noisy upright torso at 0.3-0.6 s

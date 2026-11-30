@@ -638,3 +638,19 @@ Modelos reentrenados con la caché nueva (`out/eval_hf_ola6`) pasan a ser los de
 En Zarautz el problema que queda es el nombre: la mayoría de giros salen como "turn" (13 "a
 media pared", 6 "en el labio pero la trayectoria gira solo 16-45°"). Pendiente de la
 anotación del entrenador: en surf libre muchos giros no son maniobras (tipo "giro").
+
+## Spray para separar snap de top turn (2026-11-30, prototipo, no integrado)
+
+Criterio del entrenador: el top turn es un giro amplio sobre el canto con las quillas
+agarradas; en el snap la cola derrapa y suelta las quillas: **sin spray no hay snap**.
+
+Medida probada: píxeles blancos (S < 60, V > 185) en una ventana alrededor de la caja del
+surfista y **por encima de la cresta**, en unidades de caja²; por giro, el pico en su ventana
+menos la mediana del segundo anterior. A ojo mide bien el abanico (A03CDBD5, 2,9-3,3 s).
+
+Con la anotación no experta de Claude (Zarautz): subida mediana aéreo 1,54 · snap 0,41 ·
+re-entry 0,37 · top turn 0,14 · bottom turn 0,03; snap frente a top turn AUC 0,59. Pero
+varios "top turn" anotados tienen spray claro (A03CDBD5 8,4-8,8 s): según el criterio son
+snaps, así que la etiqueta, no la medida, explica parte del solape. Contaminación: el labio
+que rompe por encima de la línea de cresta también cuenta. Pendiente: umbral con la
+anotación del entrenador antes de integrarlo en las reglas.

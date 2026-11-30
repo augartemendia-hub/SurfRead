@@ -73,15 +73,16 @@ maniobras:
       - "Llega cerca del labio (umbral: top_turn.max_lip)."
       - "Giro de vuelta hacia abajo de al menos el ángulo mínimo (umbral: top_turn.min_angle_deg)."
     distinguir_de:
-      snap: "El snap es más corto y brusco (tasa alta o núcleo muy corto)."
+      snap: "El snap es más corto y brusco y la cola derrapa levantando spray; el top turn es un giro amplio y fluido sobre el canto, con las quillas agarradas y sin spray (entrenador, 2026-11-30)."
       re_entry: "En el re-entry la trayectoria cruza la línea del labio antes de volver."
       cutback: "El top turn vuelve hacia abajo; el cutback vuelve hacia la zona que rompe."
 
   snap:
     estado: implementada
-    definicion: "Giro radical, rápido y de radio corto en la parte alta de la ola, que suele levantar agua."
+    definicion: "Giro muy cerrado, explosivo y brusco en la parte alta de la ola: la cola derrapa y suelta ligeramente las quillas, levantando spray. Sirve para reaccionar en secciones verticales o cerrar un giro en poco espacio."
     reglas:
       - "Cumple top_turn."
+      - "Hay spray: sin spray no hay snap (entrenador, 2026-11-30). Señal: agua blanca lanzada por encima de la cresta junto al surfista en el giro (en prueba)."
       - "Tasa de giro máxima alta (umbral: top_turn.snap_min_rate_deg_s) o núcleo muy corto (umbral: top_turn.snap_max_duration_s)."
     variantes:
       fins_free: "La cola y las quillas se salen y derrapan por encima del labio (futura: necesita ver la tabla)."

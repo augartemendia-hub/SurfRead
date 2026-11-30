@@ -132,6 +132,8 @@ fade:                           # at the start: heads towards the breaking part,
   min_reverse_s: 0.4
   min_reverse_speed: 0.5
   max_turn_s: 1.5               # then travels with the wave again within this
+  report: false                 # not shown (coach, 2026-11-30: not a manoeuvre he marks); it
+                                # still stops the first reverse travel reading as a cutback
 
 layback:                        # attribute of a turn: torso laid back against the travel
   min_lean_back: 0.6            # horizontal torso component pointing backwards (0-1)

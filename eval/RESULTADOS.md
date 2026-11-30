@@ -861,3 +861,9 @@ caderas ≤ 0,3 (huecos de ≤ 4 fotogramas rellenados); de pie por el tronco so
 vistas arriba, si no, solo por el recuadro alto. MAH00012: take-off 0,1-1,7 s (entrenador
 1,3-2,3); los dos take-offs anotados de Zarautz, bien. HF test take-off 38 → 42 % (+1 clip),
 total 60,5 → 61 %; val igual.
+
+## Fade oculto (2026-11-30)
+
+El entrenador no usa "fade" (no lo marca en ningún vídeo). Se deja de mostrar (`fade.report: false`)
+pero sigue evitando que el primer tramo hacia atrás tras el take-off se lea como cutback. MAH00012:
+take-off y luego bottom turn. Métricas sin cambio.

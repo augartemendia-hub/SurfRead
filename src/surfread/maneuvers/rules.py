@@ -934,7 +934,10 @@ def label_ride(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> lis
         turns = [m for m in turns if not (m.label == "cutback" and m.start <= fade.end)]
     mark_closeout(turns, sig, cfg)
     out = list(turns)
-    out += [x for x in (to, fade, detect_wipeout(sig, cfg)) if x is not None]
+    # The fade still removes the false cutback above; it is reported only if asked for
+    # (``fade.report``): the coach does not use it and it is not a scored manoeuvre.
+    shown_fade = fade if bool(cfg["fade"].get("report", True)) else None
+    out += [x for x in (to, shown_fade, detect_wipeout(sig, cfg)) if x is not None]
     if clip and to is None:  # after a take-off, reverse travel is the fade
         rv = detect_reversal(sig, turns, cfg)
         if rv is not None:

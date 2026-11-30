@@ -23,3 +23,13 @@ build/
 
 # macOS
 .DS_Store
+
+# paper build outputs and figures with people
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/main.pdf
+paper/figs/*.jpg
+paper/figs/*.png

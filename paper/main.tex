@@ -1,0 +1,279 @@
+% SurfRead -- manuscript draft for IEEE Transactions on Circuits and Systems for Video Technology.
+% Template: IEEEtran v1.8b (journal mode), from CTAN. Build: see paper/README.md.
+% Figures use own or consented footage only (CLAUDE.md). Third-party data appear as numbers only.
+% [TODO] marks parts that need the own dataset or a check before submission.
+\documentclass[journal]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+\title{SurfRead: Wave-Aware Detection, Tracking and\\Manoeuvre Recognition in Surfing Video}
+
+\author{Axier~Ugartemendia%
+\thanks{A. Ugartemendia is with the Universidad de Navarra, Spain. \todo{department, address, e-mail; co-authors}}%
+\thanks{Manuscript received \todo{date}.}}
+
+\markboth{IEEE Transactions on Circuits and Systems for Video Technology,~Vol.~XX, No.~X, \todo{month}~2027}%
+{Ugartemendia: SurfRead: Wave-Aware Manoeuvre Recognition in Surfing Video}
+
+\maketitle
+
+\begin{abstract}
+Analysing surfing technique from video requires understanding the wave, the surfer and what the
+surfer does on the wave at the same time. No peer-reviewed system recognises surfing manoeuvres
+from video: prior work relies on inertial sensors worn by the surfer, or only detects surfers.
+We present SurfRead, a pipeline that (i)~detects and tracks the surfer, (ii)~segments the
+\emph{surfed} wave into face and whitewater and tracks its crest and base, (iii)~places the
+surfer on the wave face, and (iv)~recognises manoeuvres with explainable geometric rules, a
+pose-sequence model, a video model and their fusion. The wave is found without manual training
+labels: a dynamic-programming crest tracker over edge and monocular-depth cues is combined with a
+lightweight segmenter trained on pseudo-labels filtered by the agreement of two independent cues.
+Against colour segmentation, the wave IoU rises from 0.36 to 0.79 on annotated clips. On a public
+four-class manoeuvre dataset, pose--video fusion reaches 92\% accuracy, and the rules, which
+explain every decision, 40\%. \todo{results on the own Zarautz dataset (22 clips).}
+\end{abstract}
+
+\begin{IEEEkeywords}
+Sports video analysis, surfing, action recognition, wave segmentation, explainable rules,
+pseudo-labelling.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{S}{urfing} manoeuvres are defined relative to the wave: a bottom turn happens at
+the base of the wave, a top turn near its crest, and a cutback turns back towards the breaking
+section. A generic action classifier does not know where the wave is, so it cannot explain its
+decision in the terms a coach uses. Surfing is also a hard scene for computer vision: the wave
+changes shape, breaks and hides the surfer, the camera pans and zooms, and the surfer is often
+small in the frame.
+
+We found no peer-reviewed work that recognises surfing manoeuvres from video
+(Section~\ref{sec:related}). This paper presents SurfRead, a system that recognises manoeuvres
+with the wave as a reference. Our contributions are:
+\begin{enumerate}
+\item A complete, reproducible pipeline: surfer detection and tracking $\rightarrow$ surfed wave
+$\rightarrow$ trajectory on the wave face $\rightarrow$ manoeuvre (Fig.~\ref{fig:pipeline}).
+\item A detector of the \emph{surfed} wave that needs no manual training labels: crest and base
+tracking with a Viterbi search over edge and monocular-depth cues, plus a lightweight segmenter
+on frozen DINOv2 features trained on pseudo-labels filtered by the agreement of two independent
+cues.
+\item Measurable definitions of 14 manoeuvres validated by a coach, and a rule-based recogniser
+that explains each decision, compared with pose, video and fusion models.
+\item An analysis of limits: five cues for the 360 spin, none of which separates it from both
+the re-entry and the cutback at this video quality.
+\item \todo{An own, publishable dataset (22 clips, Zarautz, medium-high level) with manoeuvre
+and wave annotations and inter-annotator agreement.}
+\end{enumerate}
+
+\section{Related Work}\label{sec:related}
+\textbf{Surfing with wearable sensors.} Inertial and GNSS sensors detect ridden waves with
+97.5\% precision and 94.2\% recall over 327 waves~\cite{gomes2019surf} and begin to
+characterise turns~\cite{surfmaneuvers2020phone,hoettinger2014surf}. They need a device on the
+surfer and do not see the wave or the position on its face.
+
+\textbf{Surfers in video.} Beach-webcam systems detect and track surfers and separate waiting
+from riding~\cite{oceans2023surf}. A public dataset of 1{,}062 clips in four manoeuvre
+classes~\cite{2nzi2024dataset} has been used with video classifiers, but not in peer-reviewed
+work, and without wave understanding or explanation.
+
+\textbf{Waves and whitewater.} Coastal-imaging work classifies active breaking against passive
+foam~\cite{stringari2021breaking} and segments foam from fixed cameras~\cite{yin2024foam}. These
+methods assume a fixed shore camera and do not segment the specific wave being ridden.
+
+\textbf{Fine-grained sports actions.} FineGym~\cite{shao2020finegym} and
+Diving48~\cite{li2018diving48} benchmark fine-grained actions, where skeleton models perform
+well. Their background is static; in surfing the context (the wave) defines the action.
+
+\todo{Extend with Google Scholar, CVsports (CVPR) and MMSports (ACM MM); check whether prior
+student projects on surf-manoeuvre recognition need citing.}
+
+\section{Method}\label{sec:method}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=2pt, align=left, font=\scriptsize, text width=1.75cm,
+              minimum height=1.35cm, inner sep=3pt},
+  arr/.style={-{Stealth[length=4pt]}, semithick}]
+\node[box] (s) {\textbf{1 Surfer}\\YOLO11 + ByteTrack\\RTMPose-m\\no pose if tiny};
+\node[box, right=0.22cm of s, fill=blue!8, draw=blue!60, very thick] (w)
+  {\textbf{2 Surfed wave}\\crest/base Viterbi\\edges + depth\\DINOv2 segmenter};
+\node[box, right=0.22cm of w] (t) {\textbf{3 Trajectory}\\height on face\\up/down turns\\heading, foam};
+\node[box, right=0.22cm of t] (m) {\textbf{4 Manoeuvre}\\explainable rules\\pose + video\\fusion};
+\draw[arr] (s) -- (w); \draw[arr] (w) -- (t); \draw[arr] (t) -- (m);
+\end{tikzpicture}
+\caption{SurfRead pipeline. The surfed wave (highlighted) gives stages 3 and 4 the reference a
+generic classifier lacks. All thresholds live in configuration files; no language model is called.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Surfer}
+Surfers are detected with YOLO11n~\cite{jocher2024yolo11} and tracked with
+ByteTrack~\cite{zhang2022bytetrack}; if the surfer appears in fewer than 60\% of the frames, the
+pass is repeated with YOLO11s. One surfer per video is kept: the track that spends most time on
+water. Pose is estimated with RTMPose-m~\cite{jiang2023rtmpose} (26 keypoints). When the surfer's
+median box is below 8\% of the frame height or 50~px, pose is skipped and only the trajectory is
+analysed.
+
+\subsection{Surfed wave}
+\textbf{Shots.} Blank frames ($\geq 90\%$ dark pixels) carry no wave. Shot cuts are found with a
+histogram distance (threshold 0.5) and the crest is tracked separately in each shot.
+
+\textbf{Crest and base.} For every frame we compute full-width edge profiles over image rows and
+a monocular depth profile (Depth Anything V2 Small~\cite{yang2024depthv2}, every second frame).
+A Viterbi search~\cite{forney1973viterbi} over rows tracks the crest with a prior at the surfer,
+a smoothness term and a penalty for crests lower than 0.8 surfer heights. The base mixes the
+prior, a wave-height estimate and the last wave row of the learned segmenter.
+
+\textbf{Learned segmenter.} A small convolutional head on frozen DINOv2-small
+features~\cite{oquab2023dinov2} takes an extra channel with the surfer's box, so that it
+segments the wave being ridden. It is trained on 659 pseudo-labels: frames where the band from
+edges and depth agrees ($\geq 0.6$) with an independent CLIPSeg~\cite{luddecke2022clipseg} band.
+Against human annotation, the kept pseudo-labels reach an IoU of 0.81 (0.74 without the filter).
+
+\textbf{Fallbacks.} CLIPSeg is used when the surfer is not visible or mostly off the water. A
+diagonal-wave mode (drone views) uses the segmenter's shape when $\geq 20\%$ of a shot, and at
+least 1~s, is tilted by more than $12^\circ$.
+
+\subsection{Trajectory on the wave}
+Camera motion is compensated and the surfer's height on the face is expressed as the distance
+below the crest, in body heights. Up/down turning points are found with a zig-zag filter
+(minimum swing 0.8 body heights). We also measure the heading relative to the wave, contact with
+whitewater and height relative to the lip.
+
+\subsection{Manoeuvres}
+\textbf{Rules.} Each turn is labelled from measurable criteria: where on the face it happens, its
+angle, its rate, the time spent travelling back towards the break and the whitewater around the
+surfer. Every label carries its reasons as text (e.g.\ ``cutback: turns at the top and travels
+back towards the breaking section for 1.2~s''). \todo{Table of the 14 definitions.}
+
+\textbf{Pose model.} A small temporal convolutional network over the pose sequence and the wave
+signals.
+
+\textbf{Video model.} Frozen VideoMAE-base~\cite{tong2022videomae} features with a linear head.
+
+\textbf{Fusion.} A weighted mean of the class probabilities, with the weight chosen on validation.
+
+\section{Data}\label{sec:data}
+Table~\ref{tab:data} lists the data. Figures in this paper use own or consented footage only;
+third-party footage contributes numbers only.
+
+\begin{table}[t]
+\caption{Data used in this work}\label{tab:data}
+\centering\scriptsize
+\begin{tabular}{@{}p{2.1cm}p{2.6cm}p{2.7cm}@{}}
+\toprule
+Set & Content & Annotation \\
+\midrule
+Own (Zarautz) & 22 clips, medium-high level, consented & \todo{manoeuvres; $\sim$100 wave frames; second annotator} \\
+Own (early) & 2 rides & wave polygons; 13 coach marks \\
+Open (CC0/CC BY) & 2 videos, drone and shore & visual check \\
+Wave set & 7 clips (2 own, 5 third-party) & face and foam polygons, lines \\
+Aerial set & 4 third-party clips & polygons, 32 frames \\
+surf-maneuvers~\cite{2nzi2024dataset} & 1{,}062 clips, 4 classes & one label per clip \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Experiments}\label{sec:experiments}
+
+\subsection{Wave detection}
+Metrics: IoU of the surfed wave (face $\cup$ foam) and of the foam; temporal stability;
+``jumps'' (visible abrupt changes between frames); line error at the surfer (body heights); time
+per frame on a laptop (Apple CPU+GPU). Table~\ref{tab:wave} compares methods.
+
+\begin{table}[t]
+\caption{Wave detection on 7 annotated clips and 4 aerial clips}\label{tab:wave}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Method & Wave & Foam & Stab. & Jumps & Line err. & Wave (aer.) & ms \\
+\midrule
+Colour & 0.36 & 0.36 & 0.90 & 20\% & 0.69 & 0.37 & 12 \\
+Fixed band at surfer & 0.64 & 0.46 & \textbf{0.93} & \textbf{2\%} & 0.47 & 0.48 & 28 \\
+CLIPSeg (zero-shot) & 0.55 & 0.47 & 0.84 & 22\% & 0.58 & 0.66 & 200 \\
+Learned segmenter & 0.74 & 0.54 & 0.91 & 6\% & 0.50 & \textbf{0.81} & 77 \\
+\textbf{SurfRead (lines + seg.)} & \textbf{0.79} & \textbf{0.60} & 0.92 & \textbf{2\%} & \textbf{0.27} & 0.69 & 135 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The line tracker wins on waves with several crests in the frame (CLIPSeg drops to 0.12 on one
+own clip); the segmenter wins on aerials, where the crest rises with the airborne surfer.
+Ablations that did not help and were removed: a tilted crest, SAM~2~\cite{ravi2024sam2} for the
+foam (0.77/0.60, one own clip falls to 0.27) and SAM~2 to refine pseudo-labels (0.76 to 0.58).
+
+\subsection{Trajectory against a coach}
+On 13 turning points marked by a coach on 2 own rides, the nearest key frame is 0.18~s away on
+average (0.30~s with the colour wave), and 69\% of the marks are within 0.25~s (54\% before).
+
+\subsection{Manoeuvre recognition}
+Table~\ref{tab:man} reports broad accuracy on the test split of surf-maneuvers (211 clips;
+a roller counts as re-entry, top turn or snap).
+
+\begin{table}[t]
+\caption{Manoeuvre accuracy (test, 211 clips)}\label{tab:man}
+\centering\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Wave used & Rules & Pose & Video & Fusion \\
+\midrule
+Colour wave & 19\% & 86\% & 82\% & 91\% \\
+SurfRead wave & 34\% & 89\% & 82\% & \textbf{92\%} \\
+\quad + top turn $\geq 50^\circ$ & \textbf{40\%} & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A better wave improves the rules and the pose model, which use the surfer's position on it; the
+video model does not use it. Rules are less accurate than learned models but are the only
+component that says why. \todo{Per-class results; comparison with the public VideoMAE model of
+the dataset authors; own-dataset results per class.}
+
+\subsection{Limits: the 360 spin}
+We tested five cues on train+val; none separates the 360 from both the re-entry and the
+cutback: shoulder and hip crossings (360 87\%, re-entry 59\%, cutback 86\% of clips), shoulder
+narrowing (87\% vs.\ 82\%), board rotation with SAM~2 (median $90^\circ$ vs.\ $72^\circ$, none
+$\geq 270^\circ$), optical-flow rotation in the surfer crop (AUC 0.51) and trajectory (separates
+it from the cutback, 0~s vs.\ 0.9~s travelling back, but not from the re-entry). The learned
+models do recognise it (pose 89\%, fusion 92\%).
+
+\subsection{Own dataset}
+\todo{Results on the 22 Zarautz clips: manoeuvre recognition per class against the owner's
+annotation, inter-annotator agreement, wave IoU on $\sim$100 frames, qualitative figure.}
+
+\section{Limitations and Discussion}
+Five of the seven wave clips and all manoeuvre numbers above come from third-party footage, with
+a single annotator. All footage is medium-high or professional level, and the own dataset comes
+from one beach. The public dataset has only four classes. The top-turn threshold was lowered to
+$50^\circ$ because camera pans flatten the trajectory, but the dataset has no clips without a top
+turn to measure false positives. Re-entry and top turn are separated by the crest height (feet
+0.34 body heights below it on median), so the boundary depends on crest accuracy. One ride per
+video is analysed. Tiny surfers (drone) have no pose. Foam is the weakest part (IoU 0.60).
+
+Rules do not reach learned models (40\% vs.\ 92\%), but they are the only component that
+explains a decision. We propose that the learned model names the manoeuvre and the rules provide
+the explanation and a consistency check.
+
+\section{Conclusion}
+\todo{Write after the own-dataset results.}
+
+\section*{Acknowledgment}
+\todo{Coach annotators; surfers who consented to be filmed.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

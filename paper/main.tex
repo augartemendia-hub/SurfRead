@@ -46,7 +46,10 @@ four-class dataset from 19\% to 60\% while every decision is explained; learned 
 and public end-to-end video transformers, reach 90--92\%. On 21 own recreational videos
 annotated by a coach (110 manoeuvres), all learned models drop below a majority baseline, the
 rules recover 55\% of manoeuvre families (63\% with thresholds tuned leaving each video out),
-and turn kinematics agree with coaching: bottom turns gain speed, snaps lose it.
+and turn kinematics agree with coaching: bottom turns gain speed, snaps lose it. Explainable-AI
+methods (exact SHAP, permutation, SmoothGrad, occlusion, attention) show that the learned models
+rely less on the surfer on recreational footage; a SurfRead-guided crop on small surfers lifts
+a public VideoMAE's balanced accuracy there from 68\% to 88\%.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -78,6 +81,9 @@ public dataset rises from 19\% to 60\%, and each label comes with its reasons.
 \item An honest benchmark: baselines, confidence intervals resampled by video, public
 end-to-end video models reproduced, an ablation of the wave signals in a learned model, and a
 coach-annotated set of own recreational footage that exposes a large domain gap.
+\item Explainable-AI analysis of the learned models (exact group SHAP, permutation, SmoothGrad,
+occlusion, attention rollout) with a measure of how much each looks at the surfer, and a
+SurfRead-guided crop that follows from it (balanced accuracy 68\% $\rightarrow$ 88\% on own clips).
 \item Turn kinematics from monocular video (speed, radius, centripetal acceleration) that agree
 with coaching, and measured negative results (snap vs.\ top turn turn by turn; the 360 spin).
 \end{enumerate}
@@ -348,6 +354,7 @@ Method & Acc. & Bal. & Acc. & Bal. \\
 Always ``roller'' & 49\% & 25\% & 80\% & 25\% \\
 VideoMAE, public fine-tuned & 90\% & 88\% & 45\% & 68\% \\
 TimeSformer, public fine-tuned & 91\% & 91\% & 62\% & 73\% \\
+VideoMAE + SurfRead surfer crop & 89\% & 86\% & 60\% & \textbf{88\%} \\
 ST-GCN (skeleton only) & 82\% & 84\% & 56\% & 74\% \\
 \midrule
 SurfRead rules & 60\% & 52\% & 51\% & 58\% \\
@@ -391,6 +398,87 @@ coach's manoeuvres and SurfRead's. The take-off (prone with the hips at the feet
 up), the bottom turns and the snaps are found in place; the final aerial is missed.}
 \label{fig:ride}
 \end{figure*}
+
+\subsection{What do the models look at? Explainable AI}
+We explain the learned models with four post-hoc methods and compare them with the rules'
+built-in explanations.
+
+\textbf{Pose model: SHAP and permutation.} Exact Shapley values~\cite{lundberg2017shap} over
+six groups of input features (64 coalitions per clip; an absent group takes its mean on the
+public train frames) and permutation importance~\cite{breiman2001rf} (each group swapped
+between clips) agree on what the model relies on (Table~\ref{tab:shap}): the keypoints carry
+66\% of $|\phi|$ on the public test and are the top group in 90\% of the clips; permuting them
+costs 52 points, any other group at most 1. On own clips, where the pose of small surfers is
+less reliable, the keypoints fall to 43\% and the box (18\%) and the wave (12\%) take over part
+of the decision. The two methods rank the groups with a Spearman agreement of 0.60.
+
+\begin{table}[t]
+\caption{Pose model: share of mean $|\phi|$ (exact SHAP) and accuracy drop when the group is permuted}\label{tab:shap}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Public test} & \multicolumn{2}{c}{Own clips} \\
+Group & SHAP & Perm. drop & SHAP & Perm. drop \\
+\midrule
+Keypoints (26 $\times$ 2) & \textbf{66\%} & \textbf{52 pts} & \textbf{43\%} & \textbf{13 pts} \\
+Keypoint visibility & 6\% & 1 & 10\% & 0 \\
+Body signals & 6\% & $-$1 & 10\% & $-$1 \\
+Box (aspect, size) & 5\% & 0 & 18\% & 0 \\
+Motion (compensated) & 8\% & 0 & 7\% & $-$2 \\
+Wave (crest, foam, face) & 8\% & 1 & 12\% & $-$1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Video models: heat maps.} For the public VideoMAE and TimeSformer we compute SmoothGrad
+(gradients~\cite{smilkov2017smoothgrad}), occlusion (a 4$\times$4 grid greyed out, causal
+and gradient-free~\cite{zeiler2014visualizing}) and attention rollout (VideoMAE~\cite{abnar2020attention}),
+and measure the \emph{lift}: the share of the heat inside SurfRead's surfer box (enlarged
+1.5$\times$) divided by the box's share of the frame (1 = no preference for the surfer).
+Fig.~\ref{fig:xai} shows examples and Table~\ref{tab:xai} the medians. All methods place more
+heat on the surfer than chance. The gradient maps do so even when the prediction is wrong
+(VideoMAE, own clips: lift 4.9 right, 4.2 wrong), as gradients mostly trace edges; occlusion, which
+measures what the decision actually depends on, separates them: on own clips VideoMAE's
+correct predictions depend on the surfer (lift 2.4) and its errors do not (0.1). Models rely
+less on the surfer on own clips than on the public test (occlusion: VideoMAE 1.4 vs.\ 2.3,
+TimeSformer 1.8 vs.\ 3.9), and the methods agree only partly (Spearman 0.04--0.86 between
+methods, clip by clip). This motivated a SurfRead-guided crop: when the surfer is small
+(box below 15\% of the frame height), VideoMAE sees a square of 6 box sizes around the surfer.
+On own clips its balanced accuracy rises from 68\% to 88\%, the best of all methods, while the
+public test barely moves (90\% $\rightarrow$ 89\%); TimeSformer does not benefit (62\% $\rightarrow$
+42\% on own clips).
+
+\begin{table}[t]
+\caption{Heat-map lift on the surfer (median; 1 = chance)}\label{tab:xai}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{Public test (60)} & \multicolumn{2}{c}{Own clips (55)} \\
+Model & Method & Lift & right / wrong & Lift & right / wrong \\
+\midrule
+VideoMAE & SmoothGrad & 2.80 & 2.78 / 3.71 & 4.37 & 4.91 / 4.22 \\
+ & Occlusion & 2.34 & 2.09 / 4.66 & 1.43 & \textbf{2.37 / 0.10} \\
+ & Attention & 1.28 & 1.27 / 1.30 & 1.33 & 1.35 / 1.32 \\
+TimeSformer & SmoothGrad & 2.68 & 2.62 / 4.10 & 3.36 & 2.94 / 3.62 \\
+ & Occlusion & 3.86 & 3.91 / 2.97 & 1.82 & 1.90 / 1.82 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/xai_videomae.png}
+\caption{Heat maps of the public VideoMAE on own clips (SmoothGrad, occlusion, attention); white:
+SurfRead's surfer box. Top two: right, heat on the surfer and the spray. Bottom: wrong (cutback
+read as take-off), heat on the foam; here the tracker's box is on another person, a limit of the
+lift measure.}
+\label{fig:xai}
+\end{figure}
+
+Post-hoc methods say where a model looked, and they disagree with each other; the rules say what
+happened, in the coach's terms (``stops for 0.36~s high on the wave: snap'').
 
 \subsection{Turn kinematics}
 Table~\ref{tab:kin} reports the kinematics of the coach-annotated manoeuvres on the own

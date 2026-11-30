@@ -53,3 +53,5 @@ Goal: the minimum recording quality a coach needs.
 6. Sensitivity to resolution and frame rate (1080p/720p/480p, 30/15 fps).
 7. Acknowledgment: coach annotators and the surfers who consented to be filmed.
 Also: verify the references marked "TODO verify" in refs.bib; long URL of ref. [10].
+    # explainable-AI figure (heat maps on own clips), then stack the three VideoMAE strips:
+    uv run python eval/explicar_video.py --root data/propios_clips --cache out/propios_clips

@@ -918,3 +918,22 @@ mide < 15 % del alto (mediana: público 23 %, Zarautz 10 %).
 (acierto, entre paréntesis acierto medio por clase). Recorte siempre (6×): público VideoMAE 82 %,
 TimeSformer 81 %. VideoMAE + recorte adaptativo: el mejor acierto medio por clase en Zarautz;
 TimeSformer empeora (sus 8 fotogramas y su atención dividida parecen necesitar contexto).
+
+**Mapas de calor de los modelos de vídeo públicos** (`eval/explicar_video.py`; SmoothGrad en CPU:
+78 s → 4 s por clip frente a la GPU MPS). Lift = parte del calor en la caja del surfista (×1,5)
+/ parte de la imagen; mediana (acertados / fallados):
+
+| | Público (60) | Zarautz (55) |
+|---|---|---|
+| VideoMAE SmoothGrad | 2,80 (2,78 / 3,71) | 4,37 (4,91 / 4,22) |
+| VideoMAE oclusión | 2,34 (2,09 / 4,66) | 1,43 (**2,37 / 0,10**) |
+| VideoMAE atención | 1,28 | 1,33 |
+| TimeSformer SmoothGrad | 2,68 | 3,36 |
+| TimeSformer oclusión | 3,86 | 1,82 |
+
+Todos miran al surfista más que el azar. Los gradientes lo hacen también cuando fallan; la
+oclusión (causal) separa: en Zarautz los aciertos de VideoMAE dependen del surfista y los fallos no.
+En Zarautz dependen menos del surfista que en el público (oclusión 1,4 frente a 2,3; 1,8 frente a
+3,9). Acuerdo entre métodos, clip a clip: Spearman 0,04-0,86. Límite: el lift usa la caja del
+seguidor; en algún clip está en otra persona. En el artículo: sección "What do the models look
+at?", tablas VII y VIII, figura 4.

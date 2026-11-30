@@ -39,30 +39,31 @@ from surfread.eval_hf import clip_id, is_correct, list_clips, load_eval_config
 
 
 def smoothgrad(model: Any, x: Any, target: int, n: int = 4, sigma: float = 0.15) -> np.ndarray:
+    """All ``n`` noisy copies in one batch (one forward/backward on the GPU)."""
     import torch
 
-    acc = torch.zeros_like(x)
-    for _ in range(n):
-        xn = (x + sigma * torch.randn_like(x)).requires_grad_(True)
-        (g,) = torch.autograd.grad(model(pixel_values=xn).logits[0, target], xn)
-        acc += g.abs()
-    sal = (acc / n)[0].amax(dim=1).detach().cpu().numpy()  # (T, 224, 224)
+    xn = x.repeat(n, 1, 1, 1, 1) + sigma * torch.randn((n, *x.shape[1:]), device=x.device)
+    xn.requires_grad_(True)
+    (g,) = torch.autograd.grad(model(pixel_values=xn).logits[:, target].sum(), xn)
+    sal = g.abs().mean(0).amax(dim=1).detach().cpu().numpy()  # (T, 224, 224)
     return np.stack([cv2.GaussianBlur(s, (0, 0), 4) for s in sal])
 
 
 def occlusion(model: Any, x: Any, target: int, grid: int = 4) -> np.ndarray:
+    """The ``grid`` x ``grid`` occluded copies in one batch."""
     import torch
 
     step = 224 // grid
-    heat = np.zeros((224, 224), np.float32)
+    cells = [(i, j) for i in range(grid) for j in range(grid)]
+    xo = x.repeat(len(cells), 1, 1, 1, 1)
+    for b, (i, j) in enumerate(cells):
+        xo[b, ..., i * step : (i + 1) * step, j * step : (j + 1) * step] = 0.0  # mean grey
     with torch.no_grad():
         p0 = torch.softmax(model(pixel_values=x).logits, -1)[0, target].item()
-        for i in range(grid):
-            for j in range(grid):
-                xo = x.clone()
-                xo[..., i * step : (i + 1) * step, j * step : (j + 1) * step] = 0.0  # mean grey
-                p = torch.softmax(model(pixel_values=xo).logits, -1)[0, target].item()
-                heat[i * step : (i + 1) * step, j * step : (j + 1) * step] = max(p0 - p, 0.0)
+        p = torch.softmax(model(pixel_values=xo).logits, -1)[:, target].cpu().numpy()
+    heat = np.zeros((224, 224), np.float32)
+    for b, (i, j) in enumerate(cells):
+        heat[i * step : (i + 1) * step, j * step : (j + 1) * step] = max(p0 - float(p[b]), 0.0)
     return np.repeat(heat[None], x.shape[1], axis=0)
 
 
@@ -132,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     hf_cache = str(resolve_repo_path("models/hf"))
     out_csv = cache / f"xai_{args.split}.csv"
+    torch.set_num_threads(10)
     rows: list[dict[str, Any]] = []
     for name, (repo, rev) in MODELS.items():
         conf = AutoConfig.from_pretrained(repo, revision=rev, cache_dir=hf_cache)
@@ -146,6 +148,16 @@ def main(argv: list[str] | None = None) -> int:
             attn_implementation="eager",
         ).to(device)
         model.eval()
+        # Gradients are ~20 x faster on the CPU than on Apple's MPS for these models: a CPU
+        # copy computes SmoothGrad; the GPU copy does the forward passes.
+        model_cpu = AutoModelForVideoClassification.from_pretrained(
+            repo,
+            revision=rev,
+            cache_dir=hf_cache,
+            use_safetensors=True,
+            attn_implementation="eager",
+        )
+        model_cpu.eval()
         n = int(getattr(conf, "num_frames", 16))
         shown = 0
         for c_i, (split, clase, path) in enumerate(clips):
@@ -162,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
             pred = str(conf.id2label[target])
             right = pred == clase or is_correct(clase, pred, cfg)
             maps = {
-                "smoothgrad": smoothgrad(model, x, target),
+                "smoothgrad": smoothgrad(model_cpu, x.cpu(), target),
                 "occlusion": occlusion(model, x, target),
             }
             ro = rollout(model, x, conf)

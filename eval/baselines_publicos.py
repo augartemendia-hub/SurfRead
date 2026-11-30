@@ -166,10 +166,10 @@ def main(argv: list[str] | None = None) -> int:
                     cd / clip_id(split_of[str(path)], cls_of[str(path)], path) / "track.csv"
                 )
                 cap0 = cv2.VideoCapture(str(path))
-                fh = cap0.get(cv2.CAP_PROP_FRAME_HEIGHT) or 1.0
+                frame_h = cap0.get(cv2.CAP_PROP_FRAME_HEIGHT) or 1.0
                 cap0.release()
                 hs = [b[3] - b[1] for b in bx0.values()]
-                small = bool(hs) and float(np.median(hs)) / fh < args.si_menor
+                small = bool(hs) and float(np.median(hs)) / frame_h < args.si_menor
             if args.recorte > 0 and small:
                 raw = sample_frames(path, n, "raw")
                 cdir = (

@@ -51,6 +51,11 @@ top_turn:
   min_angle_deg: 50             # heading change back down. README says > 90°, but broadcast
                                 # pans flatten the compensated trajectory: rollers measure ~65°
                                 # (HF train+val: 90° → 29 % broad, 50° → 39 %; cutbacks unchanged)
+  snap_min_stall_s: 0.2         # snap = the surfer stops this long while turning (speed below
+  stall_rel_speed: 0.35         # this share of the entry speed): the tail slides and throws
+                                # spray; a top turn is a continuous arc (coach's Zarautz turns:
+                                # stop >= 0.2 s in 80 % of snaps, 20 % of top turns). Without it
+                                # (null) the old rate / core rule below applies.
   snap_min_rate_deg_s: 600      # peak heading rate for a snap (short radius) …
   snap_max_duration_s: 0.4      # … or a very short turn core
 
@@ -89,6 +94,15 @@ re_entry:                       # vertical attack that crosses the lip line and 
   max_lip: -0.3                 # feet at least this far above the lip line (between top_turn
                                 # max_lip and aerial max_lip)
   min_attack_deg: 50            # entry heading: mostly upwards (0 = along the wave, 90 = up)
+  # Coach: high on the wave the surfer goes back the way they came and turns again the
+  # original way (back and forth). Measured around the turn (from 0.2 s before to after_s
+  # after it): time travelling back, then with the wave again.
+  min_back_s: .inf              # DISABLED (2026-11-30): on the coach's 7 re-entries the turn
+                                # segment shows little travel back (0.03-0.24 s) while several
+                                # snaps go back and forth 0.4-0.8 s; enable with ~0.15 once
+                                # more re-entries are annotated
+  max_back_s: 1.0               # longer: a cutback
+  after_s: 0.6
 
 closeout:                       # last turn against a section closing out
   end_window_s: 1.0             # the turn ends within this of the end of the ride

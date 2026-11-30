@@ -90,9 +90,9 @@ def _sine_ride(n: int = 120, fps: float = 30.0, torso: np.ndarray | None = None)
 
 def test_label_ride_on_sine(rules: dict[str, Any]) -> None:
     labels = [m.label for m in label_ride(_sine_ride(), rules)]
-    assert labels[:3] == ["snap", "bottom_turn", "snap"] or labels[:3] == [
-        "top_turn", "bottom_turn", "top_turn",
-    ]  # fmt: skip
+    # Snap or top turn depends on whether the surfer stalls in the turn (stall rule).
+    assert labels[0] in ("snap", "top_turn") and labels[2] in ("snap", "top_turn")
+    assert labels[1] == "bottom_turn"
     for m in label_ride(_sine_ride(), rules):
         assert 3 <= len(m.key_frames) <= 5 and m.peak in m.key_frames
         assert m.start <= m.peak <= m.end

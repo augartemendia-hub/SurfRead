@@ -281,7 +281,33 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> 
                 k2 = j2
             else:
                 k2 += 1
+        # Stall: snaps stop for a few frames while the tail throws spray; top turns keep
+        # moving (coach's Zarautz turns: a stop >= 0.2 s in 80 % of snaps, 20 % of top turns).
+        speed = np.hypot(along, up)
+        pre = speed[max(0, lo - round(0.5 * fps)) : lo]
+        v_in = (
+            float(np.nanmedian(pre))
+            if np.isfinite(pre).sum() >= 3
+            else float(np.nanmedian(speed[lo : min(n, lo + 4)]))
+        )
+        stall_rel = float(cfg["top_turn"].get("stall_rel_speed", 0.35))
+        slow = speed[lo : hi + 1] < stall_rel * v_in if v_in > 0 else np.zeros(hi - lo + 1, bool)
+        run = best_run = 0
+        for sl in slow:
+            run = run + 1 if sl else 0
+            best_run = max(best_run, run)
+        # Back and forth (re-entry): travel back towards where the surfer came from, then
+        # with the wave again, around the turn.
+        re_cfg = cfg["re_entry"]
+        w_lo = max(0, lo - round(0.2 * fps))
+        w_hi = min(n, hi + 1 + round(float(re_cfg.get("after_s", 0.6)) * fps))
+        back = np.nonzero(along[w_lo:w_hi] <= -min_rev)[0]
+        back_s = len(back) / fps
+        returns = bool(back.size) and bool(np.any(along[w_lo + int(back[-1]) : w_hi] >= min_rev))
         feats = {
+            "stall_s": best_run / fps,
+            "back_s": back_s,
+            "back_returns": float(returns),
             "t_start": float(sig.t[lo]),
             "t_peak": float(sig.t[i]),
             "t_end": float(sig.t[hi]),
@@ -471,6 +497,18 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
             f"{_f(-f['lip_min'])} above the lip line (≥ {_f(-float(re['max_lip']))}) and back down"
         )
         return _layback(m, cfg)
+    high = (np.isfinite(fpos) and fpos <= float(tt["max_face_pos"])) or lip <= float(tt["max_lip"])
+    back_s = f.get("back_s", 0.0)
+    if (
+        high and back_s >= float(re.get("min_back_s", math.inf))
+        and back_s <= float(re.get("max_back_s", 0.0)) and f.get("back_returns", 0.0) > 0
+    ):  # fmt: skip
+        m.label = "re_entry"
+        r.append(
+            f"high on the wave, goes back the way it came for {_f(back_s)} s "
+            f"(≥ {re['min_back_s']} s) and turns again the original way"
+        )
+        return _layback(m, cfg)
     foam_start = f.get("foam_start", foam)
     rev_after = f.get("reverse_after_s", 0.0)
     if (
@@ -526,6 +564,16 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
         r.append(f"near the lip ({_f(lip)}) but heading changes only {_f(angle, 0)}° "
                  f"(< {tt['min_angle_deg']}°)")  # fmt: skip
         return m
+    if tt.get("snap_min_stall_s") is not None and np.isfinite(f.get("stall_s", math.nan)):
+        stall = f["stall_s"]
+        m.label = "snap" if stall >= float(tt["snap_min_stall_s"]) else "top_turn"
+        r.append(f"turns back down high on the wave ({_f(lip)} below the lip)")
+        thr = tt["snap_min_stall_s"]
+        if m.label == "snap":
+            r.append(f"stops for {_f(stall)} s while turning (≥ {thr} s): the tail slides out")
+        else:
+            r.append(f"stops only {_f(stall)} s (< {thr} s): continuous arc, top turn")
+        return _layback(m, cfg)
     rate_thr = float(tt["snap_min_rate_deg_s"])
     rband = float(amb["snap_rate_band"]) * rate_thr
     short_core = f["core_s"] <= float(tt["snap_max_duration_s"])

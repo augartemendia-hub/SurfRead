@@ -246,7 +246,11 @@ SurfRead wave & 34\% & 89\% & 82\% & 92\% \\
 \quad + top turn $\geq 50^\circ$ & 40\% & -- & -- & -- \\
 \quad + stitching (s) & 42\% & \textbf{91\%} & 82\% & \textbf{92\%} \\
 \quad + face fraction & 47\% & -- & -- & -- \\
-\quad + no angle, aerial $>$ crest & \textbf{57\%} & -- & -- & -- \\
+\quad + no angle, aerial $>$ crest & 57\% & -- & -- & -- \\
+\quad + snap = stall $\geq$ 0.2 s & \textbf{60\%} & -- & -- & -- \\
+\midrule
+Always ``roller'' (majority) & \multicolumn{4}{c}{49\%} \\
+Chance (4 classes) & \multicolumn{4}{c}{25\%} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -296,8 +300,35 @@ it from the cutback, 0~s vs.\ 0.9~s travelling back, but not from the re-entry).
 models do recognise it (pose 89\%, fusion 92\%).
 
 \subsection{Own dataset}
-\todo{Results on the 22 Zarautz clips: manoeuvre recognition per class against the owner's
-annotation, inter-annotator agreement, wave IoU on $\sim$100 frames, qualitative figure.}
+Table~\ref{tab:own} applies the models trained on the public dataset, unchanged, to 55 clips
+cut around the coach's manoeuvres on the own Zarautz footage, mapped to the four public
+classes (roller: snap, top turn and re-entry; 360: aerial). \textbf{The learned models do not
+transfer}: the pose model falls from 91\% to 75\%, below always answering ``roller'' (80\%), and
+the video model to 38\%, calling a 360 or a take-off 24 of the 44 rollers. They were trained on
+professional broadcast footage; here the waves are smaller, the surfer is smaller in the frame and
+the surfing is free surfing. The rules, which use no training data, keep a balanced accuracy of
+58\%. Intervals are wide: two classes have two clips each.
+
+\begin{table}[t]
+\caption{Models trained on the public dataset, tested on own clips (55)}\label{tab:own}
+\centering\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & Acc. & 95\% CI & Balanced acc. & 95\% CI \\
+\midrule
+Chance & 25\% & & 25\% & \\
+Always ``roller'' & 80\% & & 25\% & \\
+Rules & 51\% & 38--64 & 58\% & 33--84 \\
+Pose & 75\% & 62--85 & 65\% & 49--91 \\
+Video & 38\% & 25--51 & 69\% & 44--83 \\
+Fusion & 64\% & 51--76 & 62\% & 45--87 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\todo{Rules per manoeuvre against the coach (exact label 45\%, family 55\%); second annotator;
+wave IoU on $\sim$100 frames; qualitative figure; models trained or fine-tuned on own footage.}
 
 \subsection{Sensitivity to resolution and frame rate}
 \todo{Zarautz clips at 1080p/720p/480p and 30/15 fps: detection, wave and manoeuvre agreement
@@ -315,7 +346,8 @@ The crest of a wave can rise with an airborne surfer, which underestimates the h
 aerials. One ride per video is analysed. Tiny surfers (drone) have no pose. Foam is the weakest
 part (IoU 0.60).
 
-Rules do not reach learned models (57\% vs.\ 92\%), but they are the only component that
+On the public dataset rules do not reach learned models (60\% vs.\ 92\%), but on own footage the
+learned models lose much of their advantage (Table~\ref{tab:own}); the rules are also the only component that
 explains a decision. We propose that the learned model names the manoeuvre and the rules provide
 the explanation and a consistency check.
 

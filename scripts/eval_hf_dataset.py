@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-from surfread.config import load_config
+from surfread.config import load_config, resolve_repo_path
 from surfread.eval_hf import (
     ClipResult,
     analyze_clip,
@@ -44,10 +44,15 @@ def main(argv: list[str] | None = None) -> int:
         "--no-report", action="store_true", help="only fill the per-clip cache (R4 features)"
     )
     ap.add_argument("--out", type=Path, help="output folder (default: config `out`)")
+    ap.add_argument(
+        "--root", type=Path, help="dataset root <split>/<class>/*.mp4 (default: config)"
+    )
     args = ap.parse_args(argv)
     shard_i, shard_n = (int(v) for v in args.shard.split("/"))
 
     cfg = load_eval_config()
+    if args.root is not None:
+        cfg["root"] = resolve_repo_path(str(args.root))
     splits = args.split or list(cfg["splits"])
     clips = list_clips(cfg["root"], splits)
     if args.limit:

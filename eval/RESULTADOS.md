@@ -746,3 +746,59 @@ Coherente con el entrenamiento: el bottom turn gana velocidad, el snap frena (la
 derrapa). Snap frente a top turn, solo orilla (20 / 5): pérdida de velocidad AUC 0,60; radio y
 aceleración no separan. Planar, picos aplanados por el suavizado (giros reales 1-3 g), escala
 según lo agachado que vaya el surfista. En el artículo: sección "Turn kinematics", tabla IV.
+
+## Referencias, intervalos y modelos en Zarautz (2026-11-30)
+
+`eval/evaluar_modelos.py`: reglas (reetiquetadas con la configuración actual), pose, vídeo y
+fusión sobre un conjunto, con acierto amplio, acierto medio por clase (media de recalls), IC
+95 % por bootstrap de clips, "siempre la clase más frecuente" y azar.
+
+**HF test (211; 360 36, cutback 47, roller 104, take-off 24)**, antes de la regla de la parada:
+
+| | acierto (IC 95 %) | medio por clase (IC 95 %) |
+|---|---|---|
+| azar | 25 % | 25 % |
+| siempre roller | 49 % | 25 % |
+| reglas | 56 % (50-63) | 50 % (42-57) |
+| pose | 91 % (87-95) | 91 % (87-95) |
+| vídeo | 82 % (77-87) | 85 % (80-89) |
+| fusión | 92 % (89-96) | 93 % (90-97) |
+
+**Zarautz: 55 clips recortados (±0,5 s) alrededor de las maniobras del entrenador**
+(`data/propios_clips`, clases: roller = snap/top turn/re-entry 44, 360 = aéreo 7, cutback 2,
+take-off 2):
+
+| | acierto (IC 95 %) | medio por clase (IC 95 %) |
+|---|---|---|
+| azar | 25 % | 25 % |
+| siempre roller | 80 % | 25 % |
+| reglas | 51 % (38-64) | 58 % (33-84) |
+| pose | 75 % (62-85) | 65 % (49-91) |
+| vídeo | 38 % (25-51) | 69 % (44-83) |
+| fusión | 64 % (51-76) | 62 % (45-87) |
+
+**Los modelos aprendidos no generalizan a las olas propias**: la pose cae de 91 a 75 % (por
+debajo de "siempre roller"), la fusión de 92 a 64 %, el vídeo de 82 a 38 % (llama "360" o
+"take-off" a 24 de 44 rollers). Entrenados con retransmisiones de profesionales; aquí surf
+libre, olas pequeñas, surfista más pequeño en el plano. Las clases pequeñas (2 clips) hacen
+los intervalos por clase muy anchos.
+
+## Snap por parada; re-entry por ir y volver (2026-11-30)
+
+Criterio del entrenador: el snap se queda unos fotogramas casi parado mientras saca el spray;
+el top turn es un arco continuo; el re-entry vuelve hacia donde venía y gira otra vez hacia
+donde iba. Medido en sus giros (velocidad compensada, parada = < 35 % de la velocidad de
+entrada): parada ≥ 0,2 s en 80 % de snaps frente a 20 % de top turns (orilla; AUC 0,70, la
+mejor señal snap/top probada). Regla: `top_turn.snap_min_stall_s: 0.2`.
+
+| | Antes | Snap por parada |
+|---|---|---|
+| Zarautz, nombre exacto | 34 % | **45 %** (snap 2 → 13 de 26; top turn 4 → 5 de 11) |
+| Zarautz, familia | 54 % | 55 % |
+| HF val | 55,5 % | **59,1 %** |
+| HF test | 56,7 % | **60,5 %** |
+
+Re-entry (ir y volver): en la ventana anotada separa (inversiones en 71 % de re-entries frente a
+18 % de top turns, AUC 0,77, n = 7), pero en el giro segmentado no: los re-entries muestran
+0,03-0,24 s hacia atrás y varios snaps 0,4-0,8 s. Implementada y **desactivada**
+(`re_entry.min_back_s: .inf`) hasta tener más re-entries anotados.

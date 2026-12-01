@@ -1125,3 +1125,28 @@ entrenador (24 → 39): F1 70-71 frente a 69, 67 eligiéndolo dejando un vídeo 
 desactivado (`null`).
 
 Spray en las reglas, recalculado: parada 49, spray 48, parada o spray 48, ambas 49.
+
+## Revisión ciega mezclada (`scripts/revisar_segmentos.py`, `eval/revision.py`, 2026-12-01)
+
+66 fragmentos al azar, sin fuente ni etiqueta: 33 segmentos de SurfRead sin pareja (con el
+mínimo de oscilación de 0,3 cuerpos) y 33 maniobras del propio entrenador como control
+(`data/labels/revision_segmentos_Axier.json`).
+
+- **Controles (coherencia del entrenador consigo mismo):** 32 de 33 confirmados como maniobra
+  (1 dudoso), pero **misma etiqueta solo en el 66 %** y misma familia en el 75 %. Los bottom turns
+  se mantienen (10 de 10); cambian los giros de arriba y las raras: top turn → snap 2, snap →
+  top turn 1, roundhouse → snap / re-entry, aéreo → 360 / floater, giro → bottom turn / re-entry,
+  floater → snap. Es el techo humano frente al 49 % exacto / 57 % familia de SurfRead.
+- **Segmentos extra de SurfRead:** 11 de 33 aceptados (33 %): 6 bottom turns, 3 "turn" (bottom
+  turns para el entrenador), 1 take-off, 1 top turn (una caída al intentar un aéreo). 21
+  rechazados: 7 de 8 top turns, varios marcados por el entrenador como **bombeo** (no es maniobra).
+- **Anotación revisada** (`anotacion_propios_Axier_revisada.csv`, +11 "añadidas tras revisión
+  ciega"), F1 tIoU 0,3 cualquiera / familia / exacta:
+
+| Reglas | Original | Revisada |
+|---|---|---|
+| configuradas | 69 / 57 / 49 | 73 / 59 / 51 |
+| mínimo 0,3 cuerpos | 70 / 56 / 48 | 76 / 58 / 50 |
+
+El mínimo en cuerpos encuentra mejor el momento con la anotación revisada (+3), pero no la
+etiqueta. Los falsos positivos que quedan son sobre todo bombeos tomados por giros.

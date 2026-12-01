@@ -43,7 +43,8 @@ the wave face raises rule accuracy on a public four-class dataset from 19\% to 6
 claim higher accuracy than learned models: ours and public video transformers are statistically
 tied there (90--92\%). Instead we provide an honest benchmark of recreational surfing: on 21 own
 videos annotated by a coach (110 manoeuvres), every learned model falls below a majority baseline,
-while the rules detect manoeuvres with F1 69\% at temporal IoU 0.3 (57\% with the label family).
+while the rules detect manoeuvres with F1 69\% at temporal IoU 0.3 (57\% with the label family),
+against a coach who, re-judging their own manoeuvres blind, keeps 75\% of the families.
 Explainable-AI analysis (exact SHAP, permutation, occlusion, gradients, attention, with sanity
 checks) shows the learned models rely less on the surfer on recreational footage, and a
 SurfRead-guided crop recovers part of the gap. Turn kinematics agree with coaching.
@@ -593,7 +594,7 @@ had a visible board, too few to compare.
 top-of-wave turns of the own rides, the coach drew the spray on six frames per turn, shown in
 random order and without the label: 23 of 26 snaps have spray, but so do 7 of 11 top turns; what
 separates them is how long it lasts (half of the frames vs.\ one in six; AUC 0.83). Re-judged
-blind, the coach also changed 4 of his 37 snap / top-turn labels (89\% self-agreement). From these
+blind, the coach also changed 4 of the 37 snap / top-turn labels (89\% self-agreement). From these
 polygons we trained a spray detector: frozen DINOv2 patch features of a square crop around the
 surfer and a logistic regression per patch. Leaving each video out it finds spray patches with
 AUC 0.90 and spray frames with 84\% accuracy (majority 60\%), and the automatic spray time
@@ -680,6 +681,20 @@ a neighbouring turn and 7 overlap with other boundaries. A minimum swing in body
 well as in face fraction (surfers climb about 0.7 body heights on 2- and 3-body faces alike)
 finds 10 more coach manoeuvres but adds 15 segments the coach did not mark, and does not change
 the F1.
+
+\textbf{How consistent is the coach?} Without a second annotator yet, we measured the coach's
+self-consistency with a blind, mixed review: 33 SurfRead segments that matched no coach
+manoeuvre and 33 of the coach's own manoeuvres, shuffled, without source or label. The coach confirmed
+32 of their own 33 manoeuvres (one unsure) but gave the same label to only 66\% of them (75\% within
+the family): all bottom turns kept their label, while top-of-wave turns and rare manoeuvres
+changed (top turn $\leftrightarrow$ snap, roundhouse $\rightarrow$ snap or re-entry, aerial
+$\rightarrow$ 360 or floater). This self-agreement is a ceiling for any recogniser on these
+labels; SurfRead's exact F1 (49\%) and family F1 (57\%) are below it, but not far. The coach accepted
+11 of the 33 SurfRead segments as manoeuvres he had not marked (mostly bottom turns) and
+rejected 21, several of them pumping read as turns. Against the revised annotation (+11
+manoeuvres, kept apart as ``added after review'') the F1 rises to 73 / 59 / 51\% (any / family /
+exact), and to 76 / 58 / 50\% with the body-height swing; we report the original annotation as
+the main result.
 
 \begin{table}[t]
 \caption{Temporal detection on 21 own rides (110 coach manoeuvres): precision / recall / F1 (\%), 95\% CI of F1 resampling videos}\label{tab:det}

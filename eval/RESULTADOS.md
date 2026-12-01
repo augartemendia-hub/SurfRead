@@ -1171,3 +1171,13 @@ etiqueta. Los falsos positivos que quedan son sobre todo bombeos tomados por gir
 - **Spray recalculado** con C0C0 renombrado (16 vídeos): parche AUC 0,90, fotograma 78 % (60 %),
   giro snap vs top turn AUC 0,69 (71 % vs 69 %): más débil que antes. En las reglas: parada 52,
   spray 46-47, parada o spray 48-51, ambas 48-49.
+
+## Clases como resultado principal (2026-12-01)
+
+El entrenador no distingue carving de cutback ni snap de re-entry (en la terminología estándar
+lo que describía como "re-entry" es un cutback) y no quiere reetiquetar. Decisión: el artículo
+da como resultado principal las **clases** (take-off, bottom turn, giro arriba = top turn / snap /
+re-entry, cutback = cutback / roundhouse / carve, aéreo = aéreo / 360, floater, giro de enlace);
+el nombre fino es secundario. Justificación: el entrenador mantiene la clase en el 75 % y el nombre
+exacto en el 66 % al revisar a ciegas. Resultado principal en olas propias: **F1 de clase 60 %**
+(tIoU 0,3), techo humano ~75 %. `scripts/reetiquetar.py` y `eval/taxonomia.py` quedan sin usar.

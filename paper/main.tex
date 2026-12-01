@@ -43,8 +43,9 @@ the wave face raises rule accuracy on a public four-class dataset from 19\% to 6
 claim higher accuracy than learned models: ours and public video transformers are statistically
 tied there (90--92\%). Instead we provide an honest benchmark of recreational surfing: on 21 own
 videos annotated by a coach (110 manoeuvres), every learned model falls below a majority baseline,
-while the rules detect manoeuvres with F1 72\% at temporal IoU 0.3 (60\% with the label family),
-against a coach who, re-judging their own manoeuvres blind, keeps 75\% of the families.
+while the rules detect and classify manoeuvres into seven coach-validated classes with F1 60\%
+at temporal IoU 0.3 (72\% for the timing alone), against a coach who, re-judging their own
+manoeuvres blind, keeps 75\% of the classes.
 Explainable-AI analysis (exact SHAP, permutation, occlusion, gradients, attention, with sanity
 checks) shows the learned models rely less on the surfer on recreational footage, and a
 SurfRead-guided crop recovers part of the gap. Turn kinematics agree with coaching.
@@ -255,8 +256,13 @@ mean distance between predicted and annotated crest/base at the surfer, in body 
 or snap; a 360 as 360 or aerial) and balanced accuracy (mean per-class recall); on own rides, a
 we follow temporal action detection: SurfRead segments and coach segments are matched one to one
 (highest temporal IoU first) and a match needs tIoU $\geq \tau$, $\tau \in \{0.1, 0.3, 0.5\}$;
-we report precision, recall and F1 at three levels: any manoeuvre (timing only), the label family
-(bottom; top: top turn, snap, re-entry; cutback; aerial; take-off) and the exact label. The rules
+we report precision, recall and F1 at three levels: any manoeuvre (timing only), the
+manoeuvre class and the exact name. The \emph{classes} are the main result: take-off, bottom
+turn, turn at the top (top turn, snap, re-entry), cutback (cutback, roundhouse, carve), aerial
+(aerial, 360), floater and linking turn. Finer names inside a class (snap or re-entry, top turn
+or snap) are reported as secondary: the coach, re-judging their own manoeuvres blind, keeps the
+class in 75\% of them but the exact name in only 66\% (Section~\ref{sec:experiments}), and
+the surfing community itself uses these names loosely. The rules
 output no confidence, so mAP, which ranks detections, reduces to precision $\times$ recall and is
 not reported. Paired comparisons of two methods on the same clips use exact McNemar
 tests~\cite{dietterich1998tests} with Holm's correction over the planned comparisons.
@@ -670,16 +676,16 @@ manoeuvres and SurfRead outputs 88 segments (pumping and falls are not counted: 
 does not mark them as manoeuvres). Table~\ref{tab:det} scores them as temporal
 detection. The timing is mostly right (F1 72\% at tIoU 0.3; precision 81\%, recall 65\%), and the label carries real
 information: with the same segments all labelled ``bottom turn'', the coach's most frequent
-manoeuvre, the family F1 falls from 60\% to 30\%. At tIoU 0.5 every score drops by about 15
+manoeuvre, the class F1 falls from 60\% to 30\%. At tIoU 0.5 every score drops by about 15
 points: the coach marks the turn itself, SurfRead the whole swing between two turning points.
 Because several thresholds were developed while looking at this annotation, we tuned four of
 them again leaving each video out (grid of 81 combinations, best exact F1 at tIoU 0.3 on the
-other 20 videos): the held-out videos score as well or slightly better (family F1 62\%, exact
+other 20 videos): the held-out videos score as well or slightly better (class F1 62\%, exact
 55\%), so the reported values are not optimistic. Plain linking turns of free surfing
 (``giro'', 9) are mostly read as top turns.
 
 \textbf{Where are manoeuvres lost?} When SurfRead finds a coach manoeuvre, it names it exactly in
-50 of 71 cases; 8 more differ only within the family (snap $\leftrightarrow$ top turn,
+50 of 71 cases; 8 more differ only within the class (snap $\leftrightarrow$ top turn,
 re-entry read as snap or top turn, roundhouse as cutback), the same doubts the coach shows below;
 plain linking turns (``giro'') and re-entries are never named right (the re-entry rule is
 off: its back-and-forth cue did not hold on these rides). The larger loss is finding the
@@ -696,18 +702,18 @@ pumping, and small heading changes as linking turns.
 self-consistency with a blind, mixed review: 33 SurfRead segments that matched no coach
 manoeuvre and 33 of the coach's own manoeuvres, shuffled, without source or label. The coach confirmed
 32 of their own 33 manoeuvres (one unsure) but gave the same label to only 66\% of them (75\% within
-the family): all bottom turns kept their label, while top-of-wave turns and rare manoeuvres
+the class): all bottom turns kept their label, while top-of-wave turns and rare manoeuvres
 changed (top turn $\leftrightarrow$ snap, roundhouse $\rightarrow$ snap or re-entry, aerial
 $\rightarrow$ 360 or floater). This self-agreement is a ceiling for any recogniser on these
-labels; SurfRead's exact F1 (52\%) and family F1 (60\%) are below it, but not far. The coach accepted
+labels; SurfRead's exact F1 (52\%) and class F1 (60\%) are below it, but not far. The coach accepted
 11 of the 33 SurfRead segments as manoeuvres they had not marked (mostly bottom turns) and
 rejected 21, several of them pumping read as turns. Against the revised annotation (+11
-manoeuvres, kept apart as ``added after review'') the F1 rises to 76 / 61 / 54\% (any / family /
+manoeuvres, kept apart as ``added after review'') the F1 rises to 76 / 61 / 54\% (any / class /
 exact), and to 79 / 60 / 52\% with the body-height swing; we report the original annotation as
 the main result.
 
 \begin{table}[t]
-\caption{Temporal detection on 21 own rides (110 coach manoeuvres): precision / recall / F1 (\%), 95\% CI of F1 resampling videos}\label{tab:det}
+\caption{Temporal detection on 21 own rides (110 coach manoeuvres): precision / recall / F1 (\%), 95\% CI of F1 resampling videos. ``Class'' is the main result; ``exact'' is the fine name}\label{tab:det}
 \centering\scriptsize
 \setlength{\tabcolsep}{2.5pt}
 \begin{tabular}{@{}llccc@{}}
@@ -715,14 +721,14 @@ the main result.
 Method & Level & tIoU 0.1 & tIoU 0.3 & tIoU 0.5 \\
 \midrule
 Rules & any & 88/70/\textbf{78} & 81/65/\textbf{72} [59--81] & 61/49/\textbf{55} \\
- & family & 69/55/\textbf{62} & 67/54/\textbf{60} [47--70] & 49/39/\textbf{43} \\
+ & class & 69/55/\textbf{62} & 67/54/\textbf{60} [47--70] & 49/39/\textbf{43} \\
  & exact & 60/48/\textbf{54} & 58/46/\textbf{52} [39--62] & 42/34/\textbf{37} \\
 \midrule
-Same segments, & family & 41/33/36 & 34/27/30 [22--37] & 22/17/19 \\
+Same segments, & class & 41/33/36 & 34/27/30 [22--37] & 22/17/19 \\
 \quad all ``bottom turn'' & exact & 41/33/36 & 34/27/30 & 22/17/19 \\
 \midrule
 Rules, thresholds & any & 88/70/78 & 81/65/72 [59--81] & 61/49/55 \\
-\quad tuned leaving & family & 72/57/64 & 69/55/62 [49--71] & 52/42/46 \\
+\quad tuned leaving & class & 72/57/64 & 69/55/62 [49--71] & 52/42/46 \\
 \quad each video out & exact & 64/51/57 & 61/49/55 [43--63] & 45/36/40 \\
 \bottomrule
 \end{tabular}
@@ -747,7 +753,7 @@ is enough; phone footage is usable.
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lccc@{}}
 \toprule
-Input & Surfer found & Wave change & F1 any / family / exact \\
+Input & Surfer found & Wave change & F1 any / class / exact \\
 \midrule
 Original (1080p, 25--30 fps) & 86\% & -- & 73 / 62 / 56 \\
 720p & 83\% & 0.000 / 0.002 & 71 / 62 / 56 \\

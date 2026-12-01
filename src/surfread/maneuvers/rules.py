@@ -594,6 +594,23 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
         mode = str(tt.get("snap_rule", "stall"))
         sthr = tt.get("snap_min_spray_s")
         r.append(f"turns back down high on the wave ({_f(lip)} below the lip)")
+        giro_max = tt.get("giro_max_angle_deg")
+        if giro_max is not None and not stalls and np.isfinite(angle) and angle < float(giro_max):
+            # Coach's plain linking turns ("giro") barely change heading (median 15° against
+            # 73-80° for snaps, top turns and re-entries) and do not stop.
+            m.label = "turn"
+            r.append(f"heading changes only {_f(angle, 0)}° (< {giro_max}°) without stopping: "
+                     "a linking turn")  # fmt: skip
+            return m
+        pump_core = tt.get("bombeo_min_core_s")
+        core_s = f.get("core_s", math.nan)
+        slow = pump_core is not None and np.isfinite(core_s) and core_s > float(pump_core)
+        if slow and not stalls:
+            # A long, slow swing high on the wave without a stop is pumping, not a turn
+            # (coach's blind review: SurfRead's rejected top turns lasted 1.2-1.4 s, no stall).
+            m.label = "bombeo"
+            r.append(f"slow swing of {_f(core_s)} s (> {pump_core} s) without stopping: pumping")
+            return m
         if mode != "stall" and sthr is not None and np.isfinite(spray_s):
             sprays = spray_s >= float(sthr)
             snap = {"spray": sprays, "either": sprays or stalls, "both": sprays and stalls}[mode]

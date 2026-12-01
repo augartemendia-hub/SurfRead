@@ -57,6 +57,8 @@ top_turn:
                                 # (HF train+val: 90° → 29 % broad, 50° → 39 %; cutbacks unchanged)
   snap_min_stall_s: 0.2         # snap = the surfer stops this long while turning (speed below
   snap_rule: stall              # stall | spray | either | both: what makes a top turn a snap
+  bombeo_min_core_s: null       # a top-of-wave swing longer than this without a stop is pumping
+  giro_max_angle_deg: null      # a top-of-wave turn below this heading change, no stop: linking turn
   snap_min_spray_s: 0.4         # spray rules: spray (surfread.spray) at least this long
   stall_rel_speed: 0.35         # this share of the entry speed): the tail slides and throws
                                 # spray; a top turn is a continuous arc (coach's Zarautz turns:

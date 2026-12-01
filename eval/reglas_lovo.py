@@ -59,8 +59,6 @@ def main(argv: list[str] | None = None) -> int:
         for r in csv.DictReader(fh):
             if r["maniobra"] in ("sin_anotar", "otra") or r["clip"].startswith("C7B95"):
                 continue
-            if r["clip"].startswith("C0C0") and float(r["inicio_s"]) > 12:
-                continue
             ann[r["clip"]].append(r)
     sigs = {c: ride_signals_from_dir(Path("out/propios") / c) for c in ann}
     base = load_config("rules")

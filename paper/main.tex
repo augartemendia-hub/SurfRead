@@ -43,7 +43,7 @@ the wave face raises rule accuracy on a public four-class dataset from 19\% to 6
 claim higher accuracy than learned models: ours and public video transformers are statistically
 tied there (90--92\%). Instead we provide an honest benchmark of recreational surfing: on 21 own
 videos annotated by a coach (110 manoeuvres), every learned model falls below a majority baseline,
-while the rules detect manoeuvres with F1 69\% at temporal IoU 0.3 (57\% with the label family),
+while the rules detect manoeuvres with F1 72\% at temporal IoU 0.3 (60\% with the label family),
 against a coach who, re-judging their own manoeuvres blind, keeps 75\% of the families.
 Explainable-AI analysis (exact SHAP, permutation, occlusion, gradients, attention, with sanity
 checks) shows the learned models rely less on the surfer on recreational footage, and a
@@ -240,7 +240,8 @@ Table~\ref{tab:data} lists the data. Figures in this paper use own or consented 
 third-party footage contributes numbers only.
 
 \textbf{Own footage.} 21 videos filmed at one beach (Zarautz, Spain), medium-high level; every
-surfer signed a recording consent. One video with two rides was split (22 clips). A coach
+surfer signed a recording consent. One video with two rides was split (22 clips) and one was cut to its
+first ride (after 12~s other surfers enter and the shot changes, as the coach noted). A coach
 annotated 110 manoeuvres blind to SurfRead's output (start, end, type); a second annotator is
 pending. For the learned models, 55 clips were cut $\pm$0.5~s around the coach's manoeuvres of
 the four public classes (roller: snap, top turn, re-entry; 360: aerial; 2 cutbacks; 2
@@ -597,12 +598,13 @@ separates them is how long it lasts (half of the frames vs.\ one in six; AUC 0.8
 blind, the coach also changed 4 of the 37 snap / top-turn labels (89\% self-agreement). From these
 polygons we trained a spray detector: frozen DINOv2 patch features of a square crop around the
 surfer and a logistic regression per patch. Leaving each video out it finds spray patches with
-AUC 0.90 and spray frames with 84\% accuracy (majority 60\%), and the automatic spray time
-separates snaps from top turns (median 0.80 vs.\ 0.16~s; AUC 0.77, 75\% vs.\ 66\% majority).
-Inside the full rules, however, it does not beat the stall cue: exact F1 47--49\% with spray,
-either cue or both, against 49\% with the stall alone, because the stall already labels 18 of the
-22 matched snap / top-turn pairs correctly. The snap rule therefore keeps the stall; more
-annotated turns are needed to tell whether the spray adds to it.
+AUC 0.90 and spray frames with 78\% accuracy (majority 60\%), but the automatic spray time
+separates snaps from top turns only weakly (median 0.72 vs.\ 0.53~s; AUC 0.69, 71\% vs.\ 69\%
+majority): it also fires on the foam around the surfer, which the coach's frame-level duration
+does not count. Inside the full rules it does not beat the stall cue (exact F1 46--49\% with
+spray, either cue or both, against 52\% with the stall alone). The snap rule therefore keeps the
+stall; the spray remains a cue a coach can read but not yet one the detector measures well
+enough.
 
 \subsection{Limits: the 360 spin}
 We tested five cues on train+val; none separates the 360 from both the re-entry and the
@@ -664,23 +666,31 @@ Fusion & 73\% & 25--87 & 62\% & 37--64 \\
 
 
 \textbf{Rules against the coach, whole rides.} On the 21 own videos the coach marked 110
-manoeuvres and SurfRead outputs 93 segments. Table~\ref{tab:det} scores them as temporal
-detection. The timing is mostly right (F1 69\% at tIoU 0.3), and the label carries real
+manoeuvres and SurfRead outputs 88 segments (pumping and falls are not counted: the coach
+does not mark them as manoeuvres). Table~\ref{tab:det} scores them as temporal
+detection. The timing is mostly right (F1 72\% at tIoU 0.3; precision 81\%, recall 65\%), and the label carries real
 information: with the same segments all labelled ``bottom turn'', the coach's most frequent
-manoeuvre, the family F1 falls from 57\% to 29\%. At tIoU 0.5 every score drops by about 15
+manoeuvre, the family F1 falls from 60\% to 30\%. At tIoU 0.5 every score drops by about 15
 points: the coach marks the turn itself, SurfRead the whole swing between two turning points.
 Because several thresholds were developed while looking at this annotation, we tuned four of
 them again leaving each video out (grid of 81 combinations, best exact F1 at tIoU 0.3 on the
-other 20 videos): the held-out videos score as well or slightly better (family F1 57\%, exact
-51\%), so the reported values are not optimistic. Plain linking turns of free surfing
-(``giro'', 9) are mostly read as top turns. Of the 40 coach manoeuvres not matched, 25 have no SurfRead segment
-at all, 23 of them at the start or end of the ride: the surfer is not tracked yet or any more
-(a video with two rides where the second one is analysed; a tracker that loses the surfer), or a
-tiny surfer on a far wave whose climbs are a small share of the measured face; 8 are merged with
-a neighbouring turn and 7 overlap with other boundaries. A minimum swing in body heights as
-well as in face fraction (surfers climb about 0.7 body heights on 2- and 3-body faces alike)
-finds 10 more coach manoeuvres but adds 15 segments the coach did not mark, and does not change
-the F1.
+other 20 videos): the held-out videos score as well or slightly better (family F1 62\%, exact
+55\%), so the reported values are not optimistic. Plain linking turns of free surfing
+(``giro'', 9) are mostly read as top turns.
+
+\textbf{Where are manoeuvres lost?} When SurfRead finds a coach manoeuvre, it names it exactly in
+50 of 71 cases; 8 more differ only within the family (snap $\leftrightarrow$ top turn,
+re-entry read as snap or top turn, roundhouse as cutback), the same doubts the coach shows below;
+plain linking turns (``giro'') and re-entries are never named right (the re-entry rule is
+off: its back-and-forth cue did not hold on these rides). The larger loss is finding the
+manoeuvres: of the 39 not matched, 24 have no SurfRead segment at all, and in 23 of those the
+surfer is tracked; 11 come from two videos where the measured face is not the surfed wave's (a
+tiny surfer on a far wave, and a camera in the water where the crest found is the horizon); 8
+are merged with a neighbouring turn and 7 overlap with other boundaries. Three further rules,
+each with its threshold chosen leaving one video out, did not raise the F1: a minimum swing in
+body heights as well as in face fraction (surfers climb about 0.7 body heights on 2- and 3-body
+faces alike, so the face fraction shrinks on bigger faces), long slow swings without a stop as
+pumping, and small heading changes as linking turns.
 
 \textbf{How consistent is the coach?} Without a second annotator yet, we measured the coach's
 self-consistency with a blind, mixed review: 33 SurfRead segments that matched no coach
@@ -689,11 +699,11 @@ manoeuvre and 33 of the coach's own manoeuvres, shuffled, without source or labe
 the family): all bottom turns kept their label, while top-of-wave turns and rare manoeuvres
 changed (top turn $\leftrightarrow$ snap, roundhouse $\rightarrow$ snap or re-entry, aerial
 $\rightarrow$ 360 or floater). This self-agreement is a ceiling for any recogniser on these
-labels; SurfRead's exact F1 (49\%) and family F1 (57\%) are below it, but not far. The coach accepted
-11 of the 33 SurfRead segments as manoeuvres he had not marked (mostly bottom turns) and
+labels; SurfRead's exact F1 (52\%) and family F1 (60\%) are below it, but not far. The coach accepted
+11 of the 33 SurfRead segments as manoeuvres they had not marked (mostly bottom turns) and
 rejected 21, several of them pumping read as turns. Against the revised annotation (+11
-manoeuvres, kept apart as ``added after review'') the F1 rises to 73 / 59 / 51\% (any / family /
-exact), and to 76 / 58 / 50\% with the body-height swing; we report the original annotation as
+manoeuvres, kept apart as ``added after review'') the F1 rises to 76 / 61 / 54\% (any / family /
+exact), and to 79 / 60 / 52\% with the body-height swing; we report the original annotation as
 the main result.
 
 \begin{table}[t]
@@ -704,16 +714,16 @@ the main result.
 \toprule
 Method & Level & tIoU 0.1 & tIoU 0.3 & tIoU 0.5 \\
 \midrule
-Rules & any & 81/69/\textbf{75} & 74/64/\textbf{69} [54--79] & 56/48/\textbf{52} \\
- & family & 64/55/\textbf{59} & 62/53/\textbf{57} [44--68] & 45/38/\textbf{41} \\
- & exact & 55/47/\textbf{51} & 53/45/\textbf{49} [36--59] & 38/33/\textbf{35} \\
+Rules & any & 88/70/\textbf{78} & 81/65/\textbf{72} [59--81] & 61/49/\textbf{55} \\
+ & family & 69/55/\textbf{62} & 67/54/\textbf{60} [47--70] & 49/39/\textbf{43} \\
+ & exact & 60/48/\textbf{54} & 58/46/\textbf{52} [39--62] & 42/34/\textbf{37} \\
 \midrule
-Same segments, & family & 38/33/35 & 32/27/29 [21--37] & 20/17/19 \\
-\quad all ``bottom turn'' & exact & 38/33/35 & 32/27/29 & 20/17/19 \\
+Same segments, & family & 41/33/36 & 34/27/30 [22--37] & 22/17/19 \\
+\quad all ``bottom turn'' & exact & 41/33/36 & 34/27/30 & 22/17/19 \\
 \midrule
-Rules, thresholds & any & 79/71/75 & 72/65/68 [54--78] & 55/49/52 \\
-\quad tuned leaving & family & 64/57/60 & 61/55/57 [44--68] & 45/41/43 \\
-\quad each video out & exact & 57/51/54 & 54/48/51 [39--60] & 39/35/37 \\
+Rules, thresholds & any & 88/70/78 & 81/65/72 [59--81] & 61/49/55 \\
+\quad tuned leaving & family & 72/57/64 & 69/55/62 [49--71] & 52/42/46 \\
+\quad each video out & exact & 64/51/57 & 61/49/55 [43--63] & 45/36/40 \\
 \bottomrule
 \end{tabular}
 \end{table}

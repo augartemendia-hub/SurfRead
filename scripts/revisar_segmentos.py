@@ -14,8 +14,7 @@ says where each comes from or what label it has:
 For each window (``--n`` frames from 0.3 s before to 0.3 s after, embedded in the page) the
 coach answers: is there a manoeuvre here (yes / no / unsure), which one, and a note. Controls
 measure how consistent the coach is; extras accepted become "added after review" in
-``eval/revision.py``. Videos C0C0FE5F (second ride not annotated) and C7B95FCB (not annotated)
-are left out. Drawings are kept in the browser; "Descargar JSON" saves
+``eval/revision.py``. Video C7B95FCB (not annotated) is left out. Drawings are kept in the browser; "Descargar JSON" saves
 ``revision_segmentos_<anotador>.json`` (put it in ``data/labels/``). Own, consented footage
 only; nothing leaves the computer. No API calls.
 """
@@ -41,7 +40,7 @@ from evaluar_modelos import ride_signals_from_dir
 from surfread.config import load_config
 
 SHOW = 640
-SKIP = ("C0C0", "C7B95")
+SKIP = ("C7B95",)
 TYPES = ["take_off", "bottom_turn", "top_turn", "snap", "re_entry", "closeout_re_entry", "cutback",
          "roundhouse_cutback", "carve", "floater", "aerial", "giro", "giro_360", "caida", "otra"]  # fmt: skip
 

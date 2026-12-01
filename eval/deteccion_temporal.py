@@ -92,15 +92,18 @@ def load_annotation(path: Path) -> dict[str, list[Seg]]:
         for r in csv.DictReader(fh):
             if r["maniobra"] in ("sin_anotar", "otra") or r["clip"].startswith("C7B95"):
                 continue
-            if r["clip"].startswith("C0C0") and float(r["inicio_s"]) > 12:
-                continue
             ann[r["clip"]].append((r["maniobra"], float(r["inicio_s"]), float(r["fin_s"])))
     return ann
+
+
+NOT_MANOEUVRES = {"bombeo", "caida", "fade"}  # pumping, falls: not marked by the coach
 
 
 def rule_segments(sig: Any, cfg: dict[str, Any]) -> list[Seg]:
     segs = []
     for m in label_ride(sig, cfg):
+        if m.label in NOT_MANOEUVRES:
+            continue
         i0 = int(np.searchsorted(sig.frames, m.start))
         i1 = int(np.searchsorted(sig.frames, min(m.end, int(sig.frames[-1]))))
         segs.append((m.label, float(sig.t[i0]), float(sig.t[i1])))

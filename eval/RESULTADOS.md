@@ -1150,3 +1150,24 @@ mínimo de oscilación de 0,3 cuerpos) y 33 maniobras del propio entrenador como
 
 El mínimo en cuerpos encuentra mejor el momento con la anotación revisada (+3), pero no la
 etiqueta. Los falsos positivos que quedan son sobre todo bombeos tomados por giros.
+
+## C0C0FE5F recortado, caídas y bombeo fuera, reglas nuevas probadas (2026-12-01)
+
+- **C0C0FE5F → C0C0FE5F_a (0-12 s)**: nota del entrenador "a partir del segundo 12 entran otros
+  surfistas y cambio de planos"; SurfRead analizaba la segunda ola. Original en
+  `data/propios/originales/`; anotaciones, spray, FICHA y mapa del segundo anotador renombrados.
+  Aun así solo 1 de sus 5 maniobras: grabado desde el agua, la "cresta" medida es el horizonte.
+- **Caídas, bombeo y fade no se cuentan como segmentos** (`deteccion_temporal.NOT_MANOEUVRES`): el
+  entrenador no los marca como maniobra.
+- **F1 tIoU 0,3: 72 / 60 / 52** (precisión 81 %, recall 65 %); dejando un vídeo fuera 72 / 62 / 55.
+  Revisada: 76 / 61 / 54.
+- **Confusión** (71 encontradas): nombre exacto 50; misma familia 8 (snap ↔ top turn 4, re-entry →
+  snap / top turn 3, roundhouse → cutback 1); otra familia 13 (giro → top turn / snap 3, aéreo → otra
+  3, bottom → turn 3, snap → cutback 2…). Giro 0/9 y re-entry 0/7 (regla del re-entry apagada).
+- **Reglas nuevas, umbral elegido dejando un vídeo fuera, ninguna sube el F1** (quedan en `null`):
+  bombeo = giro de arriba > 1,0-1,4 s sin parada (quita 2-3 falsos, pierde 1-2 reales); giro de
+  enlace = cambio de dirección < 20-50° sin parada (los giros del entrenador: 15° frente a 73-80°;
+  con todos los datos 72 / 62 / 54, dejando un vídeo fuera 72 / 60 / 52).
+- **Spray recalculado** con C0C0 renombrado (16 vídeos): parche AUC 0,90, fotograma 78 % (60 %),
+  giro snap vs top turn AUC 0,69 (71 % vs 69 %): más débil que antes. En las reglas: parada 52,
+  spray 46-47, parada o spray 48-51, ambas 48-49.

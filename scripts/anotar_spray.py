@@ -1,151 +1,213 @@
-# ruff: noqa: E501, RUF001  (the embedded page is one long template with UI symbols)
-"""Local page to mark the spray of the turns at the top of the wave (snap vs top turn).
+# ruff: noqa: E501  (the embedded page is one long template)
+"""Page to draw the spray of the turns at the top of the wave (snap vs top turn).
 
     uv run python scripts/anotar_spray.py [--anot data/labels/anotacion_propios_Axier.csv]
 
 The coach's definition is "no spray, no snap". For every turn of the top family in the coach's
-annotation (snap, top turn, re-entry, closeout re-entry) the page shows the frames from 0.6 s
-before to 0.6 s after it (the 10 fps frames of ``scripts/anotar_maniobras.py`` in
-``out/anotar_maniobras/frames``) and asks: is there spray (yes / no / can't see), and when does
-it start and end. The turns come in a shuffled order and their label is hidden, so the spray
-is judged on its own. Work is kept in the browser; "Descargar CSV" saves
-``anotacion_spray_<anotador>.csv`` (put it in ``data/labels/``). Own, consented footage only;
-nothing leaves the computer. No API calls.
+annotation (snap, top turn, re-entry, closeout re-entry) ``--n`` frames from just before the
+turn to just after it are read from the own video (``data/propios``) and embedded in one page
+(``out/anotar_spray/index.html``, no other files needed). On each frame the annotator draws a
+polygon around the spray (as in ``scripts/anotar_ola.py``), or marks the turn as "no spray" /
+"can't see". Turns come shuffled and their label is hidden, so the spray is judged on its own.
+Drawings are kept in the browser; "Descargar JSON" saves ``anotacion_spray_<anotador>.json``
+with the polygons in original video pixels (put it in ``data/labels/``). Own, consented footage
+only; nothing leaves the computer. No API calls.
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import json
-import os
 import random
 from pathlib import Path
 
+import cv2
+import numpy as np
+
 TOP = {"snap", "top_turn", "re_entry", "closeout_re_entry"}
-PAD_S = 0.6
-FPS = 10
+SHOW = 860  # longer side of the shown frame, px
+
+
+def video_of(clip: str, root: Path) -> Path | None:
+    for ext in (".mp4", ".MP4", ".mov", ".MOV"):
+        p = root / f"{clip}{ext}"
+        if p.exists():
+            return p
+    return None
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--anot", type=Path, default=Path("data/labels/anotacion_propios_Axier.csv"))
-    ap.add_argument("--frames", type=Path, default=Path("out/anotar_maniobras/frames"))
+    ap.add_argument("--videos", type=Path, default=Path("data/propios"))
     ap.add_argument("--out", type=Path, default=Path("out/anotar_spray"))
+    ap.add_argument("--n", type=int, default=6, help="frames per turn")
     args = ap.parse_args(argv)
-    items = []
+    turns = []
     with args.anot.open(encoding="utf-8") as fh:
-        for r in csv.DictReader(fh):
-            if r["maniobra"] not in TOP:
+        rows = [r for r in csv.DictReader(fh) if r["maniobra"] in TOP]
+    random.Random(7).shuffle(rows)
+    for k, r in enumerate(rows, start=1):
+        video = video_of(r["clip"], args.videos)
+        if video is None:
+            print(f"(no video for {r['clip']})")
+            continue
+        cap = cv2.VideoCapture(str(video))
+        fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+        n_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        a, b = float(r["inicio_s"]), float(r["fin_s"])
+        idx = np.linspace(max(0.0, a - 0.2) * fps, (b + 0.4) * fps, args.n).round().astype(int)
+        frames = []
+        for f in sorted({min(int(i), n_frames - 1) for i in idx}):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, f)
+            ok, img = cap.read()
+            if not ok:
                 continue
-            d = args.frames / r["clip"]
-            n = len(list(d.glob("*.jpg")))
-            if n == 0:
-                print(f"(no frames for {r['clip']}: run scripts/anotar_maniobras.py)")
-                continue
-            a, b = float(r["inicio_s"]), float(r["fin_s"])
-            f0 = max(0, int((a - PAD_S) * FPS))
-            f1 = min(n - 1, round((b + PAD_S) * FPS))
-            items.append({"clip": r["clip"], "n": r["n"], "maniobra": r["maniobra"],
-                          "ini": a, "fin": b, "f0": f0, "f1": f1})  # fmt: skip
-    random.Random(7).shuffle(items)
-    for k, it in enumerate(items):
-        it["id"] = k + 1
+            h, w = img.shape[:2]
+            s = SHOW / max(h, w)
+            small = cv2.resize(img, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
+            _ok, buf = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 80])
+            frames.append({"frame": f, "t": round(f / fps, 2), "scale": s,
+                           "src": "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode()})  # fmt: skip
+        cap.release()
+        turns.append({"id": k, "clip": r["clip"], "n": r["n"], "maniobra": r["maniobra"],
+                      "ini": a, "fin": b, "frames": frames})  # fmt: skip
     args.out.mkdir(parents=True, exist_ok=True)
-    rel = os.path.relpath(args.frames, args.out)
-    page = PAGE.replace("__ITEMS__", json.dumps(items)).replace("__FRAMES__", str(rel))
-    page = page.replace("__FPS__", str(FPS))
+    page = PAGE.replace("{{DATA}}", json.dumps(turns)).replace("{{N}}", str(len(turns)))
     (args.out / "index.html").write_text(page, encoding="utf-8")
-    print(f"{len(items)} turns -> {args.out / 'index.html'}")
+    size = (args.out / "index.html").stat().st_size / 1e6
+    print(f"{len(turns)} turns -> {args.out / 'index.html'} ({size:.0f} MB)")
     return 0
 
 
-PAGE = r"""<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anotar spray</title>
+PAGE = """<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anotar el spray</title>
 <style>
-:root{--bg:#f6f7f8;--fg:#1d2329;--muted:#5b6670;--line:#d5dadf;--acc:#1f6feb;--card:#fff;--ok:#1a7f37;--no:#cf222e}
-@media (prefers-color-scheme: dark){:root{--bg:#15191d;--fg:#e6e9ec;--muted:#9aa5ae;--line:#2c343b;--acc:#4c8dff;--card:#1c2227;--ok:#3fb950;--no:#f85149}}
-*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
-header{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-header h1{font-size:17px;margin:0 8px 0 0}.muted{color:var(--muted);font-size:13px}
-main{max-width:1100px;margin:0 auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
-#img{width:100%;max-height:62vh;object-fit:contain;background:#000;border-radius:6px}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-button{padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer;font-size:14px}
-button.p{background:var(--acc);border-color:var(--acc);color:#fff}
-button.sel{outline:3px solid var(--acc)}button.si.sel{background:var(--ok);color:#fff;border-color:var(--ok)}button.no.sel{background:var(--no);color:#fff;border-color:var(--no)}
-input[type=range]{width:100%}input[type=text]{padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);width:100%}
-#t{font:600 17px ui-monospace,monospace;min-width:80px;text-align:center}
-#prog{height:8px;background:var(--bg);border:1px solid var(--line);border-radius:4px;overflow:hidden;flex:1;min-width:120px}#prog div{height:100%;background:var(--acc)}
-kbd{border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:12px}
-</style></head><body>
-<header><h1>¿Hay spray?</h1>
-<label class="muted">Anotador <input id="who" type="text" style="width:120px" placeholder="nombre"></label>
-<button class="p" id="dl">Descargar CSV</button><span class="muted" id="saved"></span>
-<div id="prog"><div></div></div><span id="count" class="muted"></span></header>
+body{font:15px system-ui,sans-serif;margin:0;background:#f6f6f4;color:#222}
+header{position:sticky;top:0;z-index:2;background:#fff;border-bottom:1px solid #ddd;padding:8px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+main{max-width:960px;margin:0 auto;padding:0 12px 40px}
+.intro,.card{background:#fff;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px;margin:12px 0}
+.stage{text-align:center}.wrap{position:relative;display:inline-block;max-width:100%}
+.wrap img{display:block;max-width:100%;max-height:70vh;width:auto;height:auto;border-radius:4px;user-select:none;-webkit-user-drag:none}
+canvas{position:absolute;left:0;top:0;width:100%;height:100%;cursor:crosshair}
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px;align-items:center}
+button{border:1px solid #bbb;background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit}
+button.on{background:#555;border-color:#555;color:#fff}
+.thumbs{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}.thumbs button{padding:2px;position:relative}
+.thumbs img{height:58px;display:block;border-radius:3px}.thumbs button.sel{outline:3px solid #1f6fd1}
+.thumbs .dot{position:absolute;right:3px;top:3px;width:10px;height:10px;border-radius:5px;background:#c0249a}
+.st{color:#555;font-size:13px}h2{font-size:16px;margin:0}
+.nav{display:flex;justify-content:space-between;margin-top:10px}
+</style>
+<header><b>Anotar el spray</b> Anotador: <input id="who" size="12" placeholder="tu nombre">
+<button id="dl">Descargar JSON</button><span id="n" class="st"></span></header>
 <main>
-<div class="card muted">Para cada giro arriba: mira si la cola suelta <b>spray</b> (agua despedida por el derrape).
-Si lo hay, marca cuándo empieza (<kbd>i</kbd>) y, si puedes, cuándo acaba (<kbd>f</kbd>). Teclas: <kbd>←</kbd><kbd>→</kbd> fotograma ·
-<kbd>espacio</kbd> reproducir · <kbd>s</kbd> sí · <kbd>n</kbd> no · <kbd>v</kbd> no se ve · <kbd>Intro</kbd> siguiente.</div>
-<section class="card">
-  <div class="row" style="justify-content:space-between"><b id="title"></b><span class="muted" id="where"></span></div>
-  <img id="img" alt="fotograma">
-  <input type="range" id="slider" min="0" value="0">
-  <div class="row" style="justify-content:center"><button data-d="-1">−1</button><span id="t">0.0 s</span><button data-d="1">+1</button>
-  <button id="play">▶ Reproducir</button></div>
-</section>
-<section class="card">
-  <div class="row"><b>¿Spray?</b><button class="si" data-s="sí">Sí (s)</button><button class="no" data-s="no">No (n)</button><button data-s="no se ve">No se ve (v)</button></div>
-  <div class="row" style="margin-top:8px"><button id="seti">Empieza aquí (i)</button><span id="vi" class="muted">—</span>
-  <button id="setf">Acaba aquí (f)</button><span id="vf" class="muted">—</span><button id="clr">Borrar tiempos</button></div>
-  <div style="margin-top:8px"><input id="notas" type="text" placeholder="Notas (opcional)"></div>
-  <div class="row" style="margin-top:10px;justify-content:space-between"><button id="prev">← Anterior</button><button class="p" id="next">Siguiente (Intro) →</button></div>
-</section>
+<div class="intro"><b>Qué hacer</b> ({{N}} giros arriba, unos 15-20 minutos)
+<ul><li>Cada giro trae 6 fotogramas, de justo antes a justo después. Elige uno con las miniaturas.</li>
+<li>Si hay <b>spray</b> (agua despedida por la cola al derrapar), haz clic alrededor de él; <b>Cerrar polígono</b> (o clic sobre el primer punto) lo termina. Bastan 6-10 puntos.
+Márcalo en <b>todos los fotogramas donde se vea</b> (las miniaturas con punto morado ya lo tienen).</li>
+<li>Si en el giro no hay spray: <b>No hay spray</b>. Si no se puede saber: <b>No se ve</b>.</li>
+<li>No se dice qué maniobra es: júzgalo solo por el agua. Se guarda en este navegador; al final, <b>Descargar JSON</b>.</li></ul></div>
+<div class="card"><div class="bar"><h2 id="title"></h2><span class="st" id="info"></span></div>
+<div class="thumbs" id="thumbs"></div>
+<div class="bar"><button class="close">Cerrar polígono</button><button class="undo">Deshacer punto</button>
+<button class="dellast">Borrar último polígono</button><button class="clear">Borrar este fotograma</button>
+<span style="flex:1"></span><button class="nos">No hay spray</button><button class="ns">No se ve</button></div>
+<div class="stage"><div class="wrap"><img id="img"><canvas id="cv"></canvas></div></div>
+<div class="bar"><input id="notas" placeholder="Notas (opcional)" style="flex:1;padding:5px"></div>
+<div class="nav"><button id="prev">← Anterior</button><span class="st" id="pos"></span><button id="next">Siguiente →</button></div></div>
 </main>
 <script>
-const ITEMS=__ITEMS__, FR="__FRAMES__", FPS=__FPS__, KEY="spray_v1";
-let st={}; try{st=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
-let who=""; try{who=localStorage.getItem(KEY+"_who")||""}catch(e){}
-let cur=0, f=0, timer=null;
-const $=id=>document.getElementById(id);
-$("who").value=who;$("who").oninput=e=>{try{localStorage.setItem(KEY+"_who",e.target.value)}catch(_){}};
-function save(){try{localStorage.setItem(KEY,JSON.stringify(st));$("saved").textContent="guardado"}catch(e){$("saved").textContent="no se puede guardar en este navegador: descarga el CSV a menudo"}}
-function rec(){const it=ITEMS[cur];return st[it.id]||(st[it.id]={spray:"",ini:null,fin:null,notas:""})}
-function pad(n){return String(n).padStart(5,"0")}
-function show(){const it=ITEMS[cur];f=Math.min(Math.max(f,it.f0),it.f1);$("img").src=`${FR}/${it.clip}/${pad(f)}.jpg`;$("slider").value=f;$("t").textContent=(f/FPS).toFixed(1)+" s"}
-function load(reset){const it=ITEMS[cur],r=rec();$("title").textContent=`Giro ${cur+1} de ${ITEMS.length}`;$("where").textContent=`vídeo ${it.clip.slice(0,12)}`;
- $("slider").min=it.f0;$("slider").max=it.f1;if(reset)f=it.f0;show();
- document.querySelectorAll("[data-s]").forEach(b=>b.classList.toggle("sel",b.dataset.s===r.spray));
- $("vi").textContent=r.ini==null?"—":r.ini.toFixed(1)+" s";$("vf").textContent=r.fin==null?"—":r.fin.toFixed(1)+" s";$("notas").value=r.notas||"";
- const done=ITEMS.filter(x=>st[x.id]&&st[x.id].spray).length;$("count").textContent=`${done}/${ITEMS.length} hechos`;$("prog").firstChild.style.width=(100*done/ITEMS.length)+"%"}
-function step(d){f+=d;show()}
-function play(){if(timer){clearInterval(timer);timer=null;$("play").textContent="▶ Reproducir";return}
- $("play").textContent="❚❚ Pausa";timer=setInterval(()=>{const it=ITEMS[cur];f=f>=it.f1?it.f0:f+1;show()},1000/FPS)}
-function setS(v){rec().spray=v;save();load()}
-function go(d){if(timer)play();cur=Math.min(Math.max(cur+d,0),ITEMS.length-1);load(true)}
-document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>step(+b.dataset.d));
-document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>setS(b.dataset.s));
-$("slider").oninput=e=>{f=+e.target.value;show()};$("play").onclick=play;
-$("seti").onclick=()=>{const r=rec();r.ini=f/FPS;if(!r.spray)r.spray="sí";save();load()};
-$("setf").onclick=()=>{const r=rec();r.fin=f/FPS;if(!r.spray)r.spray="sí";save();load()};
-$("clr").onclick=()=>{const r=rec();r.ini=r.fin=null;save();load()};
-$("notas").oninput=e=>{rec().notas=e.target.value;save()};
-$("prev").onclick=()=>go(-1);$("next").onclick=()=>go(1);
-document.addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;const k=e.key;
- if(k==="ArrowLeft")step(-1);else if(k==="ArrowRight")step(1);else if(k===" "){e.preventDefault();play()}
- else if(k==="s")setS("sí");else if(k==="n")setS("no");else if(k==="v")setS("no se ve");
- else if(k==="i")$("seti").click();else if(k==="f")$("setf").click();else if(k==="Enter")go(1)});
-$("dl").onclick=()=>{const name=($("who").value||"anotador").replace(/[^\w-]/g,"");
- const rows=[["clip","n","maniobra","inicio_s","fin_s","spray","spray_inicio_s","spray_fin_s","notas","anotador"]];
- ITEMS.forEach(it=>{const r=st[it.id]||{};rows.push([it.clip,it.n,it.maniobra,it.ini,it.fin,r.spray||"",r.ini==null?"":r.ini.toFixed(1),r.fin==null?"":r.fin.toFixed(1),(r.notas||"").replace(/"/g,"'"),name])});
- const csv=rows.map(r=>r.map(v=>`"${v}"`).join(",")).join("\n");
- const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`anotacion_spray_${name}.csv`;a.click()};
-load(true);
-</script></body></html>
+const TURNS = {{DATA}};
+const KEY = "surfread_anotar_spray_v2";
+let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { st = {}; }
+let cur = 0, fi = 0;
+const $ = id => document.getElementById(id);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} count(); };
+const T = () => TURNS[cur];
+const S = () => { const t = T(); return st[t.id] = st[t.id] || {polys: {}, cur: [], estado: "", notas: ""}; };
+function done(t) { const s = st[t.id]; return s && (s.estado || Object.values(s.polys).some(p => p.length)); }
+function count() { $("n").textContent = TURNS.filter(done).length + " / " + TURNS.length + " giros hechos"; }
+const img = $("img"), cv = $("cv");
+function draw() {
+  if (!img.naturalWidth) return;
+  cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  const g = cv.getContext("2d"), s = S(), key = T().frames[fi].frame;
+  g.clearRect(0, 0, cv.width, cv.height);
+  for (const p of (s.polys[key] || [])) {
+    g.fillStyle = "rgba(192,36,154,0.35)"; g.strokeStyle = "rgb(192,36,154)"; g.lineWidth = 2;
+    g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); g.stroke();
+  }
+  if (s.cur.length) {
+    g.strokeStyle = "rgb(192,36,154)"; g.fillStyle = "rgb(192,36,154)"; g.lineWidth = 2;
+    g.beginPath(); s.cur.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke();
+    for (const q of s.cur) { g.beginPath(); g.arc(q[0], q[1], 4, 0, 7); g.fill(); }
+  }
+  const nf = Object.values(s.polys).filter(p => p.length).length;
+  $("info").textContent = s.estado ? s.estado : (nf ? `spray en ${nf} fotograma(s)` : "sin marcar");
+  document.querySelector(".nos").classList.toggle("on", s.estado === "no hay spray");
+  document.querySelector(".ns").classList.toggle("on", s.estado === "no se ve");
+  thumbs();
+}
+function thumbs() {
+  const t = T(), s = S(), box = $("thumbs"); box.innerHTML = "";
+  t.frames.forEach((f, i) => {
+    const b = document.createElement("button"); if (i === fi) b.className = "sel";
+    b.innerHTML = `<img src="${f.src}">` + ((s.polys[f.frame] || []).length ? '<span class="dot"></span>' : "");
+    b.onclick = () => { closePoly(); fi = i; show(); }; box.append(b);
+  });
+}
+function show() { const f = T().frames[fi]; img.onload = draw; img.src = f.src; if (img.complete) draw(); }
+function load() {
+  fi = 0;
+  $("title").textContent = `Giro ${cur + 1} de ${TURNS.length}`; $("pos").textContent = `${cur + 1} / ${TURNS.length}`;
+  $("notas").value = S().notas || ""; show();
+}
+function closePoly() {
+  const s = S(), key = T().frames[fi].frame;
+  if (s.cur.length >= 3) { (s.polys[key] = s.polys[key] || []).push(s.cur); s.estado = ""; }
+  s.cur = []; save(); draw();
+}
+cv.addEventListener("click", e => {
+  const r = cv.getBoundingClientRect(); if (!cv.width || !r.width) return;
+  const x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height, s = S();
+  if (s.cur.length >= 3 && Math.hypot(x - s.cur[0][0], y - s.cur[0][1]) < cv.width * 0.02) return closePoly();
+  s.cur.push([Math.round(x), Math.round(y)]); save(); draw();
+});
+document.querySelector(".close").onclick = closePoly;
+document.querySelector(".undo").onclick = () => { S().cur.pop(); save(); draw(); };
+document.querySelector(".dellast").onclick = () => { const p = S().polys[T().frames[fi].frame]; if (p) p.pop(); save(); draw(); };
+document.querySelector(".clear").onclick = () => { const s = S(); s.polys[T().frames[fi].frame] = []; s.cur = []; save(); draw(); };
+const setEstado = v => { const s = S(); s.estado = s.estado === v ? "" : v; if (s.estado) { s.polys = {}; s.cur = []; } save(); draw(); };
+document.querySelector(".nos").onclick = () => setEstado("no hay spray");
+document.querySelector(".ns").onclick = () => setEstado("no se ve");
+$("notas").oninput = e => { S().notas = e.target.value; save(); };
+$("prev").onclick = () => { closePoly(); cur = Math.max(0, cur - 1); load(); };
+$("next").onclick = () => { closePoly(); cur = Math.min(TURNS.length - 1, cur + 1); load(); };
+const who = $("who");
+try { who.value = localStorage.getItem(KEY + "_who") || ""; } catch (e) {}
+who.oninput = () => { try { localStorage.setItem(KEY + "_who", who.value); } catch (e) {} };
+$("dl").onclick = () => {
+  const w = (who.value.trim() || "anonimo").replace(/[^\\w-]/g, "_");
+  const out = {anotador: w, giros: []};
+  for (const t of TURNS) {
+    const s = st[t.id] || {polys: {}};
+    const fr = t.frames.map(f => ({frame: f.frame, t: f.t,
+      poligonos: (s.polys[f.frame] || []).map(p => p.map(q => [Math.round(q[0] / f.scale), Math.round(q[1] / f.scale)]))}));
+    const spray = s.estado ? s.estado : (fr.some(f => f.poligonos.length) ? "sí" : "");
+    out.giros.push({clip: t.clip, n: t.n, maniobra: t.maniobra, inicio_s: t.ini, fin_s: t.fin, spray, notas: s.notas || "", fotogramas: fr});
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], {type: "application/json"}));
+  a.download = "anotacion_spray_" + w + ".json"; a.click();
+};
+count(); load();
+</script></html>
 """
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

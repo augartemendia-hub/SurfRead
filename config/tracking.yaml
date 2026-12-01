@@ -41,15 +41,15 @@ stitching:                     # join tracker ids that belong to the same surfer
                                # at 25 fps, 0.25 s at 60 fps)
   max_overlap_dist: 0.5        # centre distance / box size (longer side) at the hand-off
   max_gap_dist: 0.6            # same, across a gap of 1 frame …
-  gap_dist_per_frame: 0.1      # … plus this per extra missing frame …
+  gap_dist_per_s: 3.0          # … plus this per extra second missing (0.1 per frame at 30 fps) …
   gap_dist_cap: 2.0            # … up to this (the old 15-frame limit): a long gap may not
                                # reach a far-away surfer (own MAH00010: a wrong link after a fall)
   max_size_ratio: 1.6          # box height ratio at the hand-off
   gap_max_size_ratio: 2.0      # … across a gap (crouched in the air, standing after it)
-  velocity_frames: 5           # frames used to extrapolate across a gap
+  velocity_s: 0.17             # last this long of a track extrapolates across a gap (5 frames at 30 fps)
 
 selection:
-  min_track_frames: 5
+  min_track_s: 0.17            # (5 frames at 30 fps)
   min_water_fraction: 0.4      # fraction of a box's surrounding ring that must look like water
   fallback_min_water: 0.1      # no candidate passes (sea golden / grey against the light): take
                                # those above this instead (backlight 0.18; sand 0.0)
@@ -60,8 +60,8 @@ selection:
   ring_pad_frac: 0.5           # ring width as a fraction of the box size
 
 smoothing:
-  center_sigma_frames: 2.0     # Gaussian sigma for the box centre
-  size_sigma_frames: 8.0       # heavier smoothing for the box size → steady zoom
+  center_sigma_s: 0.067        # Gaussian sigma for the box centre (2 frames at 30 fps)
+  size_sigma_s: 0.27           # heavier smoothing for the box size → steady zoom (8 frames at 30 fps)
 
 crop:
   scale: 2.5                   # crop side = scale × max(box w, box h)

@@ -29,8 +29,8 @@ robust:
 
 cleaning:
   min_keypoint_conf: 0.3       # below this a keypoint is treated as missing (spray, occlusion)
-  max_interp_gap: 6            # interpolate missing keypoints over gaps up to this many frames
-  smooth_sigma_frames: 1.0     # light Gaussian smoothing of each keypoint track
+  max_interp_gap_s: 0.2        # interpolate missing keypoints over gaps up to this long (6 frames at 30 fps)
+  smooth_sigma_s: 0.033        # light Gaussian smoothing of each keypoint track (1 frame at 30 fps)
   min_core_fraction: 0.75      # frame is valid if this share of core joints (shoulders,
                                # hips, knees, ankles) is present after cleaning
 

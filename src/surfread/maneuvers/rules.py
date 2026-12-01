@@ -91,8 +91,8 @@ def _fill_nan(x: FloatArray) -> FloatArray:
 
 def wave_velocities(sig: RideSignals, cfg: dict[str, Any]) -> tuple[FloatArray, FloatArray]:
     """(along, up) velocities in box heights per second, smoothed."""
-    sigma = float(cfg["signals"]["smooth_sigma_frames"])
     fps = sig.fps if sig.fps > 0 else 1.0
+    sigma = float(cfg["signals"]["smooth_sigma_s"]) * fps
     along = np.gradient(_fill_nan(sig.stab_x)) * fps * sig.travel_sign / max(sig.box_h, 1e-6)
     up = -np.gradient(_fill_nan(sig.lip)) * fps
     return gaussian_smooth(along, sigma), gaussian_smooth(up, sigma)
@@ -217,7 +217,7 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> 
     ``clip``: the series may end mid-turn (``clip.end_swing`` closes the last one)."""
     seg = cfg["segmentation"]
     fps = sig.fps if sig.fps > 0 else 1.0
-    sigma = float(cfg["signals"]["smooth_sigma_frames"])
+    sigma = float(cfg["signals"]["smooth_sigma_s"]) * fps
     lip = gaussian_smooth(_fill_nan(sig.lip), sigma)
     lip[~np.isfinite(sig.lip)] = np.nan
     pos_raw = face_position(sig, cfg)
@@ -662,6 +662,7 @@ def body_states(
     inverted torso or a deep crouch is not lying)."""
     c = cfg["takeoff"]
     n = len(sig.frames)
+    gap = max(1, round(float(c["fill_gap_s"]) * (sig.fps if sig.fps > 0 else 30.0)))
     lying = np.zeros(n, dtype=bool)
     standing = np.zeros(n, dtype=bool)
     box_wide = np.zeros(n, dtype=bool)
@@ -680,7 +681,7 @@ def body_states(
             # the hips at the feet's height (pose, short gaps filled) that is lying too
             # (own MAH00012: aspect 1.2-1.5 and hips -0.3..0.2 torso lengths before the pop-up).
             if sig.hip_height is not None and c.get("lying_low_hips_aspect") is not None:
-                hh = _fill_gaps(np.asarray(sig.hip_height, dtype=float), int(c["fill_gap_frames"]))
+                hh = _fill_gaps(np.asarray(sig.hip_height, dtype=float), gap)
                 hips_low = hh <= float(c["lying_low_hips"])
                 lying |= (sig.box_aspect >= float(c["lying_low_hips_aspect"])) & hips_low
         if sig.torso is not None:
@@ -692,7 +693,7 @@ def body_states(
     if sig.hip_height is not None and c.get("lying_low_hips_aspect") is not None:
         # With hip data, an upright torso counts as standing only with the hips seen up; where
         # the pose is missing (often while the surfer pops up) only a tall box says standing.
-        hh = _fill_gaps(np.asarray(sig.hip_height, dtype=float), int(c["fill_gap_frames"]))
+        hh = _fill_gaps(np.asarray(sig.hip_height, dtype=float), gap)
         tall = (
             sig.box_aspect <= float(c["standing_max_aspect"])
             if sig.box_aspect is not None
@@ -789,7 +790,7 @@ def detect_pumping(sig: RideSignals, turns: list[Maneuver], cfg: dict[str, Any])
     """Pumping: several small up/down swings on the face, with the wave, outside any turn."""
     c = cfg["bombeo"]
     fps = sig.fps if sig.fps > 0 else 1.0
-    lip = gaussian_smooth(_fill_nan(sig.lip), float(cfg["signals"]["smooth_sigma_frames"]))
+    lip = gaussian_smooth(_fill_nan(sig.lip), float(cfg["signals"]["smooth_sigma_s"]) * fps)
     lip[~np.isfinite(sig.lip)] = np.nan
     along, _up = wave_velocities(sig, cfg)
     busy = np.zeros(len(lip), dtype=bool)

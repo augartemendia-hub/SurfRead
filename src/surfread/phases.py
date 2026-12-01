@@ -135,7 +135,7 @@ def phase_signals(
     cfg: dict[str, Any],
 ) -> PhaseSignals:
     """Assemble the signals from M2 (pose), M3 (wave) and the M4 wave-frame velocities."""
-    sigma = float(cfg["signals"]["smooth_sigma_frames"])
+    sigma = float(cfg["signals"]["smooth_sigma_s"]) * float(info.fps or 30.0)
     along, up = wave_velocities(ride_signals(info, main, wave, pose), rules_cfg)
     n = len(main.frames)
     nan = np.full(n, np.nan)

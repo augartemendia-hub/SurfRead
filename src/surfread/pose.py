@@ -291,15 +291,19 @@ def _smooth_segments(x: FloatArray, sigma: float) -> FloatArray:
     return y
 
 
-def clean_keypoints(kps: FloatArray, conf: FloatArray, cfg: dict[str, Any]) -> FloatArray:
+def clean_keypoints(
+    kps: FloatArray, conf: FloatArray, cfg: dict[str, Any], fps: float = 30.0
+) -> FloatArray:
     """Drop low-confidence keypoints, fill short gaps, and smooth. Returns (N, K, 2)."""
     c = cfg["cleaning"]
     out = kps.astype(np.float64, copy=True)
     out[conf < float(c["min_keypoint_conf"])] = np.nan
+    gap = max(1, round(float(c["max_interp_gap_s"]) * fps))
+    sigma = float(c["smooth_sigma_s"]) * fps
     for k in range(out.shape[1]):
         for d in range(2):
-            series = _interp_short_gaps(out[:, k, d], int(c["max_interp_gap"]))
-            out[:, k, d] = _smooth_segments(series, float(c["smooth_sigma_frames"]))
+            series = _interp_short_gaps(out[:, k, d], gap)
+            out[:, k, d] = _smooth_segments(series, sigma)
     return out
 
 
@@ -672,7 +676,7 @@ def run_pose(
         if progress is not None:
             progress(k + 1, n)
 
-    kps = clean_keypoints(raw, conf, cfg)
+    kps = clean_keypoints(raw, conf, cfg, float(info.fps or 30.0))
     valid = valid_frames(kps, cfg)
     signals = compute_signals(kps, float(cfg["signals"]["rotation_min_line"]))
     stance = estimate_stance(kps, valid, cfg)

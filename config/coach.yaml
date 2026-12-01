@@ -42,7 +42,7 @@ grouping:
   post_s: 0.6         # and this far after the last one (recepcion, transicion)
 
 signals:
-  smooth_sigma_frames: 2.0
+  smooth_sigma_s: 0.067     # (2 frames at 30 fps)
   pump_swing: 0.25    # body heights; small up/down swings before a bottom turn = pumps
   min_phase_s: 0.1    # keyframes are kept at least this far apart (seconds)
   min_approach_s: 0.25 # a top manoeuvre without a grouped bottom turn keeps compression /

@@ -2,7 +2,7 @@
 # "lip" is the M3 distance below the lip (0 = at the lip, negative = above it).
 
 signals:
-  smooth_sigma_frames: 3.0      # smoothing of the wave-frame velocities
+  smooth_sigma_s: 0.1           # smoothing of the wave-frame velocities (was 3 frames at 30 fps)
   min_speed: 0.8                # box heights/s; slower → heading undefined
 
 segmentation:
@@ -40,7 +40,7 @@ takeoff:
   standing_torso_deg: 35
   lying_low_hips_aspect: 1.25   # box at least this wide AND hips at the feet's height = lying
   lying_low_hips: 0.3           # hips above the ankles (torso lengths) at most this
-  fill_gap_frames: 4            # pose gaps up to this long are interpolated for the hips
+  fill_gap_s: 0.13              # pose gaps up to this long are interpolated for the hips (4 frames at 30 fps)
 
 bottom_turn:
   min_lip: 1.2                  # must happen at least this far below the lip (body heights) …

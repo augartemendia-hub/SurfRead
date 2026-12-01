@@ -452,10 +452,10 @@ def link_frame(a: Tracklet, b: Tracklet, cfg: dict[str, Any], fps: float = 25.0)
     if gap > float(st["max_gap_s"]) * fps:
         return None
     limit = min(
-        float(st["max_gap_dist"]) + float(st["gap_dist_per_frame"]) * (gap - 1),
+        float(st["max_gap_dist"]) + float(st["gap_dist_per_s"]) * (gap - 1) / fps,
         float(st["gap_dist_cap"]),
     )
-    n = int(st["velocity_frames"])
+    n = max(2, round(float(st["velocity_s"]) * fps))
     predicted = _extrapolate(a, first_b, n)
     # Sizes are compared as medians over a few frames: the last boxes before a
     # detector loses someone (spray, a jump) are often truncated and much smaller.
@@ -526,7 +526,7 @@ def select_main_track(
     if not best:
         return None
     end_i = max(range(len(best)), key=lambda i: (best[i][0], -tracklets[i].track_id))
-    if best[end_i][0] < int(sel["min_track_frames"]):
+    if best[end_i][0] < round(float(sel["min_track_s"]) * fps):
         return None
 
     chain: list[tuple[int, int]] = []  # (tracklet index, hand-off frame)
@@ -597,7 +597,7 @@ class MainTrack:
 
 
 def build_main_track(
-    selection: Selection, frame_size: tuple[int, int], cfg: dict[str, Any]
+    selection: Selection, frame_size: tuple[int, int], cfg: dict[str, Any], fps: float = 30.0
 ) -> MainTrack:
     """Interpolate gaps, smooth, and compute the crop window of the selected surfer."""
     frames = sorted(selection.boxes)
@@ -617,7 +617,7 @@ def build_main_track(
     bw, bh = filled[:, 2] - filled[:, 0], filled[:, 3] - filled[:, 1]
 
     sm = cfg["smoothing"]
-    cs, ss = float(sm["center_sigma_frames"]), float(sm["size_sigma_frames"])
+    cs, ss = float(sm["center_sigma_s"]) * fps, float(sm["size_sigma_s"]) * fps
     center = np.column_stack([gaussian_smooth(cx, cs), gaussian_smooth(cy, cs)])
     size = np.column_stack([gaussian_smooth(bw, ss), gaussian_smooth(bh, ss)])
 
@@ -876,7 +876,11 @@ def finish_tracking(
 
     shots = shots or [0]
     chosen = select_main_track(per_frame, cfg, shots, info.fps or 25.0)
-    main = build_main_track(chosen, (width, height), cfg) if chosen is not None else None
+    main = (
+        build_main_track(chosen, (width, height), cfg, float(info.fps or 30.0))
+        if chosen is not None
+        else None
+    )
     result = TrackingResult(backend_name, len(per_frame), n_tracks, main, shots=shots)
 
     debug_dir = out_dir / "debug"

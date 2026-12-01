@@ -631,9 +631,10 @@ def run_wave(
     lip_y = np.array(
         [float(lp(x)) if lp is not None else np.nan for lp, x in zip(lips, feet_x, strict=True)]
     )
+    fps = float(info.fps or 30.0)
     lip_y = _smooth_nan(
-        _rolling_nanmedian(lip_y, int(cfg["lip"]["median_frames"])),
-        float(cfg["lip"]["smooth_sigma_frames"]),
+        _rolling_nanmedian(lip_y, max(1, round(float(cfg["lip"]["median_s"]) * fps))),
+        float(cfg["lip"]["smooth_sigma_s"]) * fps,
     )
     lip_dist = (feet_y - lip_y) / np.maximum(main.size[:, 1], 1.0)
 

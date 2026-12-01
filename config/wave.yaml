@@ -33,8 +33,8 @@ face:                           # the unbroken wave face: green/teal, saturated
 
 lip:                            # the lip is the crest of the surfed wave (surfread.wavelines,
                                 # config/wavecam.yaml lineas); at the surfer's x it is smoothed:
-  median_frames: 9              # rolling median of the lip height at the surfer (spike removal)
-  smooth_sigma_frames: 2.0      # then Gaussian smoothing
+  median_s: 0.3                 # rolling median of the lip height at the surfer (spike removal; 9 frames at 30 fps)
+  smooth_sigma_s: 0.067         # then Gaussian smoothing (2 frames at 30 fps)
 
 camera:                         # frame-to-frame similarity transform (pan, zoom, roll)
   region: behind_lip            # behind_lip | all  (where to look for background features)

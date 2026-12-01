@@ -55,6 +55,8 @@ top_turn:
                                 # pans flatten the compensated trajectory: rollers measure ~65°
                                 # (HF train+val: 90° → 29 % broad, 50° → 39 %; cutbacks unchanged)
   snap_min_stall_s: 0.2         # snap = the surfer stops this long while turning (speed below
+  snap_rule: stall              # stall | spray | either | both: what makes a top turn a snap
+  snap_min_spray_s: 0.4         # spray rules: spray (surfread.spray) at least this long
   stall_rel_speed: 0.35         # this share of the entry speed): the tail slides and throws
                                 # spray; a top turn is a continuous arc (coach's Zarautz turns:
                                 # stop >= 0.2 s in 80 % of snaps, 20 % of top turns). Without it
@@ -167,3 +169,11 @@ clip:                           # R1 clip mode: the whole clip is one manoeuvre
                                 # reversal (cutback) replaces these lip turns: their window is
                                 # too short to see it (the bottom turn is the cutback's own)
   min_forward_before_s: 0.3     # horizontal-reversal cutback: with-the-wave travel needed before
+
+spray:                          # surfread.spray, trained by eval/spray_detector.py on the
+                                # coach's spray polygons (data/labels/anotacion_spray_*.json)
+  weights: models/spray_head.npz
+  crop_boxes: 3.0               # square crop side around the surfer, in box heights
+  patch_threshold: 0.5          # a patch is spray above this probability
+  frame_area: 4.2               # a frame has spray when the summed patch probabilities exceed
+                                # this many box areas (best match to the coach's frames)

@@ -39,11 +39,11 @@ with rules built from a coach's definitions, each label with its reasons. The wa
 without manual training labels (crest tracking over edge and depth cues plus a segmenter trained
 on agreement-filtered pseudo-labels): wave IoU 0.79, above colour (0.36), zero-shot CLIPSeg
 (0.55) and a SegFormer trained on the same pseudo-labels (0.72). Measuring height as a fraction of
-the wave face raises rule accuracy on a public four-class dataset from 19\% to 60\%. We do not
+the wave face raises rule accuracy on a public four-class dataset from 19\% to 61\%. We do not
 claim higher accuracy than learned models: ours and public video transformers are statistically
 tied there (90--92\%). Instead we provide an honest benchmark of recreational surfing: on 21 own
 videos annotated by a coach (110 manoeuvres), every learned model falls below a majority baseline,
-while the rules detect manoeuvres with F1 66\% at temporal IoU 0.3 (54\% with the label family).
+while the rules detect manoeuvres with F1 65\% at temporal IoU 0.3 (55\% with the label family).
 Explainable-AI analysis (exact SHAP, permutation, occlusion, gradients, attention, with sanity
 checks) shows the learned models rely less on the surfer on recreational footage, and a
 SurfRead-guided crop recovers part of the gap. Turn kinematics agree with coaching.
@@ -85,7 +85,7 @@ cues (wave IoU 0.36 $\rightarrow$ 0.79).
 \item Wave-aware, explainable manoeuvre rules built from a coach's definitions: the surfer's
 height as a fraction of the wave face (bottom vs.\ top turns: AUC 0.99 against 0.88 in body
 heights), a snap as a stall in the turn, an aerial as feet above the crest. Rule accuracy on a
-public dataset rises from 19\% to 60\%, and each label comes with its reasons.
+public dataset rises from 19\% to 61\%, and each label comes with its reasons.
 \item An honest benchmark: baselines, confidence intervals resampled by video, paired
 significance tests, public end-to-end video models reproduced, temporal-detection metrics on whole
 rides, an ablation of the wave signals in a learned model, and a coach-annotated set of own
@@ -355,7 +355,8 @@ SurfRead wave & 34\% & 89\% & 82\% & 92\% \\
 \quad + stitching (s) & 42\% & \textbf{91\%} & 82\% & \textbf{92\%} \\
 \quad + face fraction & 47\% & -- & -- & -- \\
 \quad + no angle, aerial $>$ crest & 57\% & -- & -- & -- \\
-\quad + snap = stall $\geq$ 0.2 s & \textbf{60\%} & -- & -- & -- \\
+\quad + snap = stall $\geq$ 0.2 s & 60\% & -- & -- & -- \\
+\quad + prone take-off, settings in seconds & \textbf{61\%} & -- & -- & -- \\
 \midrule
 Always ``roller'' (majority) & \multicolumn{4}{c}{49\%} \\
 Chance (4 classes) & \multicolumn{4}{c}{25\%} \\
@@ -376,7 +377,7 @@ recipe, a centred window of $4n$ frames sub-sampled to $n$ and resized to $224^2
 90--91\%; sampling over the whole clip with a centre crop gives 77--78\%), and with
 ST-GCN~\cite{yan2018stgcn}, the standard skeleton action recogniser, trained by us on the same
 26 keypoints as our pose model. On the public test the learned models are on par (90--92\%),
-above the skeleton-only ST-GCN (82\%) and far above the rules (60\%). On the own clips every
+above the skeleton-only ST-GCN (82\%) and far above the rules (61\%). On the own clips every
 learned method falls below the majority baseline; our pose model keeps the highest accuracy
 (75\%) and the public TimeSformer the highest balanced accuracy (73\%), with wide intervals
 (Table~\ref{tab:own}).
@@ -396,7 +397,7 @@ TimeSformer, public fine-tuned & 91\% & 91\% & 62\% & 73\% \\
 VideoMAE + SurfRead surfer crop$^\dagger$ & 89\% & 86\% & 49\% & \textbf{81\%} \\
 ST-GCN (skeleton only) & 82\% & 84\% & 56\% & 74\% \\
 \midrule
-SurfRead rules & 60\% & 52\% & 51\% & 58\% \\
+SurfRead rules & 61\% & 53\% & 51\% & 58\% \\
 SurfRead pose (skeleton + wave) & 91\% & 91\% & 75\% & 65\% \\
 SurfRead video (frozen VideoMAE) & 82\% & 85\% & 38\% & 69\% \\
 SurfRead fusion & \textbf{92\%} & \textbf{93\%} & 64\% & 62\% \\
@@ -411,7 +412,7 @@ out; public test: $R=6$, $S=0.15$.}
 wave adds about one point (91\% vs.\ 90\%) and the camera-compensated motion two more: the
 learned model barely needs the wave, and its gain over ST-GCN comes from its features and
 architecture rather than from the wave. The wave's contribution is where the rules use it: the
-same rules go from 19\% to 60\% (Table~\ref{tab:man}) and become explainable.
+same rules go from 19\% to 61\% (Table~\ref{tab:man}) and become explainable.
 
 \begin{table}[t]
 \caption{Ablation of the inputs of our pose model (mean $\pm$ sd, 3 seeds)}\label{tab:abl}
@@ -588,6 +589,20 @@ axis (segmented with SAM~2) and the direction of travel reaches a median of $32^
 against $12^\circ$ in bottom turns (10 and 17 turns with the board visible); only two top turns
 had a visible board, too few to compare.
 
+\textbf{Spray.} The coach defines the snap by its spray (``no spray, no snap''). On the 44
+top-of-wave turns of the own rides, the coach drew the spray on six frames per turn, shown in
+random order and without the label: 23 of 26 snaps have spray, but so do 7 of 11 top turns; what
+separates them is how long it lasts (half of the frames vs.\ one in six; AUC 0.83). Re-judged
+blind, the coach also changed 4 of his 37 snap / top-turn labels (89\% self-agreement). From these
+polygons we trained a spray detector: frozen DINOv2 patch features of a square crop around the
+surfer and a logistic regression per patch. Leaving each video out it finds spray patches with
+AUC 0.90 and spray frames with 84\% accuracy (majority 60\%), and the automatic spray time
+separates snaps from top turns (median 0.80 vs.\ 0.16~s; AUC 0.77, 75\% vs.\ 66\% majority).
+Inside the full rules, however, it does not beat the stall cue: exact F1 46--48\% with spray,
+either cue or both, against 48\% with the stall alone, because the stall already labels 18 of the
+22 matched snap / top-turn pairs correctly. The snap rule therefore keeps the stall; more
+annotated turns are needed to tell whether the spray adds to it.
+
 \subsection{Limits: the 360 spin}
 We tested five cues on train+val; none separates the 360 from both the re-entry and the
 cutback: shoulder and hip crossings (360 87\%, re-entry 59\%, cutback 86\% of clips), shoulder
@@ -612,7 +627,7 @@ unchanged: 55 own clips, 44 of them rollers, are too few to adapt the models.
 \textbf{Which differences are significant?} Overlapping intervals are not a test, so the planned
 comparisons were tested pairwise (exact McNemar, Holm-corrected; ``only A / only B'' = clips only
 one method gets right). On the public test our pose model beats ST-GCN and our frozen-feature
-video model (25/7, $p_\text{Holm}=0.013$ each) and the rules (71/6, $p<10^{-13}$), but it is
+video model (25/7, $p_\text{Holm}=0.013$ each) and the rules (70/6, $p<10^{-13}$), but it is
 \emph{not} distinguishable from the public VideoMAE (20/17, $p=1$), nor is the fusion (20/14,
 $p=1$) or the fusion from the pose model alone (6/3): on broadcast footage we match the state of
 the art, we do not beat it. On the 55 own clips only two differences survive: the pose model is
@@ -649,14 +664,14 @@ Fusion & 73\% & 25--87 & 62\% & 37--64 \\
 
 \textbf{Rules against the coach, whole rides.} On the 21 own videos the coach marked 110
 manoeuvres and SurfRead outputs 93 segments. Table~\ref{tab:det} scores them as temporal
-detection. The timing is mostly right (F1 66\% at tIoU 0.3), and the label carries real
+detection. The timing is mostly right (F1 65\% at tIoU 0.3), and the label carries real
 information: with the same segments all labelled ``bottom turn'', the coach's most frequent
-manoeuvre, the family F1 falls from 54\% to 29\%. At tIoU 0.5 every score drops by about 15
+manoeuvre, the family F1 falls from 55\% to 28\%. At tIoU 0.5 every score drops by about 15
 points: the coach marks the turn itself, SurfRead the whole swing between two turning points.
 Because several thresholds were developed while looking at this annotation, we tuned four of
 them again leaving each video out (grid of 81 combinations, best exact F1 at tIoU 0.3 on the
-other 20 videos): the held-out videos score as well or slightly better (family F1 57\%, exact
-49\%), so the reported values are not optimistic. Plain linking turns of free surfing
+other 20 videos): the held-out videos score as well or slightly better (family F1 55\%, exact
+48\%), so the reported values are not optimistic. Plain linking turns of free surfing
 (``giro'', 9) are mostly read as top turns.
 
 \begin{table}[t]
@@ -667,16 +682,16 @@ other 20 videos): the held-out videos score as well or slightly better (family F
 \toprule
 Method & Level & tIoU 0.1 & tIoU 0.3 & tIoU 0.5 \\
 \midrule
-Rules & any & 78/66/\textbf{72} & 72/61/\textbf{66} [51--78] & 55/46/\textbf{50} \\
- & family & 62/53/\textbf{57} & 59/50/\textbf{54} [39--67] & 43/36/\textbf{39} \\
- & exact & 54/45/\textbf{49} & 51/43/\textbf{46} [32--58] & 37/31/\textbf{33} \\
+Rules & any & 78/65/\textbf{71} & 72/60/\textbf{65} [50--77] & 54/45/\textbf{50} \\
+ & family & 63/53/\textbf{57} & 61/51/\textbf{55} [41--67] & 45/37/\textbf{41} \\
+ & exact & 54/45/\textbf{50} & 52/44/\textbf{48} [34--58] & 37/31/\textbf{34} \\
 \midrule
-Same segments, & family & 37/31/33 & 31/26/29 [20--36] & 20/17/19 \\
-\quad all ``bottom turn'' & exact & 37/31/33 & 31/26/29 & 20/17/19 \\
+Same segments, & family & 36/30/33 & 30/25/28 [18--36] & 18/15/17 \\
+\quad all ``bottom turn'' & exact & 36/30/33 & 30/25/28 & 18/15/17 \\
 \midrule
-Rules, thresholds & any & 77/72/74 & 69/65/67 [53--78] & 51/48/50 \\
-\quad tuned leaving & family & 63/59/61 & 59/55/57 [43--68] & 45/42/43 \\
-\quad each video out & exact & 54/51/53 & 50/47/49 [37--59] & 37/35/36 \\
+Rules, thresholds & any & 76/67/71 & 69/61/65 [50--76] & 52/45/48 \\
+\quad tuned leaving & family & 62/55/58 & 59/52/55 [41--66] & 44/39/42 \\
+\quad each video out & exact & 55/48/51 & 52/45/48 [36--58] & 37/33/35 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -686,25 +701,27 @@ Rules, thresholds & any & 77/72/74 & 69/65/67 [53--78] & 51/48/50 \\
 What recording quality does a coach need? Six own rides filmed at 1080p (51 coach manoeuvres)
 were re-encoded at 720p and 480p (short side) and at half the frame rate (12.5--15~fps) and
 analysed again (Table~\ref{tab:res}). Resolution barely matters: at 480p the surfer is found in
-79\% of frames (82\% at full resolution), the crest and base at the surfer move by less than
-0.5\% of the frame height, and the manoeuvre F1 stays within noise (exact 49--54\%). The frame
-rate does matter: at half the rate, detection drops to 69\% and the manoeuvre F1 to 38\% (exact
-25\%). Part of this is ours: several smoothing and gap settings of the tracker and the rules are
-expressed in frames rather than seconds, so halving the rate doubles their duration. Recording at
-720p and 25--30~fps is enough; phone-quality footage is therefore usable, but not low frame rates.
+83\% of frames (86\% at full resolution), the crest and base at the surfer move by less than
+0.5\% of the frame height, and the manoeuvre F1 stays close (exact 52--56\%). A first version
+lost much more at half the frame rate (exact F1 25\%): several smoothing and gap settings of the
+tracker, the pose, the crest and the rules were counted in frames, so halving the rate doubled
+their duration. With every setting expressed in seconds (reference 30~fps), half the frame rate
+costs 7--8 points (exact 48\%) and halves the processing time. Recording at 720p and 25--30~fps
+is enough; phone footage is usable.
 
 \begin{table}[t]
 \caption{Sensitivity to resolution and frame rate (6 own rides, 51 coach manoeuvres). Wave: median change of the crest / base height at the surfer vs.\ the original run (fraction of frame height). F1 at tIoU 0.3}\label{tab:res}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}lcccc@{}}
+\begin{tabular}{@{}lccc@{}}
 \toprule
-Input & Surfer found & Wave change & F1 any / family / exact & s per video s \\
+Input & Surfer found & Wave change & F1 any / family / exact \\
 \midrule
-Original (1080p, 25--30 fps) & 82\% & -- & 68 / 56 / 49 & 23 \\
-720p & 80\% & 0.000 / 0.002 & 71 / 61 / 54 & 20 \\
-480p & 79\% & 0.000 / 0.004 & 66 / 59 / 51 & 20 \\
-Half frame rate & 69\% & 0.021 / 0.008 & 38 / 28 / 25 & 10 \\
+Original (1080p, 25--30 fps) & 86\% & -- & 73 / 62 / 56 \\
+720p & 83\% & 0.000 / 0.002 & 71 / 62 / 56 \\
+480p & 83\% & 0.000 / 0.004 & 68 / 59 / 52 \\
+Half frame rate & 76\% & 0.012 / 0.005 & 65 / 55 / 48 \\
+\quad (settings in frames) & 69\% & 0.021 / 0.008 & 38 / 28 / 25 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -720,7 +737,7 @@ fall below a majority baseline on recreational footage, and 55 own clips are too
 them (Table~\ref{tab:own}). The rules, with no training data, degrade less and stay explainable.
 
 \textbf{What the wave gives.} The wave is what lets rules work and explain (19\% $\rightarrow$
-60\%); a learned pose model barely uses it (Table~\ref{tab:abl}). We therefore propose a learned
+61\%); a learned pose model barely uses it (Table~\ref{tab:abl}). We therefore propose a learned
 model to name the manoeuvre and the rules to explain it and check its consistency.
 
 \textbf{Open problems.} Snap and top turn are not separated turn by turn; plain linking turns

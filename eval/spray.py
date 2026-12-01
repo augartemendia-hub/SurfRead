@@ -62,8 +62,20 @@ def near(
 def auc(pos: list[float], neg: list[float]) -> float:
     if not pos or not neg:
         return float("nan")
-    s = sum((p > n) + 0.5 * (p == n) for p in pos for n in neg)
-    return s / (len(pos) * len(neg))
+    # Mann-Whitney via ranks (ties get the average rank): O(n log n).
+    x = np.concatenate([np.asarray(pos, float), np.asarray(neg, float)])
+    order = x.argsort(kind="mergesort")
+    ranks = np.empty(len(x))
+    xs = x[order]
+    i = 0
+    while i < len(x):
+        j = i
+        while j + 1 < len(x) and xs[j + 1] == xs[i]:
+            j += 1
+        ranks[order[i : j + 1]] = (i + j) / 2 + 1
+        i = j + 1
+    r_pos = ranks[: len(pos)].sum()
+    return float((r_pos - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
 
 
 def main(argv: list[str] | None = None) -> int:

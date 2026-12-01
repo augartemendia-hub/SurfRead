@@ -1064,3 +1064,38 @@ fps sí: varios parámetros del seguidor y de las reglas están en fotogramas (`
 `fill_gap_frames`, `velocity_frames`, `min_track_frames`, `center_sigma_frames`…), así que a la
 mitad de fps duran el doble. Pendiente: pasarlos a segundos y repetir. Recomendación de grabación:
 720p y 25-30 fps.
+
+## Detector de spray (`surfread.spray`, `eval/spray_detector.py`, `eval/spray_reglas.py`, 2026-12-01)
+
+El spray es gris y semitransparente (saturación 20-70, brillo ~176), por encima de la cresta y
+a la altura del cuerpo: el umbral de blanco (`whitewater_mask`) no lo separa de la espuma
+(AUC 0,45 por fotograma; `eval/spray_proto.py`). Detector: recorte cuadrado de 3 alturas de caja
+alrededor del surfista, rasgos de parche DINOv2-small congelados, regresión logística por parche
+entrenada con los polígonos del entrenador. Dejando un vídeo fuera (14 vídeos, 190 fotogramas):
+
+| | Resultado |
+|---|---|
+| Parche (spray / no) | AUC 0,90 |
+| Fotograma (¿hay spray?) | AUC 0,87; acierto 84 % (mayoritaria 60 %) |
+| Giro: tiempo con spray, snap vs top turn | mediana 0,80 s vs 0,16 s; AUC 0,77; 75 % (66 %) |
+
+En las reglas (21 olas, F1 exacta a tIoU 0,3, umbral de spray elegido dejando un vídeo fuera):
+
+| Regla del snap | F1 exacta |
+|---|---|
+| parada (actual) | 48 |
+| spray | 46 |
+| parada o spray | 47 |
+| parada y spray | 48 |
+
+No mejora: la parada ya acierta 18 de los 22 pares snap / top turn emparejados. Se queda la
+parada (`top_turn.snap_rule: stall`); el detector y las variantes quedan en el código.
+
+## Ajustes en segundos (2026-12-01)
+
+Seguimiento, pose, cresta, reglas y coach en segundos (referencia 30 fps). Reprocesadas las 22
+olas propias (copia anterior en `out/propios_frames`): F1 tIoU 0,3 65 / 55 / 48 (antes 66 / 54 /
+46); test público, reglas 61 % (53 % equilibrado). Resolución (6 olas): original 73 / 62 / 56,
+720p 71 / 62 / 56, 480p 68 / 59 / 52, **mitad de fps 65 / 55 / 48** (con ajustes en fotogramas
+38 / 28 / 25), surfista encontrado 76 % (antes 69 %). Los tiempos de esta tanda no valen (el Mac
+se suspendió). La tabla de cinemática no se ha recalculado.

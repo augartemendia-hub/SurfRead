@@ -58,6 +58,9 @@ class RideSignals:
     hip_height: FloatArray | None = None  # hips above ankles (torso lengths), pose
     box_aspect: FloatArray | None = None  # surfer box width / height (lying ≫ 1, standing < 1)
     face_h: FloatArray | None = None  # wave face height (base - crest) in box heights, per frame
+    spray: FloatArray | None = (
+        None  # spray near the surfer (surfread.spray), box areas; NaN unknown
+    )
 
     @property
     def t(self) -> FloatArray:
@@ -304,7 +307,18 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> 
         back = np.nonzero(along[w_lo:w_hi] <= -min_rev)[0]
         back_s = len(back) / fps
         returns = bool(back.size) and bool(np.any(along[w_lo + int(back[-1]) : w_hi] >= min_rev))
+        # Spray (coach: "no spray, no snap"): time with spray from just before the turn to
+        # just after it (the window the coach saw when drawing it).
+        spray_s = math.nan
+        if sig.spray is not None:
+            s_lo = max(0, lo - round(0.2 * fps))
+            s_hi = min(n, hi + 1 + round(0.4 * fps))
+            sp = sig.spray[s_lo:s_hi]
+            if np.isfinite(sp).any():
+                thr_sp = float(cfg.get("spray", {}).get("frame_area", math.inf))
+                spray_s = float(np.sum(sp[np.isfinite(sp)] >= thr_sp)) / fps
         feats = {
+            "spray_s": spray_s,
             "stall_s": best_run / fps,
             "back_s": back_s,
             "back_returns": float(returns),
@@ -566,9 +580,21 @@ def label_turn(m: Maneuver, cfg: dict[str, Any]) -> Maneuver:
         return m
     if tt.get("snap_min_stall_s") is not None and np.isfinite(f.get("stall_s", math.nan)):
         stall = f["stall_s"]
-        m.label = "snap" if stall >= float(tt["snap_min_stall_s"]) else "top_turn"
-        r.append(f"turns back down high on the wave ({_f(lip)} below the lip)")
         thr = tt["snap_min_stall_s"]
+        stalls = stall >= float(thr)
+        spray_s = f.get("spray_s", math.nan)
+        mode = str(tt.get("snap_rule", "stall"))
+        sthr = tt.get("snap_min_spray_s")
+        r.append(f"turns back down high on the wave ({_f(lip)} below the lip)")
+        if mode != "stall" and sthr is not None and np.isfinite(spray_s):
+            sprays = spray_s >= float(sthr)
+            snap = {"spray": sprays, "either": sprays or stalls, "both": sprays and stalls}[mode]
+            m.label = "snap" if snap else "top_turn"
+            r.append(f"throws spray for {_f(spray_s)} s ({'≥' if sprays else '<'} {sthr} s)"
+                     f" and stops {_f(stall)} s ({'≥' if stalls else '<'} {thr} s)")  # fmt: skip
+            r.append("the tail slides out: snap" if snap else "continuous arc: top turn")
+            return _layback(m, cfg)
+        m.label = "snap" if stalls else "top_turn"
         if m.label == "snap":
             r.append(f"stops for {_f(stall)} s while turning (≥ {thr} s): the tail slides out")
         else:

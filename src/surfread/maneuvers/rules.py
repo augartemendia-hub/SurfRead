@@ -240,7 +240,15 @@ def segment_turns(sig: RideSignals, cfg: dict[str, Any], clip: bool = False) -> 
     end_swing = float(cfg["clip"]["end_swing"]) if clip else None
     if end_swing is not None and pos_raw is not None:
         end_swing = float(units.get("end_swing", end_swing))
-    ext = zigzag(pos, float(units["min_vertical_swing"]), end_swing)
+    min_swing = float(units["min_vertical_swing"])
+    if pos_raw is not None and units.get("min_swing_body") is not None and sig.face_h is not None:
+        # Surfers swing about the same number of body heights on any wave (coach's turns:
+        # ~0.7 on 2- and 3-body faces), so on a big face the swing is a smaller fraction of
+        # it: the threshold is also met by ``min_swing_body`` body heights.
+        fh = float(np.nanmedian(sig.face_h)) if np.isfinite(sig.face_h).any() else math.nan
+        if np.isfinite(fh) and fh > 0:
+            min_swing = min(min_swing, float(units["min_swing_body"]) / fh)
+    ext = zigzag(pos, min_swing, end_swing)
     n = len(lip)
     max_half = max(1, round(float(seg["max_half_duration_s"]) * fps))
     win = max(1, round(float(seg["heading_window_s"]) * fps))

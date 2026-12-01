@@ -1099,3 +1099,29 @@ olas propias (copia anterior en `out/propios_frames`): F1 tIoU 0,3 65 / 55 / 48 
 720p 71 / 62 / 56, 480p 68 / 59 / 52, **mitad de fps 65 / 55 / 48** (con ajustes en fotogramas
 38 / 28 / 25), surfista encontrado 76 % (antes 69 %). Los tiempos de esta tanda no valen (el Mac
 se suspendió). La tabla de cinemática no se ha recalculado.
+
+## ¿Dónde se pierden las maniobras? (`eval/errores_deteccion.py`, 2026-12-01)
+
+Con tIoU 0,3 y cualquier etiqueta, de las 44 maniobras del entrenador sin pareja: 29 sin ningún
+segmento de SurfRead (27 al principio o al final de la ola), 8 fundidas con otro giro, 7 con
+fronteras distintas. De las 29, la mitad con el surfista sin seguir:
+
+- **C0C0FE5F**: dos olas en el vídeo; el entrenador anotó la primera y SurfRead analiza la
+  segunda (5 maniobras).
+- **Uniones del seguidor**: el mismo surfista partido en dos tramos con huecos de 0,1-1,1 s y
+  distancias de 0,9-1,3 (límite 0,6-1,08; otras personas ≥ 3). `stitching.max_gap_dist`
+  0,6 → 1,0 y `max_gap_s` 1,0 → 1,2: 4 olas unidas (comprobado a ojo: misma persona), F253D005_a
+  +0,5 s; en el test público cambia la pista principal de 5 de 211 clips (no reprocesado).
+  **F1 tIoU 0,3: 65 / 55 / 48 → 69 / 57 / 49**; sin segmento 29 → 25.
+- **1EE4AAA4** (7 maniobras): surfista diminuto lejos; la banda de ola medida es toda la
+  espuma (pared 4-7 cuerpos), así que sus subidas son una fracción pequeña.
+
+**Oscilación y tamaño de ola** (pregunta del entrenador): en 81 giros del entrenador la subida /
+bajada en cuerpos no depende del tamaño de la pared (0,67 en paredes de 2 cuerpos, 0,78 en
+3; Spearman 0,05), así que en fracción de pared baja en las olas grandes (0,33 → 0,21;
+Spearman −0,49). Un mínimo alternativo en cuerpos (`segmentation.face.min_swing_body`)
+encuentra más maniobras (0,3 cuerpos: 70 → 80) pero añade más segmentos sin maniobra del
+entrenador (24 → 39): F1 70-71 frente a 69, 67 eligiéndolo dejando un vídeo fuera. Queda
+desactivado (`null`).
+
+Spray en las reglas, recalculado: parada 49, spray 48, parada o spray 48, ambas 49.

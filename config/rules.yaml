@@ -20,6 +20,7 @@ segmentation:
     min_known: 0.5              # wave whatever its size); share of frames with a face height
     min_face_h: 0.8             # faces lower than this (box heights) are not trusted
     min_vertical_swing: 0.2     # coach's Zarautz turns: bottom 0.54, top 0.18 (medians)
+    min_swing_body: null        # or this many body heights (big faces: same swing, smaller fraction)
     core_band: 0.1
     top_band: 0.4
     end_swing: 0.05

@@ -36,11 +36,13 @@ shots:                         # scene-cut detection (edited clips with several 
   resize_width: 160
 
 stitching:                     # join tracker ids that belong to the same surfer
-  max_gap_s: 1.0               # longest gap bridged (s): an aerial or a wipe into foam
-                               # hides the surfer ~0.8 s (own clip 2); was 15 frames (0.6 s
-                               # at 25 fps, 0.25 s at 60 fps)
+  max_gap_s: 1.2               # longest gap bridged (s): an aerial or a wipe into foam
+                               # hides the surfer ~0.8 s (own clip 2), a lost surfer behind the
+                               # lip 1.1 s (own 1DA12D54); was 15 frames (0.6 s at 25 fps)
   max_overlap_dist: 0.5        # centre distance / box size (longer side) at the hand-off
-  max_gap_dist: 0.6            # same, across a gap of 1 frame …
+  max_gap_dist: 1.0            # same, across a gap of 1 frame … (0.6 left the same surfer
+                               # split after 0.1-0.2 s gaps at 0.9-1.3: own 29505401 aerial,
+                               # DAF86A67, MAH00010; other people are >= 3 away)
   gap_dist_per_s: 3.0          # … plus this per extra second missing (0.1 per frame at 30 fps) …
   gap_dist_cap: 2.0            # … up to this (the old 15-frame limit): a long gap may not
                                # reach a far-away surfer (own MAH00010: a wrong link after a fall)

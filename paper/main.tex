@@ -268,7 +268,9 @@ or snap) are reported as secondary: the coach, re-judging their own manoeuvres b
 class in 75\% of them but the exact name in only 66\% (Section~\ref{sec:experiments}), and
 the surfing community itself uses these names loosely. The rules
 output no confidence, so mAP, which ranks detections, reduces to precision $\times$ recall and is
-not reported. Paired comparisons of two methods on the same clips use exact McNemar
+not reported. The analysis software was written with the help of an AI coding assistant (Claude, Anthropic);
+every result in this paper is produced by scripts in the released repository and checked by its
+automated tests. Paired comparisons of two methods on the same clips use exact McNemar
 tests~\cite{dietterich1998tests} with Holm's correction over the planned comparisons.
 Intervals are 95\% bootstrap intervals resampling clips (public) or whole videos (own clips,
 whose clips are not independent).
@@ -842,6 +844,12 @@ the aim of our next study.
 \section*{Acknowledgments}
 The author thanks the surfers who recorded and shared their footage and consented to its use in
 this research, and the surf coaches who annotated and reviewed the manoeuvres.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+During the preparation of this work the author used Claude (Anthropic), through the Claude Code
+assistant, to write and test the analysis software, run the experiments and draft and edit the
+text of the manuscript. After using this tool, the author reviewed and edited the content as
+needed and takes full responsibility for the content of the publication.
 
 \section*{Funding}
 This research did not receive any specific grant from funding agencies in the public, commercial,

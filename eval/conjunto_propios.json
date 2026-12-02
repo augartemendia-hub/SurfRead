@@ -1,0 +1,138 @@
+{
+  "descripcion": "Olas propias de Zarautz (consentidas), 5 fotogramas por vídeo, para medir la detección de la ola con datos propios.",
+  "fotogramas_por_clip": 5,
+  "clips": [
+    {
+      "id": "zar_1",
+      "alias": "1",
+      "video": "data/propios/1.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_11CF553C",
+      "alias": "11CF553C-8E39-4E68-BA85-60564042E1AA_1080",
+      "video": "data/propios/11CF553C-8E39-4E68-BA85-60564042E1AA_1080.mp4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_1DA12D54",
+      "alias": "1DA12D54-91A0-4145-9303-2C16F12279B1_1080",
+      "video": "data/propios/1DA12D54-91A0-4145-9303-2C16F12279B1_1080.mp4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_1EE4AAA4",
+      "alias": "1EE4AAA4-D182-42B0-85A5-B37B915E8187_1080",
+      "video": "data/propios/1EE4AAA4-D182-42B0-85A5-B37B915E8187_1080.mp4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_2",
+      "alias": "2",
+      "video": "data/propios/2.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_29505401",
+      "alias": "29505401-7332-4238-A14E-D2DE442AB70B",
+      "video": "data/propios/29505401-7332-4238-A14E-D2DE442AB70B.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_3",
+      "alias": "3",
+      "video": "data/propios/3.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_4152E5C2",
+      "alias": "4152E5C2-ED44-407B-A35A-0A91F132DB51_1080",
+      "video": "data/propios/4152E5C2-ED44-407B-A35A-0A91F132DB51_1080.mp4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_47D4546D",
+      "alias": "47D4546D-8695-414E-9DDE-F0AFDE1B388B",
+      "video": "data/propios/47D4546D-8695-414E-9DDE-F0AFDE1B388B.MOV",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_5B1FDAA6",
+      "alias": "5B1FDAA6-C614-4249-B9D3-E4E9593979F2",
+      "video": "data/propios/5B1FDAA6-C614-4249-B9D3-E4E9593979F2.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_5ED690A8",
+      "alias": "5ED690A8-2333-499E-9865-DEF78375B3F7",
+      "video": "data/propios/5ED690A8-2333-499E-9865-DEF78375B3F7.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_A03CDBD5",
+      "alias": "A03CDBD5-0919-4B95-8819-039269C151DC",
+      "video": "data/propios/A03CDBD5-0919-4B95-8819-039269C151DC.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_C0C0FE5F_a",
+      "alias": "C0C0FE5F_a",
+      "video": "data/propios/C0C0FE5F_a.mp4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_C7B95FCB",
+      "alias": "C7B95FCB-B1E8-4AA0-A06A-008AEA23A309",
+      "video": "data/propios/C7B95FCB-B1E8-4AA0-A06A-008AEA23A309.MOV",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_DAF86A67",
+      "alias": "DAF86A67-DAE3-4C72-B485-534330FC9A2D",
+      "video": "data/propios/DAF86A67-DAE3-4C72-B485-534330FC9A2D.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_F253D005_a",
+      "alias": "F253D005_a",
+      "video": "data/propios/F253D005_a.mp4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_F253D005_b",
+      "alias": "F253D005_b",
+      "video": "data/propios/F253D005_b.mp4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_MAH00004",
+      "alias": "MAH00004",
+      "video": "data/propios/MAH00004.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_MAH00010",
+      "alias": "MAH00010",
+      "video": "data/propios/MAH00010.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_MAH00012",
+      "alias": "MAH00012",
+      "video": "data/propios/MAH00012.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_MAH00016",
+      "alias": "MAH00016",
+      "video": "data/propios/MAH00016.MP4",
+      "fuente": "propio (consentido)"
+    },
+    {
+      "id": "zar_MAH00023",
+      "alias": "MAH00023",
+      "video": "data/propios/MAH00023.MP4",
+      "fuente": "propio (consentido)"
+    }
+  ]
+}

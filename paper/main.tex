@@ -99,7 +99,7 @@ recreational footage that exposes a large domain gap.
 \item Explainable-AI analysis of the learned models (exact group SHAP, permutation, SmoothGrad,
 occlusion, attention rollout) with a measure of how much each looks at the surfer, and a
 SurfRead-guided crop that follows from it (balanced accuracy 68\% $\rightarrow$ 81\% on own clips,
-configuration chosen leaving each video out).
+configuration chosen leaving each video out; not significant at the video level, $p=0.27$).
 \item Turn kinematics from monocular video (speed, radius, centripetal acceleration) that agree
 with coaching, and measured negative results (snap vs.\ top turn turn by turn; the 360 spin).
 \end{enumerate}
@@ -652,39 +652,41 @@ videos to training (leave one video out, own clips repeated five times) lifts th
 65\% and the fusion to 73\%, still below the majority baseline, and leaves the balanced accuracy
 unchanged: 55 own clips, 44 of them rollers, are too few to adapt the models.
 
-\textbf{Which differences are significant?} Overlapping intervals are not a test, so the planned
-comparisons were tested pairwise (exact McNemar, Holm-corrected; ``only A / only B'' = clips only
-one method gets right). On the public test our pose model beats ST-GCN and our frozen-feature
-video model (25/7, $p_\text{Holm}=0.013$ each) and the rules (70/6, $p<10^{-13}$), but it is
-\emph{not} distinguishable from the public VideoMAE (20/17, $p=1$), nor is the fusion (20/14,
-$p=1$) or the fusion from the pose model alone (6/3): on broadcast footage we match the state of
-the art, we do not beat it. On the 55 own clips only two differences survive: the pose model is
-more accurate than the rules (16/3, $p=0.031$; the rules' advantage is in balanced accuracy and
-in the explanation), and training on the other own videos helps the video model (18/3,
-$p=0.012$). The SurfRead-guided crop changes the accuracy of VideoMAE by only 6/4 clips: its gain
-is on the small classes (balanced accuracy), which this test, on accuracy, does not see. Own clips
-of the same video are not independent, so these $p$-values are, if anything, optimistic.
+\textbf{Which differences are significant?} Overlapping intervals are not a test. On the public
+test, the planned comparisons were tested pairwise (exact McNemar, Holm-corrected over the seven
+comparisons of this set; ``only A / only B'' = clips only one method gets right): our pose model
+beats ST-GCN and our frozen-feature video model (25/7, $p_\text{Holm}=0.013$ each) and the rules
+(70/6, $p<10^{-13}$). Against the public VideoMAE the paired accuracy difference is $+1.4$ points
+(95\% CI $-4.3$ to $+7.1$) for the pose model and $+2.8$ ($-2.8$ to $+8.1$) for the fusion: not
+significant, but equivalence within $\pm 5$ points (TOST, margin fixed beforehand) is not shown
+either; it is shown for the pose model against the public TimeSformer and for the fusion against
+the pose model. On broadcast footage we therefore do not claim to beat the state of the art. On
+the 55 own clips, whose clips of one video are not independent, differences in balanced accuracy
+were tested with a paired bootstrap that resamples whole videos: none of the planned ones is
+significant (SurfRead-guided crop on VideoMAE $+13$ points, 95\% CI $-2$ to $+28$, $p=0.27$; pose
+vs.\ rules $+7$, $-10$ to $+25$; training on the other own videos $\pm 0$).
 
 \begin{table}[!htbp]
-\caption{Own clips (55, 21 videos); 95\% intervals resample videos}\label{tab:own}
+\caption{Own clips (55 clips, 21 videos, 44 of them rollers). 95\% intervals by a bootstrap that resamples whole videos (resamples missing a class are redrawn, about 20\%)}\label{tab:own}
 \centering\scriptsize
-\begin{tabular}{@{}lcccc@{}}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
 \toprule
- & Acc. & 95\% CI & Balanced acc. & 95\% CI \\
+ & Acc. & Balanced acc. [95\% CI] & Macro-F1 [95\% CI] \\
 \midrule
-Chance & 25\% & & 25\% & \\
-Always ``roller'' & 80\% & & 25\% & \\
-Rules & 51\% & 35--68 & 58\% & 38--84 \\
-Pose & 75\% & 60--86 & 65\% & 55--92 \\
-Video & 38\% & 20--58 & 69\% & 38--84 \\
-Fusion & 64\% & 47--80 & 62\% & 50--88 \\
-Public VideoMAE & 45\% & 23--67 & 68\% & 35--86 \\
-Public TimeSformer & 62\% & 45--78 & 73\% & 51--90 \\
+Always ``roller'' & 80\% & 25\% & 22\% \\
+Rules & 51\% & 58\% [38--76] & \textbf{60\%} [39--69] \\
+Pose & 75\% & 65\% [56--70] & 54\% [42--65] \\
+Video & 38\% & 69\% [54--85] & 33\% [19--58] \\
+Fusion & 64\% & 62\% [52--68] & 45\% [33--56] \\
+Public VideoMAE & 45\% & 68\% [49--87] & 50\% [32--69] \\
+Public TimeSformer & 62\% & 73\% [60--88] & 53\% [34--69] \\
+VideoMAE + SurfRead crop (LOVO) & 49\% & \textbf{81\%} [71--88] & 46\% [33--64] \\
+ST-GCN & 56\% & 74\% [60--90] & 50\% [36--68] \\
 \midrule
-\multicolumn{5}{@{}l}{\emph{Also trained on the other own videos (leave one video out)}} \\
-Pose & 73\% & 33--85 & 65\% & 41--71 \\
-Video & 65\% & 17--86 & 59\% & 29--62 \\
-Fusion & 73\% & 25--87 & 62\% & 37--64 \\
+\multicolumn{4}{@{}l}{\emph{Also trained on the other own videos (leave one video out)}} \\
+Pose & 73\% & 65\% [56--69] & 50\% [40--60] \\
+Fusion & 73\% & 62\% [51--69] & 50\% [37--60] \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -696,7 +698,9 @@ does not mark them as manoeuvres). Table~\ref{tab:det} scores them as temporal
 detection. The timing is mostly right (F1 72\% at tIoU 0.3; precision 76\%, recall 69\%), and the label carries real
 information: with the same segments all labelled ``bottom turn'', the coach's most frequent
 manoeuvre, the class F1 falls from 56\% to 30\%. At tIoU 0.5 every score drops by about 15
-points: the coach marks the turn itself, SurfRead the whole swing between two turning points.
+points: the coach marks the turn itself, SurfRead the whole swing between two turning points. Averaged over tIoU 0.1--0.7 the F1 is 59\% (any), 45\% (class) and 39\% (exact). Per class at
+tIoU 0.3, F1 is 63\% for bottom turns, 62\% for turns at the top, 67\% for aerials, 50\% for take-offs,
+33\% for cutbacks and 0\% for linking turns and floaters (macro-F1 39\%).
 Because several thresholds were developed while looking at this annotation, we tuned four of
 them again leaving each video out (grid of 81 combinations, best exact F1 at tIoU 0.3 on the
 other 20 videos): the held-out videos score as well or slightly better (class F1 57\%, exact
@@ -726,7 +730,11 @@ manoeuvre and 33 of the coach's own manoeuvres, shuffled, without source or labe
 the class): all bottom turns kept their label, while top-of-wave turns and rare manoeuvres
 changed (top turn $\leftrightarrow$ snap, roundhouse $\rightarrow$ snap or re-entry, aerial
 $\rightarrow$ 360 or floater). This self-agreement is a ceiling for any recogniser on these
-labels; SurfRead's exact F1 (49\%) and class F1 (56\%; 67\% on well-filmed rides) are below it, but not far. The coach accepted
+labels; Measured the same way, as the class
+agreement on matched segments, SurfRead agrees with the coach on 58 of 76 manoeuvres (76\%, Wilson
+95\% CI 66--84) and the coach with themself on 24 of 32 (75\%, 58--87): on the manoeuvres both find,
+SurfRead names the class about as consistently as the coach does. Detection F1, which also counts
+the manoeuvres SurfRead misses or adds, is lower (class 56\%; 67\% on well-filmed rides). The coach accepted
 11 of the 33 SurfRead segments as manoeuvres they had not marked (mostly bottom turns) and
 rejected 21, several of them pumping read as turns. Against the revised annotation (+11
 manoeuvres, kept apart as ``added after review'') the F1 rises to 75 / 58 / 51\% (any / class /

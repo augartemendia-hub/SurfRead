@@ -1223,3 +1223,17 @@ spray 46-48, ambas 46-47.
 
 Con un vídeo bien grabado el F1 de clase (67 %) se acerca al techo del entrenador (75 %). La tabla
 de resolución (`eval/resolucion.py`) no se ha rehecho con la ola corregida.
+
+## Métricas pedidas por los revisores (`eval/metricas_revision.py`, 2026-12-02)
+
+- Clips propios con exactitud balanceada y macro-F1, IC por bootstrap de vídeos (se re-sortean los
+  remuestreos sin alguna clase, ~20 %): reglas 58 % / **60 %** (mejor macro-F1), pose 65 / 54,
+  VideoMAE 68 / 50, VideoMAE + recorte (LOVO) **81** / 46, ST-GCN 74 / 50.
+- Diferencias pareadas: público pose − VideoMAE +1,4 pts [−4,3; +7,1], fusión − VideoMAE +2,8
+  [−2,8; +8,1]: no significativas y **equivalencia ±5 no demostrada** (TOST); sí demostrada pose ≈
+  TimeSformer y fusión ≈ pose. Propios (bootstrap por vídeo, exactitud balanceada): recorte +13 [−2;
+  +28] p = 0,27; pose − reglas +7 [−10; +25]; LOVO ±0. **Nada significativo** en clips propios.
+- Detección temporal media sobre tIoU 0,1-0,7: 59 / 45 / 39 %. F1 por clase (0,3): bottom 63, arriba 62,
+  aéreo 67, take-off 50, cutback 33, giro 0, floater 0 (macro 39 %).
+- **Comparación homogénea con el entrenador** (acuerdo de clase sobre segmentos emparejados):
+  SurfRead 58/76 = **76 %** [66-84] frente a entrenador consigo mismo 24/32 = **75 %** [58-87].

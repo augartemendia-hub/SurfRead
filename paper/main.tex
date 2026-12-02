@@ -914,6 +914,76 @@ authors~\cite{2nzi2024dataset}.
 This research did not receive any specific grant from funding agencies in the public, commercial,
 or not-for-profit sectors.
 
+\appendix
+
+\section{Rules and parameters}\label{app:rules}
+All thresholds live in the configuration files of the repository (\texttt{config/rules.yaml},
+\texttt{config/wavecam.yaml}, \texttt{config/tracking.yaml}) at the frozen tag; the values used in
+this paper are listed here. Positions on the face are fractions $p$ of the face height (0 at the
+crest, 1 at the base; negative above the crest); \emph{body} is the surfer's box height; times are
+in seconds, converted to frames with each video's frame rate.
+
+\textbf{Segmentation into turns.} The height on the face is smoothed (Gaussian, $\sigma=0.1$~s)
+and split at its turning points (zig-zag) when a swing between a low and the next high point
+exceeds 0.2 of the face (0.8 body heights when the face height is unknown); a turn spans the
+frames within 0.1 of the face (bottom turns) or 0.4 (top turns) of its extreme, at most 0.8~s each
+side. Entry and exit headings are medians over 0.3~s.
+
+\textbf{Labels.} A low turning point is a \emph{bottom turn} if $p \geq 0.4$ (or 1.2 bodies below
+the crest). A high turning point is a turn at the top if $p \leq 0.3$ (or 0.8 bodies); it is a
+\emph{snap} if the surfer stalls (speed below 0.35 of the entry speed) for $\geq 0.2$~s, else a
+\emph{top turn}; an \emph{aerial} if the feet rise above the crest ($p \leq -0.03$, or one body)
+for $\geq 0.15$~s with some unbroken face around. A \emph{cutback} travels back towards the
+breaking section for $\geq 0.5$~s at $\geq 0.5$ bodies/s on the open shoulder (foam $\leq 0.1$); a
+\emph{roundhouse} reaches the foam ($\geq 0.25$) and returns with the wave within 1~s. A
+\emph{floater} travels on the lip or foam ($p \leq 0$, foam $\geq 0.25$) for $\geq 0.4$~s. The
+\emph{take-off} is a prone posture (box aspect $\geq 1.6$, or $\geq 1.25$ with the hips within 0.3
+torso lengths of the ankles) in the first 0.3~s, held $\geq 0.2$~s and followed by standing (aspect
+$\leq 1.05$, torso $\leq 35^\circ$). The \emph{re-entry} rule (vertical attack above the lip and
+back) is switched off: its cue did not hold on the own rides. Pumping (swings of 0.25 bodies,
+half-period $\leq 0.6$~s, $\geq 2$ cycles) and falls are detected but are not manoeuvres.
+
+\textbf{Surfed wave.} Crest: Viterbi search over row profiles every 2 rows, with weights 1.5 for
+horizontal edges and 2.0 for the depth cue (Depth Anything V2 Small), a smoothness cost of 100 per
+tenth of the image between frames, and a prior of the crest 1.05$\pm$0.8 bodies above the feet.
+Base: 0.75 bodies below the feet mixed 50/50 with the prior face height (2 bodies) and 50/50 with
+the learned segmenter's last wave row; the body unit is never below 0.03 of the image height.
+CLIPSeg (\texttt{CIDAS/clipseg-rd64-refined}, prompts ``a wave'' and ``white foam of a breaking
+wave'', thresholds 0.5 and 0.6) replaces the edges when the surfer's surroundings are less than
+40\% water. Tracking: YOLO11 with ByteTrack; tracklets of the same surfer are joined across gaps up
+to 1.2~s when the extrapolated box is within 1.0 box sizes (plus 3 per second of gap, capped at
+2) and the size ratio is within 2.
+
+\section{Learned models}\label{app:models}
+\textbf{Wave segmenter.} Frozen DINOv2-small patch features ($448\times252$ input, $32\times18$
+grid, 384 channels) plus a channel with a Gaussian map of the surfer's box; head of two $3\times3$
+convolutions (128 and 64 channels, ReLU) and a $1\times1$ convolution to three classes (other,
+face, foam); Adam, learning rate $10^{-3}$, weight decay $10^{-4}$, 40 epochs, class-weighted
+cross-entropy, horizontal flips; 659 pseudo-labelled frames from 296 clips of the public train
+split, 10\% of the clips held out for model selection.
+
+\textbf{Pose-sequence model.} Temporal convolutional network on 92 features per frame (26 Halpe
+keypoints and their visibility, six body signals, box aspect and size, camera-compensated motion,
+four wave signals), each clip resampled to 32 steps: 64 channels, kernel 5, dilations 1, 2, 4,
+dropout 0.3; AdamW, learning rate $2\times10^{-3}$, weight decay $10^{-4}$, 80 epochs, batch 32,
+label smoothing 0.05, random time crops of 80--100\% and Gaussian feature noise 0.05; the epoch is
+chosen on the public validation split.
+
+\textbf{Video model and fusion.} VideoMAE-base fine-tuned on Kinetics
+(\texttt{MCG-NJU/videomae-base-finetuned-kinetics}), frozen, on 16 frames of a $224\times224$
+crop of 1.5 times the surfer's crop window; a linear head trained for 400 full-batch steps
+(learning rate $3\times10^{-3}$, weight decay $10^{-2}$, dropout 0.3, label smoothing 0.05). The
+fusion averages the pose and video probabilities with weight 0.5.
+
+\textbf{Baselines.} ST-GCN: three blocks on the Halpe-26 skeleton (64, 64, 128 channels, temporal
+kernel 9), 32 steps, class-balanced loss, epoch chosen on validation. SegFormer-B0
+(\texttt{nvidia/mit-b0}): fine-tuned end to end on the same pseudo-labels at $512\times288$, AdamW
+($6\times10^{-5}$ encoder, $6\times10^{-4}$ head), 40 epochs. Spray detector: frozen DINOv2 patch
+features of a square crop of three box heights around the surfer and a logistic regression per
+patch. Learned baselines on the own rides: scikit-learn decision tree (depth 3, at least three
+samples per leaf), L1 logistic regression ($C=0.5$) and histogram gradient boosting (150
+iterations, balanced classes). Random seeds are fixed in the repository.
+
 \bibliographystyle{elsarticle-num}
 \bibliography{refs}
 

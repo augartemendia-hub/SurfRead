@@ -205,7 +205,19 @@ def _clip_lines(ctx: dict[str, Any]) -> Sequence[tuple[float, float] | None]:
             from surfread.wavelines import tilted_frames
             from surfread.waveseg import WaveSegmenter, top_tilt
 
-            model = ctx.setdefault("seg", WaveSegmenter(cam))
+            backend = str(cam["segmentador"].get("backend", "dinov2"))
+            if "seg" not in ctx:
+                if backend.startswith("segformer"):
+                    # Reviewers' control: the same line tracker on a standard segmenter.
+                    import sys
+
+                    sys.path.insert(0, str(Path(__file__).resolve().parent))
+                    from entrenar_segformer import SegFormerWave
+
+                    ctx["seg"] = SegFormerWave(caja=backend == "segformer_caja")
+                else:
+                    ctx["seg"] = WaveSegmenter(cam)
+            model = ctx["seg"]
             seg = []
             tilts: list[float] = []
             for k, frame in enumerate(_frames(str(ctx["video"]))):

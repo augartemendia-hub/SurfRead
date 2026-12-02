@@ -96,6 +96,16 @@ class SegFormerWave:
         self.model.load_state_dict(torch.load(path, map_location="cpu"))
         self.model.eval().to(self.dev)
 
+    def probs(self, bgr: np.ndarray, box: Any, size: tuple[int, int]) -> np.ndarray:
+        """Class probabilities (3, h, w) at ``size`` = (w, h), as ``waveseg.WaveSegmenter.probs``,
+        so the line tracker can use this model instead (``segmentador.backend``)."""
+        torch = self.torch
+        x = torch.from_numpy(to_input(bgr, box, self.caja)[None]).to(self.dev)
+        with torch.no_grad():
+            lo = self.model(pixel_values=x).logits
+            up = torch.nn.functional.interpolate(lo, size=(size[1], size[0]), mode="bilinear")
+        return np.asarray(up.softmax(1)[0].cpu().numpy(), np.float32)
+
     def __call__(self, bgr: np.ndarray, box: Any) -> tuple[np.ndarray, np.ndarray]:
         torch = self.torch
         h, w = bgr.shape[:2]

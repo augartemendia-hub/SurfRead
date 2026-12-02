@@ -521,6 +521,8 @@ $R \in \{3,6,9\}$ $\times$ $S \in \{0.1, 0.15, 0.25, 1\}$). Chosen this way, Vid
 balanced accuracy on own clips rises from 68\% to 81\% (accuracy 45\% $\rightarrow$ 49\%;
 $S = 0.15$ is chosen for every video), while the public test barely moves (90\% $\rightarrow$
 89\% with $R=6$, $S=0.15$). TimeSformer does not benefit: ``no crop'' is chosen for every video.
+With 21 videos the gain on VideoMAE is not significant at the video level ($+13$ points, 95\% CI
+$-2$ to $+28$, $p=0.27$): it is a direction worth testing on more footage, not a result.
 
 \begin{table}[!htbp]
 \caption{Heat-map lift on the surfer (median; 1 = chance)}\label{tab:xai}

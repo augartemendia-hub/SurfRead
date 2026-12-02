@@ -38,30 +38,28 @@
 
 \begin{abstract}
 Surfing manoeuvres are defined relative to the wave, yet video action recognisers ignore it and
-cannot say why they chose a label. We present SurfRead, an explainable pipeline that tracks the
-surfer, finds the \emph{surfed} wave, places the surfer on its face and recognises manoeuvres
-with rules built from a coach's definitions, each label with its reasons. The wave is found
-without manual training labels (crest tracking over edge and depth cues plus a segmenter trained
-on agreement-filtered pseudo-labels): wave IoU 0.79, above colour (0.36), zero-shot CLIPSeg
-(0.55) and a SegFormer trained on the same pseudo-labels (0.72). Measuring height as a fraction of
-the wave face raises rule accuracy on a public four-class dataset from 19\% to 61\%. We do not
-claim higher accuracy than learned models: ours and public video transformers are statistically
-tied there (90--92\%). Instead we provide an honest benchmark of recreational surfing: on 21 own
-videos annotated by a coach (110 manoeuvres), every learned model falls below a majority baseline,
-while the rules detect and classify manoeuvres into seven coach-validated classes with F1 56\%
-at temporal IoU 0.3 (72\% for the timing alone; 67\% on the 10 rides filmed from the shore with zoom), against a coach who, re-judging their own
-manoeuvres blind, keeps 75\% of the classes.
-Explainable-AI analysis (exact SHAP, permutation, occlusion, gradients, attention, with sanity
-checks) shows the learned models rely less on the surfer on recreational footage, and a
-SurfRead-guided crop recovers part of the gap. Turn kinematics agree with coaching.
+cannot say why they chose a label. We present SurfRead, a pipeline that tracks the surfer, finds
+the wave being ridden, places the surfer on its face and labels manoeuvres with rules written
+from a coach's definitions, each label with its reasons. The surfed wave is found without
+hand-labelled training images: a crest-and-base tracker over edge and depth cues, combined with a
+segmenter trained on agreement-filtered pseudo-labels, reaches a wave IoU of 0.79 on development
+clips, most of it from the line tracking, and stays the best of the methods compared on own
+recreational footage. On a public four-class dataset, learned pose and video models are
+accurate on broadcast footage, while the wave-aware rules reach a development estimate of 61\%
+and explain each decision. On 21 recreational rides annotated by a coach, learned models trained
+on broadcast footage lose much of their accuracy; the rules detect manoeuvres and their class with
+an F1 of 67\% on rides filmed from the shore with zoom (56\% over all rides), while the coach,
+re-judging their own labels blind, keeps the class in 75\% of cases. Explainable-AI analyses with
+sanity checks, a resolution study and recording guidelines complete the evaluation, and the code
+is released.
 \end{abstract}
 
 \begin{highlights}
-\item The surfed wave is segmented without manual labels (IoU 0.79 vs.\ 0.72 for SegFormer).
-\item Coach-derived rules use the wave and explain every manoeuvre label.
-\item Learned models tie on broadcast surfing but fail on recreational footage.
-\item Temporal detection, paired tests and leave-one-video-out tuning give honest numbers.
-\item Sanity-checked explainable AI shows where models stop looking at the surfer.
+\item The surfed wave is segmented without hand labels; line tracking adds most of it.
+\item Coach-derived rules use the wave and give a reason for every manoeuvre label.
+\item Learned recognisers trained on broadcast surfing lose accuracy on free surfing.
+\item On well-filmed rides the class F1 is 67\%; the coach re-judging keeps 75\%.
+\item Framing matters more than resolution: shore shots with zoom work best.
 \end{highlights}
 
 \begin{keyword}
@@ -82,18 +80,19 @@ small in the frame.
 
 We found no peer-reviewed work that recognises surfing manoeuvres from video
 (Section~\ref{sec:related}). This paper presents SurfRead, a system that uses the wave as the
-reference for explainable manoeuvre recognition, and measures honestly where it works. Our
+reference for explainable manoeuvre recognition, and measures where it works and where it does not. Our
 contributions are:
 \begin{enumerate}
 \item A detector of the \emph{surfed} wave that needs no manual training labels: crest and base
 tracking with a Viterbi search over edge and monocular-depth cues, plus a lightweight segmenter
 on frozen DINOv2 features trained on pseudo-labels filtered by the agreement of two independent
-cues (wave IoU 0.36 $\rightarrow$ 0.79).
+cues (wave IoU 0.79 on development clips; the crest-and-base tracking contributes most, a
+segmenter alone reaching 0.73--0.74).
 \item Wave-aware, explainable manoeuvre rules built from a coach's definitions: the surfer's
-height as a fraction of the wave face (bottom vs.\ top turns: AUC 0.99 against 0.88 in body
-heights), a snap as a stall in the turn, an aerial as feet above the crest. Rule accuracy on a
-public dataset rises from 19\% to 61\%, and each label comes with its reasons.
-\item An honest benchmark: baselines, confidence intervals resampled by video, paired
+height as a fraction of the wave face, a snap as a stall in the turn, an aerial as feet above the
+crest; each label comes with its reasons. On a public dataset the rules reach a development
+estimate of 61\% (Table~\ref{tab:man}).
+\item A benchmark of recreational surfing: baselines, confidence intervals resampled by video, paired
 significance tests, public end-to-end video models reproduced, temporal-detection metrics on whole
 rides, an ablation of the wave signals in a learned model, and a coach-annotated set of own
 recreational footage that exposes a large domain gap.
@@ -258,7 +257,7 @@ polygons; stability, the mean IoU between consecutive frames' wave masks; jumps,
 frames whose crest moves more than half a body height from the previous frame; line error, the
 mean distance between predicted and annotated crest/base at the surfer, in body heights.
 \emph{Manoeuvres}: on the public dataset, broad accuracy (a roller counts as re-entry, top turn
-or snap; a 360 as 360 or aerial) and balanced accuracy (mean per-class recall); on own rides, a
+or snap; a 360 as 360 or aerial) and balanced accuracy (mean per-class recall); on own rides,
 we follow temporal action detection: SurfRead segments and coach segments are matched one to one
 (highest temporal IoU first) and a match needs tIoU $\geq \tau$, $\tau \in \{0.1, 0.3, 0.5\}$;
 we report precision, recall and F1 at three levels: any manoeuvre (timing only), the
@@ -272,7 +271,7 @@ output no confidence, so mAP, which ranks detections, reduces to precision $\tim
 not reported. The analysis software was written with the help of an AI coding assistant (Claude, Anthropic);
 every result in this paper is produced by scripts in the released repository and checked by its
 automated tests. Paired comparisons of two methods on the same clips use exact McNemar
-tests~\cite{dietterich1998tests} with Holm's correction over the planned comparisons.
+tests~\cite{mcnemar1947,dietterich1998tests} with Holm's correction~\cite{holm1979} over the planned comparisons.
 Intervals are 95\% bootstrap intervals resampling clips (public) or whole videos (own clips,
 whose clips are not independent).
 
@@ -369,7 +368,7 @@ Table~\ref{tab:man} reports broad accuracy on the test split of surf-maneuvers (
 a roller counts as re-entry, top turn or snap).
 
 \begin{table}[!htbp]
-\caption{Manoeuvre accuracy (test, 211 clips)}\label{tab:man}
+\caption{Manoeuvre accuracy (public test, 211 clips). The rule rows are a development sequence: each change was kept after looking at this split}\label{tab:man}
 \centering\scriptsize
 \begin{tabular}{@{}lcccc@{}}
 \toprule
@@ -438,7 +437,9 @@ out; public test: $R=6$, $S=0.15$.}
 wave adds about one point (91\% vs.\ 90\%) and the camera-compensated motion two more: the
 learned model barely needs the wave, and its gain over ST-GCN comes from its features and
 architecture rather than from the wave. The wave's contribution is where the rules use it: the
-same rules go from 19\% to 61\% (Table~\ref{tab:man}) and become explainable.
+rules with the colour wave reach 19\% and with the final wave and rules 61\% (Table~\ref{tab:man}),
+a development estimate: the rule changes in that table were chosen while looking at the same test
+split, and the face fraction alone accounts for about five points.
 
 \begin{table}[!htbp]
 \caption{Ablation of the inputs of our pose model (mean $\pm$ sd, 3 seeds)}\label{tab:abl}
@@ -473,7 +474,7 @@ built-in explanations.
 
 \textbf{Pose model: SHAP and permutation.} Exact Shapley values~\cite{lundberg2017shap} over
 six groups of input features (64 coalitions per clip; an absent group takes its mean on the
-public train frames) and permutation importance~\cite{breiman2001rf} (each group swapped
+public train frames) and permutation importance~\cite{breiman2001rf,fisher2019} (each group swapped
 between clips) agree on what the model relies on (Table~\ref{tab:shap}): the keypoints carry
 66\% of $|\phi|$ on the public test and are the top group in 90\% of the clips; permuting them
 costs 52 points, any other group at most 1. On own clips, where the pose of small surfers is
@@ -807,10 +808,15 @@ unknown licence, so it is used for numbers only.
 
 \textbf{Domain gap.} Learned models that reach 90--92\% on broadcast footage of professionals
 fall below a majority baseline on recreational footage, and 55 own clips are too few to adapt
-them (Table~\ref{tab:own}). The rules, with no training data, degrade less and stay explainable.
+them (Table~\ref{tab:own}). In balanced accuracy the rules (58\%) are not better than the learned
+models (65--81\%) on these clips; their value is the explanation and the temporal detection on whole
+rides, which the clip classifiers do not provide.
 
-\textbf{What the wave gives.} The wave is what lets rules work and explain (19\% $\rightarrow$
-61\%); a learned pose model barely uses it (Table~\ref{tab:abl}). We therefore propose a learned
+\textbf{What the wave gives.} The wave is what lets the rules work and explain; a learned pose
+model barely uses it, and on own clips removing the wave signals even raises its balanced accuracy
+(64\% $\rightarrow$ 79\%, Table~\ref{tab:abl}): with small surfers on recreational footage the
+estimated wave is noisier (Section~\ref{sec:experiments}), and a learned model that saw clean
+broadcast waves trusts it more than it should. We therefore propose a learned
 model to name the manoeuvre and the rules to explain it and check its consistency.
 
 \textbf{Open problems.} Snap and top turn are not separated turn by turn; plain linking turns

@@ -419,7 +419,11 @@ ST-GCN~\cite{yan2018stgcn}, the standard skeleton action recogniser, trained by 
 above the skeleton-only ST-GCN (82\%) and far above the rules (61\%). On the own clips every
 learned method falls below the majority baseline; our pose model keeps the highest accuracy
 (75\%) and the public TimeSformer the highest balanced accuracy (73\%), with wide intervals
-(Table~\ref{tab:own}).
+(Table~\ref{tab:own}). Two caveats apply to the public models: their cards do not
+state which split they were trained on, so a leak of our test clips into their training cannot be
+excluded; and the public dataset is cut from longer sequences, though only 7 of the 211 test clips
+(3\%) have a near-duplicate frame in the training split (difference hash, $\leq$6 of 64 bits on two
+of three frames) and none in validation.
 
 \begin{table}[!htbp]
 \caption{Comparison with known methods (accuracy / balanced accuracy)}\label{tab:base}

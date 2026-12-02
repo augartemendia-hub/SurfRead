@@ -122,9 +122,28 @@ work, and without wave understanding or explanation.
 foam~\cite{stringari2021breaking} and segments foam from fixed cameras~\cite{yin2024foam}. These
 methods assume a fixed shore camera and do not segment the specific wave being ridden.
 
-\textbf{Fine-grained sports actions.} FineGym~\cite{shao2020finegym} and
-Diving48~\cite{li2018diving48} benchmark fine-grained actions, where skeleton models perform
-well. Their background is static; in surfing the context (the wave) defines the action.
+\textbf{Sports video analysis.} Computer vision for sports covers tracking, event detection and
+performance analysis across many disciplines~\cite{thomas2017sports}. Team sports have large
+benchmarks for action spotting in broadcast video, such as SoccerNet~\cite{giancola2018soccernet};
+fine-grained individual actions are benchmarked by FineGym~\cite{shao2020finegym},
+Diving48~\cite{li2018diving48} and FSD-10 for figure skating~\cite{liu2020fsd10}, where skeleton
+models perform well. In those sports the background is static or irrelevant; in surfing the
+context, the wave, defines the action, and recognition has to be referenced to it.
+
+\textbf{Action quality assessment.} A related line scores how well an action is
+performed~\cite{pirsiavash2014quality,parmar2019whathowwell}, up to procedure-aware assessment of
+dives~\cite{xu2022finediving}. SurfRead does not score quality; it recognises which manoeuvre was
+done and explains it, a step that quality assessment of surfing would build on.
+
+\textbf{Rule-based and hybrid recognition.} Events can be recognised from symbolic rules over
+detected primitives, as in the probabilistic event calculus~\cite{skarlatidis2015event};
+interpretable models that reason through human-defined concepts~\cite{koh2020concept} pursue the
+same goal of decisions an expert can check. SurfRead's rules are of this kind, written from a
+coach's definitions over measured primitives (height on the wave face, stall, heading change).
+
+\textbf{Learning from automatic labels.} Training segmenters from weak or automatically generated
+labels~\cite{papandreou2015weak} and learning under label noise~\cite{song2023noisy} are well
+studied; we use the simplest form, keeping only pseudo-labels on which two independent cues agree.
 
 \textbf{Temporal action detection.} Finding actions in untrimmed video is evaluated by matching
 predicted and annotated segments at temporal-IoU thresholds (ActivityNet~\cite{heilbron2015activitynet});
@@ -139,7 +158,8 @@ VideoMAE~\cite{ufrn2026surf}. Commercial surf-park systems claim manoeuvre recog
 scoring~\cite{flowstate2025}, but publish neither models, data nor evaluations. Human pose
 estimation has been evaluated on river surfing as a function of the camera viewing
 angle~\cite{zollner2025river}. We found no surfing paper in the CVsports (CVPR 2023--2026)
-or MMSports (ACM MM) workshops.
+or MMSports (ACM MM) workshops. To our knowledge, no peer-reviewed work recognises surfing
+manoeuvres from video with the wave as a reference, which is the gap this paper addresses.
 
 \section{Method}\label{sec:method}
 

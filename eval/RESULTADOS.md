@@ -1237,3 +1237,12 @@ de resolución (`eval/resolucion.py`) no se ha rehecho con la ola corregida.
   aéreo 67, take-off 50, cutback 33, giro 0, floater 0 (macro 39 %).
 - **Comparación homogénea con el entrenador** (acuerdo de clase sobre segmentos emparejados):
   SurfRead 58/76 = **76 %** [66-84] frente a entrenador consigo mismo 24/32 = **75 %** [58-87].
+
+## Baselines aprendidos en las olas propias (`eval/baselines_aprendidos.py`, dejando un vídeo fuera)
+
+1. Etiquetador interpretable sobre los mismos segmentos y rasgos que las reglas (76 segmentos con
+   maniobra del entrenador): árbol de profundidad 3 **80 %**, logística L1 79 %, reglas 76 % de
+   acuerdo de clase. El árbol aprende la misma lógica (arriba/abajo por el punto de giro, aéreo por
+   altura sobre la cresta).
+2. Detector temporal aprendido (boosting por fotograma con contexto ±0,5 s, suavizado a segmentos):
+   F1 tIoU 0,3 **63 % / 53 %** (cualquiera / clase) frente a reglas 72 % / 56 %.

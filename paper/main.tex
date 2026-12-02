@@ -725,6 +725,17 @@ body heights as well as in face fraction (surfers climb about 0.7 body heights o
 faces alike, so the face fraction shrinks on bigger faces), long slow swings without a stop as
 pumping, and small heading changes as linking turns.
 
+\textbf{Learned baselines on the same task.} Two learned alternatives were trained leaving
+one video out. (i) On the same turn segments and the same features the rules use, a depth-3
+decision tree labels the class of the 76 segments that match a coach manoeuvre with 80\% agreement
+and a sparse (L1) logistic regression with 79\%, against 76\% for the hand-written rules: the
+difference is two or three segments, and the tree learns the rules' own logic (bottom vs.\ top
+turn by the turning point, aerial by height above the crest), which supports the choice of
+features. (ii) A per-frame gradient-boosted detector on the ride's signals (height on the face and
+its velocity, speed, heading rate, foam, hips, box aspect, with a $\pm$0.5~s context), with frame
+labels smoothed into segments, reaches F1 63\% (any) and 53\% (class) at tIoU 0.3, below the rules
+(72\% and 56\%): with 110 manoeuvres the hand-written segmentation into turns is the stronger part.
+
 \textbf{How consistent is the coach?} Without a second annotator yet, we measured the coach's
 self-consistency with a blind, mixed review: 33 SurfRead segments that matched no coach
 manoeuvre and 33 of the coach's own manoeuvres, shuffled, without source or label. The coach confirmed

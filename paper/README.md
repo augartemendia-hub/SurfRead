@@ -47,7 +47,7 @@ Goal: the minimum recording quality a coach needs.
         MAH00012:12.0:snap A03CDBD5-0919-4B95-8819-039269C151DC:3.1:snap \
         MAH00012:5.8:roundhouse_cutback F253D005_a:9.4:re-entry 2:1.6:aerial \
         A03CDBD5-0919-4B95-8819-039269C151DC:8.4:aerial 2:0.7:bottom_turn
-    uv run python eval/figuras.py recorrido MAH00012
+    uv run python eval/figuras.py recorrido MAH00012 --t aerial=14.0   # aerial shown at take-off from the lip
 
 ## Pending at the end (TODOs in main.tex)
 

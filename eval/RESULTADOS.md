@@ -1246,3 +1246,18 @@ de resolución (`eval/resolucion.py`) no se ha rehecho con la ola corregida.
    altura sobre la cresta).
 2. Detector temporal aprendido (boosting por fotograma con contexto ±0,5 s, suavizado a segmentos):
    F1 tIoU 0,3 **63 % / 53 %** (cualquiera / clase) frente a reglas 72 % / 56 %.
+
+## SegFormer con el mismo seguimiento de líneas (`segmentador.backend: segformer_caja`, 2026-12-02)
+
+| | 7 clips: ola / espuma / estab. / saltos / líneas | Aéreos | Propios ola / espuma |
+|---|---|---|---|
+| SegFormer-B0 (RGB+caja) + líneas | 0,78 / 0,59 / 0,92 / 3 % / 0,26 | 0,67 | 0,52 / 0,41 |
+| SurfRead (DINOv2 + líneas) | 0,79 / 0,60 / 0,92 / 2 % / 0,27 | 0,69 | **0,57** / 0,44 |
+
+Lo que aporta es sobre todo el seguimiento de cresta y base (los revisores tenían razón). En
+propios, nuestro segmentador con líneas es mejor: +0,047 IoU por ola (bootstrap pareado sobre 22
+olas, IC 0,011-0,086, p = 0,008; mejor en 14, peor en 5).
+
+Casi-duplicados train/test del dataset público (`eval/duplicados_hf.py`, dHash ≤ 6/64 bits en 2 de
+3 fotogramas): 7 de 211 clips de test (3 %) en train, 0 en val. Las fichas de los modelos públicos
+no dicen con qué partición se entrenaron.

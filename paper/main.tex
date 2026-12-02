@@ -347,6 +347,7 @@ CLIPSeg (zero-shot) & 0.55 & 0.47 & 0.84 & 22\% & 0.58 & 0.66 & 0.31/0.30 & 200 
 SegFormer-B0, RGB & 0.72 & 0.44 & 0.90 & 11\% & 0.42 & 0.77 & 0.40/0.34 & 80 \\
 SegFormer-B0, RGB + box & 0.73 & 0.46 & 0.90 & 10\% & 0.42 & 0.76 & 0.40/0.34 & 80 \\
 Our segmenter (DINOv2+box) & 0.74 & 0.54 & 0.91 & 6\% & 0.50 & \textbf{0.81} & 0.43/0.38 & 77 \\
+SegFormer-B0 (RGB+box) + lines & 0.78 & 0.59 & 0.92 & 3\% & \textbf{0.26} & 0.67 & 0.52/0.41 & 96 \\
 \textbf{SurfRead (lines + seg.)} & \textbf{0.79} & \textbf{0.60} & 0.92 & \textbf{2\%} & \textbf{0.27} & 0.69 & \textbf{0.57}/0.44 & 135 \\
 \bottomrule
 \end{tabular}
@@ -368,7 +369,11 @@ we fine-tuned SegFormer-B0~\cite{xie2021segformer} end to end on the same 659 fr
 loss and held-out clips, with RGB input and with the surfer-box map as a fourth channel. It
 reaches 0.72--0.73 (foam 0.44--0.46, jumps 10--11\%): below the frozen-DINOv2 segmenter and well
 below the full method, whose crest/base tracking adds the most (0.79, line error 0.27 vs.\ 0.42).
-The line tracker wins on waves with several crests in the frame (CLIPSeg drops to 0.12 on one
+Most of the gain comes from the crest-and-base tracking: with the same tracker, SegFormer instead
+of our segmenter reaches the same score on the development clips (0.78 vs.\ 0.79) and slightly
+less on aerials (0.67 vs.\ 0.69). On the own frames, which played no part in choosing the
+segmenter, our segmenter with the tracker is better, by 0.047 IoU per ride (paired bootstrap over
+the 22 rides, 95\% CI 0.011--0.086, $p=0.008$; better on 14 rides, worse on 5). The line tracker wins on waves with several crests in the frame (CLIPSeg drops to 0.12 on one
 own clip); the segmenter wins on aerials, where the crest rises with the airborne surfer.
 Ablations that did not help and were removed: a tilted crest, SAM~2~\cite{ravi2024sam2} for the
 foam (0.77/0.60, one own clip falls to 0.27) and SAM~2 to refine pseudo-labels (0.76 to 0.58).

@@ -456,7 +456,7 @@ a development estimate: the rule changes in that table were chosen while looking
 split, and the face fraction alone accounts for about five points.
 
 \begin{table}[!htbp]
-\caption{Ablation of the inputs of our pose model (mean $\pm$ sd, 3 seeds)}\label{tab:abl}
+\caption{Ablation of the inputs of our pose model (mean $\pm$ sd over 3 retrained seeds; Tables~\ref{tab:base} and~\ref{tab:own} report the single released model, hence 75\% there and 71 $\pm$ 4\% here)}\label{tab:abl}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lcccc@{}}
@@ -569,8 +569,10 @@ lift measure.}
 \textbf{Are the heat maps trustworthy?} We ran the model-parameter randomisation
 test~\cite{adebayo2018sanity} on 20 own and 20 public clips (Table~\ref{tab:sanity}): a map that
 explains the decision must change when the classification head, or the whole network, is
-re-initialised. Occlusion passes: with a random head its map is unrelated to the trained one
-(Spearman 0.03--0.51 own, 0.17--0.31 public) and its lift on the surfer falls to chance (1.0).
+re-initialised. Occlusion passes for VideoMAE: with a random head its map is unrelated to the
+trained one (Spearman 0.03 own, 0.31 public) and its lift on the surfer falls to chance (1.0).
+For TimeSformer it passes on the public test (0.17) but only partly on own clips (0.51, lift still
+2.0 with a random head), so TimeSformer's occlusion on own clips is not read as evidence.
 SmoothGrad barely changes with a random head (0.93--0.96 for VideoMAE) and keeps a lift of
 2.4--4.0: it mostly reflects the backbone's edges, not the class, which explains why it pointed
 at the surfer also for wrong predictions. Attention rollout does not depend on the head at all
@@ -762,7 +764,7 @@ analysed again (Table~\ref{tab:res}). Resolution barely matters: at 480p the sur
 lost much more at half the frame rate (exact F1 25\%): several smoothing and gap settings of the
 tracker, the pose, the crest and the rules were counted in frames, so halving the rate doubled
 their duration. With every setting expressed in seconds (reference 30~fps), half the frame rate
-costs 7--8 points (exact 48\%) and halves the processing time. Recording at 720p and 25--30~fps
+costs 7--8 points (exact 48\%). Recording at 720p and 25--30~fps
 is enough; phone footage is usable.
 
 \begin{table}[!htbp]

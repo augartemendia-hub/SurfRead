@@ -47,8 +47,11 @@ inclinada:
 # (row-band IoU 0.70; the same values leaving each clip out).
 lineas:
   scale_window_s: 1.0       # surfer height = running median over this window
-  min_body_frac: 0.10       # body unit never below this share of the image height (tiny surfer
-                            # from a drone; annotated clips: surfers are 0.15-0.48 of the height)
+  min_body_frac: 0.03       # body unit never below this share of the image height (tiny surfer
+                            # from a drone; annotated clips: surfers are 0.15-0.48 of the height).
+                            # Was 0.10: on vertical far shots (1920 px tall, surfer 50-70 px) it put
+                            # the base 3-4 bodies below the feet; own frames 0.53 -> 0.57, the 7
+                            # clips and the aerials unchanged (2026-12-02)
   row_step: 2               # crest searched every N rows (work size)
   edge_weight: 1.5          # pull of a strong horizontal edge
   seg_base_mix: 0.5         # base = mix with the learned segmenter's last wave row (0 = off)

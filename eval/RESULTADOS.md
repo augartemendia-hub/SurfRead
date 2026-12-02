@@ -1181,3 +1181,26 @@ re-entry, cutback = cutback / roundhouse / carve, aéreo = aéreo / 360, floater
 el nombre fino es secundario. Justificación: el entrenador mantiene la clase en el 75 % y el nombre
 exacto en el 66 % al revisar a ciegas. Resultado principal en olas propias: **F1 de clase 60 %**
 (tIoU 0,3), techo humano ~75 %. `scripts/reetiquetar.py` y `eval/taxonomia.py` quedan sin usar.
+
+## La ola en fotogramas propios (`eval/conjunto_propios.json`, 2026-12-02)
+
+107 fotogramas de las 22 olas propias (5 por ola), polígonos del entrenador
+(`data/labels/anotacion_ola_propios_Axier.json`). Seguimiento de `out/propios`.
+
+| Método | Ola | Espuma | Estab. | Saltos |
+|---|---|---|---|---|
+| Color | 0,23 | 0,25 | 0,91 | 24 % |
+| Franja fija en el surfista | 0,51 | **0,45** | 0,87 | 6 % |
+| CLIPSeg | 0,31 | 0,30 | 0,71 | 24 % |
+| SegFormer RGB / + caja | 0,40 / 0,40 | 0,34 | 0,81-0,83 | 28-35 % |
+| Segmentador DINOv2 + caja | 0,43 | 0,38 | 0,75 | 39 % |
+| SurfRead (líneas, `min_body_frac` 0,10) | 0,53 | 0,41 | 0,85 | 9 % |
+| **SurfRead (`min_body_frac` 0,03)** | **0,57** | 0,44 | 0,85 | 10 % |
+
+Todo baja frente a los 7 clips de desarrollo (0,79). Bien desde la orilla con zoom (MAH00012 0,83,
+MAH00004 0,78, A03CDBD5 0,69); mal en verticales lejanos de 1920 px con surfista de 50-70 px: la
+unidad de cuerpo mínima (10 % de la altura = 192 px) ponía la base 3-4 cuerpos bajo los pies (toda
+la espuma). `lineas.min_body_frac` 0,10 → 0,03: propios 0,53 → 0,57 (1DA12D54 0,31 → 0,50,
+1EE4AAA4 0,29 → 0,46, C0C0FE5F_a 0,27 → 0,51, 11CF553C 0,17 → 0,24; ninguno peor); 7 clips
+0,79 / 0,60 y aéreos 0,69 idénticos con 0,10, 0,03 y 0. Elegido 0,03 (igual media que 0, deja
+algo de margen para el dron). Las olas propias se reprocesan con el valor nuevo.

@@ -558,6 +558,8 @@ def main() -> int:
     ap.add_argument("--metodo", default="base", choices=sorted(METODOS))
     ap.add_argument("--conjunto", type=Path, default=Path("eval/conjunto.json"))
     ap.add_argument("--out", type=Path, default=Path("out/eval_ola"))
+    ap.add_argument("--tracks", type=Path, default=Path("out/eval_ola/tracks"),
+                    help="surfer track per clip: <tracks>/<clip id>/track.csv")  # fmt: skip
     args = ap.parse_args()
     conjunto = json.loads(args.conjunto.read_text(encoding="utf-8"))
     anot: dict[str, Any] = {"anotaciones": []}
@@ -566,7 +568,7 @@ def main() -> int:
     if args.lineas is not None:
         anot["anotaciones"] += load_lines(args.lineas, conjunto)
     out = args.out / args.metodo
-    res = evaluate(anot, conjunto, METODOS[args.metodo], out)
+    res = evaluate(anot, conjunto, METODOS[args.metodo], out, tracks=args.tracks)
     out.mkdir(parents=True, exist_ok=True)
     (out / "resultados.json").write_text(json.dumps(res["clips"] | {"resumen": res["resumen"]},
                                                     indent=2), encoding="utf-8")  # fmt: skip

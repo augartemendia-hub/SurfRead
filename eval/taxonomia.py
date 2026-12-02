@@ -1,4 +1,3 @@
-# ruff: noqa: E501  (report tables)
 """Old labels vs the standard list (no "top turn", no "giro"): does SurfRead score better?
 
     uv run python eval/taxonomia.py [--reetiquetado data/labels/reetiquetado_Axier.json]

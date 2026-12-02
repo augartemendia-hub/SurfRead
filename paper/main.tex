@@ -814,9 +814,10 @@ rides, which the clip classifiers do not provide.
 
 \textbf{What the wave gives.} The wave is what lets the rules work and explain; a learned pose
 model barely uses it, and on own clips removing the wave signals even raises its balanced accuracy
-(64\% $\rightarrow$ 79\%, Table~\ref{tab:abl}): with small surfers on recreational footage the
-estimated wave is noisier (Section~\ref{sec:experiments}), and a learned model that saw clean
-broadcast waves trusts it more than it should. We therefore propose a learned
+(64\% $\rightarrow$ 79\%, Table~\ref{tab:abl}). A plausible reason, not yet tested, is that the
+wave estimated around small recreational surfers is noisier (Section~\ref{sec:experiments}) than
+on the broadcast clips the model was trained on; rules on a hand-annotated wave would separate
+this error from the rules' own. We therefore propose a learned
 model to name the manoeuvre and the rules to explain it and check its consistency.
 
 \textbf{Open problems.} Snap and top turn are not separated turn by turn; plain linking turns

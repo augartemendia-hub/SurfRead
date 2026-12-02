@@ -47,8 +47,8 @@ the wave face raises rule accuracy on a public four-class dataset from 19\% to 6
 claim higher accuracy than learned models: ours and public video transformers are statistically
 tied there (90--92\%). Instead we provide an honest benchmark of recreational surfing: on 21 own
 videos annotated by a coach (110 manoeuvres), every learned model falls below a majority baseline,
-while the rules detect and classify manoeuvres into seven coach-validated classes with F1 60\%
-at temporal IoU 0.3 (72\% for the timing alone), against a coach who, re-judging their own
+while the rules detect and classify manoeuvres into seven coach-validated classes with F1 56\%
+at temporal IoU 0.3 (72\% for the timing alone; 67\% on the 10 rides filmed from the shore with zoom), against a coach who, re-judging their own
 manoeuvres blind, keeps 75\% of the classes.
 Explainable-AI analysis (exact SHAP, permutation, occlusion, gradients, attention, with sanity
 checks) shows the learned models rely less on the surfer on recreational footage, and a
@@ -622,8 +622,8 @@ surfer and a logistic regression per patch. Leaving each video out it finds spra
 AUC 0.90 and spray frames with 78\% accuracy (majority 60\%), but the automatic spray time
 separates snaps from top turns only weakly (median 0.72 vs.\ 0.53~s; AUC 0.69, 71\% vs.\ 69\%
 majority): it also fires on the foam around the surfer, which the coach's frame-level duration
-does not count. Inside the full rules it does not beat the stall cue (exact F1 46--49\% with
-spray, either cue or both, against 52\% with the stall alone). The snap rule therefore keeps the
+does not count. Inside the full rules it does not beat the stall cue (exact F1 45--48\% with
+spray, either cue or both, against 49\% with the stall alone). The snap rule therefore keeps the
 stall; the spray remains a cue a coach can read but not yet one the detector measures well
 enough.
 
@@ -687,27 +687,29 @@ Fusion & 73\% & 25--87 & 62\% & 37--64 \\
 
 
 \textbf{Rules against the coach, whole rides.} On the 21 own videos the coach marked 110
-manoeuvres and SurfRead outputs 88 segments (pumping and falls are not counted: the coach
+manoeuvres and SurfRead outputs 100 segments (pumping and falls are not counted: the coach
 does not mark them as manoeuvres). Table~\ref{tab:det} scores them as temporal
-detection. The timing is mostly right (F1 72\% at tIoU 0.3; precision 81\%, recall 65\%), and the label carries real
+detection. The timing is mostly right (F1 72\% at tIoU 0.3; precision 76\%, recall 69\%), and the label carries real
 information: with the same segments all labelled ``bottom turn'', the coach's most frequent
-manoeuvre, the class F1 falls from 60\% to 30\%. At tIoU 0.5 every score drops by about 15
+manoeuvre, the class F1 falls from 56\% to 30\%. At tIoU 0.5 every score drops by about 15
 points: the coach marks the turn itself, SurfRead the whole swing between two turning points.
 Because several thresholds were developed while looking at this annotation, we tuned four of
 them again leaving each video out (grid of 81 combinations, best exact F1 at tIoU 0.3 on the
-other 20 videos): the held-out videos score as well or slightly better (class F1 62\%, exact
-55\%), so the reported values are not optimistic. Plain linking turns of free surfing
+other 20 videos): the held-out videos score as well or slightly better (class F1 57\%, exact
+50\%), so the reported values are not optimistic. Plain linking turns of free surfing
 (``giro'', 9) are mostly read as top turns.
 
 \textbf{Where are manoeuvres lost?} When SurfRead finds a coach manoeuvre, it names it exactly in
-50 of 71 cases; 8 more differ only within the class (snap $\leftrightarrow$ top turn,
+50 of 76 cases; 8 more differ only within the class (snap $\leftrightarrow$ top turn,
 re-entry read as snap or top turn, roundhouse as cutback), the same doubts the coach shows below;
-plain linking turns (``giro'') and re-entries are never named right (the re-entry rule is
-off: its back-and-forth cue did not hold on these rides). The larger loss is finding the
-manoeuvres: of the 39 not matched, 24 have no SurfRead segment at all, and in 23 of those the
-surfer is tracked; 11 come from two videos where the measured face is not the surfed wave's (a
-tiny surfer on a far wave, and a camera in the water where the crest found is the horizon); 8
-are merged with a neighbouring turn and 7 overlap with other boundaries. Three further rules,
+plain linking turns (``giro'') and re-entries are rarely named right (the re-entry rule is
+off: its back-and-forth cue did not hold on these rides). Of the 34 coach manoeuvres not matched,
+16 have no SurfRead segment at all (in 15 of them the surfer is tracked), 9 are merged with a
+neighbouring turn and 9 overlap with other boundaries. The recording matters most
+(Table~\ref{tab:rec}): on the 10 rides filmed from the shore with zoom at 720p or more, the class
+F1 is 67\% (any manoeuvre 83\%), close to the coach's own consistency; on low-resolution shore
+footage it is 48\%, and on vertical phone shots of a far wave or a camera in the water, 38\%.
+Three further rules,
 each with its threshold chosen leaving one video out, did not raise the F1: a minimum swing in
 body heights as well as in face fraction (surfers climb about 0.7 body heights on 2- and 3-body
 faces alike, so the face fraction shrinks on bigger faces), long slow swings without a stop as
@@ -720,11 +722,11 @@ manoeuvre and 33 of the coach's own manoeuvres, shuffled, without source or labe
 the class): all bottom turns kept their label, while top-of-wave turns and rare manoeuvres
 changed (top turn $\leftrightarrow$ snap, roundhouse $\rightarrow$ snap or re-entry, aerial
 $\rightarrow$ 360 or floater). This self-agreement is a ceiling for any recogniser on these
-labels; SurfRead's exact F1 (52\%) and class F1 (60\%) are below it, but not far. The coach accepted
+labels; SurfRead's exact F1 (49\%) and class F1 (56\%; 67\% on well-filmed rides) are below it, but not far. The coach accepted
 11 of the 33 SurfRead segments as manoeuvres they had not marked (mostly bottom turns) and
 rejected 21, several of them pumping read as turns. Against the revised annotation (+11
-manoeuvres, kept apart as ``added after review'') the F1 rises to 76 / 61 / 54\% (any / class /
-exact), and to 79 / 60 / 52\% with the body-height swing; we report the original annotation as
+manoeuvres, kept apart as ``added after review'') the F1 rises to 75 / 58 / 51\% (any / class /
+exact), and to 77 / 57 / 50\% with the body-height swing; we report the original annotation as
 the main result.
 
 \begin{table}[t]
@@ -735,16 +737,31 @@ the main result.
 \toprule
 Method & Level & tIoU 0.1 & tIoU 0.3 & tIoU 0.5 \\
 \midrule
-Rules & any & 88/70/\textbf{78} & 81/65/\textbf{72} [59--81] & 61/49/\textbf{55} \\
- & class & 69/55/\textbf{62} & 67/54/\textbf{60} [47--70] & 49/39/\textbf{43} \\
- & exact & 60/48/\textbf{54} & 58/46/\textbf{52} [39--62] & 42/34/\textbf{37} \\
+Rules & any & 82/75/\textbf{78} & 76/69/\textbf{72} [62--81] & 58/53/\textbf{55} \\
+ & class & 63/57/\textbf{60} & 59/54/\textbf{56} [43--67] & 44/40/\textbf{42} \\
+ & exact & 55/50/\textbf{52} & 51/46/\textbf{49} [36--59] & 38/35/\textbf{36} \\
 \midrule
-Same segments, & class & 41/33/36 & 34/27/30 [22--37] & 22/17/19 \\
-\quad all ``bottom turn'' & exact & 41/33/36 & 34/27/30 & 22/17/19 \\
+Same segments, & class & 40/36/38 & 32/29/30 [23--37] & 21/19/20 \\
+\quad all ``bottom turn'' & exact & 40/36/38 & 32/29/30 & 21/19/20 \\
 \midrule
-Rules, thresholds & any & 88/70/78 & 81/65/72 [59--81] & 61/49/55 \\
-\quad tuned leaving & class & 72/57/64 & 69/55/62 [49--71] & 52/42/46 \\
-\quad each video out & exact & 64/51/57 & 61/49/55 [43--63] & 45/36/40 \\
+Rules, thresholds & any & 82/73/77 & 76/67/71 [61--79] & 58/52/55 \\
+\quad tuned leaving & class & 64/57/61 & 60/54/57 [44--67] & 47/42/44 \\
+\quad each video out & exact & 57/51/54 & 53/47/50 [39--59] & 41/36/38 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Detection on the own rides by how they were filmed (groups fixed from the recording log before scoring): precision / recall / F1 (\%) at tIoU 0.3}\label{tab:rec}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Recording & Rides & Manoeuvres & Any & Class \\
+\midrule
+Shore, zoom, $\geq$720p & 10 & 59 & 84/81/\textbf{83} & 68/66/\textbf{67} \\
+Shore, zoom, 480p & 6 & 23 & 63/52/57 & 53/43/48 \\
+Vertical far / in the water & 5 & 28 & 67/57/62 & 42/36/38 \\
 \bottomrule
 \end{tabular}
 \end{table}

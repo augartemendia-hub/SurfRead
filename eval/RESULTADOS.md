@@ -1204,3 +1204,22 @@ la espuma). `lineas.min_body_frac` 0,10 → 0,03: propios 0,53 → 0,57 (1DA12D5
 1EE4AAA4 0,29 → 0,46, C0C0FE5F_a 0,27 → 0,51, 11CF553C 0,17 → 0,24; ninguno peor); 7 clips
 0,79 / 0,60 y aéreos 0,69 idénticos con 0,10, 0,03 y 0. Elegido 0,03 (igual media que 0, deja
 algo de margen para el dron). Las olas propias se reprocesan con el valor nuevo.
+
+## Olas propias reprocesadas con la ola corregida, y por tipo de grabación (2026-12-02)
+
+`min_body_frac` 0,03, las 22 olas reprocesadas. F1 tIoU 0,3 cualquiera / clase / exacta:
+**72 / 56 / 49** (P 76 %, R 69 %; antes 72 / 60 / 52 con P 81 %, R 65 %). Se encuentran más maniobras
+en los vídeos lejanos (sin segmento 24 → 16) pero con peor clase: el F1 de clase baja 4 puntos.
+Dejando un vídeo fuera 71 / 57 / 50. Revisada 75 / 58 / 51. Spray: parada 49, spray 44-45, parada o
+spray 46-48, ambas 46-47.
+
+**Por tipo de grabación** (`eval/por_grabacion.py`; grupos de FICHA.csv fijados antes de medir):
+
+| Grabación | Olas | Maniobras | Cualquiera P / R / F1 | Clase P / R / F1 |
+|---|---|---|---|---|
+| Orilla, zoom, ≥ 720p | 10 | 59 | 84 / 81 / **83** | 68 / 66 / **67** |
+| Orilla, zoom, 480p | 6 | 23 | 63 / 52 / 57 | 53 / 43 / 48 |
+| Vertical lejano / desde el agua | 5 | 28 | 67 / 57 / 62 | 42 / 36 / 38 |
+
+Con un vídeo bien grabado el F1 de clase (67 %) se acerca al techo del entrenador (75 %). La tabla
+de resolución (`eval/resolucion.py`) no se ha rehecho con la ola corregida.

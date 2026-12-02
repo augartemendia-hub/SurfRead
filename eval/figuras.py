@@ -67,7 +67,8 @@ def frame_at(path: Path, t: float) -> np.ndarray:
 
 
 def recorrido(clip: str, out: Path, at: dict[str, float] | None = None) -> Path:
-    """``at``: frame time to show for a manoeuvre label (default: middle of the coach's span)."""
+    """``at``: frame time to show for a manoeuvre label, or ``label#n`` for its n-th occurrence
+    (default: middle of the coach's span)."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -101,7 +102,9 @@ def recorrido(clip: str, out: Path, at: dict[str, float] | None = None) -> Path:
     gs = fig.add_gridspec(3, max(1, len(peaks)), height_ratios=[1.3, 1.6, 0.8], hspace=0.35)
     video = video_of(clip)
     for i, a in enumerate(peaks):
-        tm = (at or {}).get(a["maniobra"], (float(a["inicio_s"]) + float(a["fin_s"])) / 2)
+        nth = sum(1 for x in peaks[: i + 1] if x["maniobra"] == a["maniobra"])
+        mid = (float(a["inicio_s"]) + float(a["fin_s"])) / 2
+        tm = (at or {}).get(f"{a['maniobra']}#{nth}", (at or {}).get(a["maniobra"], mid))
         img = frame_at(video, tm)
         j = int(np.argmin(np.abs(t - tm)))
         box = tr.get(int(w[j]["frame"]))
@@ -218,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("items", nargs="+")
     ap.add_argument("--out", type=Path, default=Path("paper/figs"))
     ap.add_argument("--t", action="append", default=[], metavar="LABEL=SECONDS",
-                    help="recorrido: frame to show for a manoeuvre, e.g. aerial=14.0")  # fmt: skip
+                    help="recorrido: frame to show for a manoeuvre, e.g. aerial=14.0 or snap#1=9.4")  # fmt: skip
     args = ap.parse_args(argv)
     at = {k: float(v) for k, v in (x.split("=") for x in args.t)}
     if args.kind == "recorrido":

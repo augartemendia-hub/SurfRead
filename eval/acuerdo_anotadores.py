@@ -2,6 +2,7 @@
 
     uv run --with openpyxl python eval/acuerdo_anotadores.py \\
         --segundo data/segundo_anotador/anotacion_maniobras_devuelta.xlsx
+    uv run python eval/acuerdo_anotadores.py --segundo data/segundo_anotador/segundo_anotador.csv
 
 Reads the second coach's sheet (``scripts/hoja_segundo_anotador.py``; or a CSV with the same
 columns), maps ``ola_NN`` back to the source videos (``data/segundo_anotador/mapa_videos.csv``)
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import sys
 from collections import Counter
 from pathlib import Path
@@ -141,6 +143,14 @@ def main(argv: list[str] | None = None) -> int:
         if best is not None and tiou(best, s) >= 0.3 and best[0] in ("snap", "top_turn"):
             spray.append((best[0], r["Spray"]))
     print("coach 1 label vs coach 2 spray:", dict(Counter(spray)))
+    defs = args.segundo.with_suffix(".json")
+    if defs.exists():  # definitions judged on scripts/pagina_segundo_anotador.py
+        st = json.loads(defs.read_text(encoding="utf-8"))
+        print("definitions (coach 2):")
+        for k, v in st.get("definiciones", {}).items():
+            print(f"  {k:11s} {v.get('r', ''):11s} {v.get('c', '')}")
+        if st.get("comentario"):
+            print("  comment:", st["comentario"])
     return 0
 
 

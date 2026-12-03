@@ -49,12 +49,12 @@ Goal: the minimum recording quality a coach needs.
         A03CDBD5-0919-4B95-8819-039269C151DC:8.4:aerial 2:0.7:bottom_turn
     uv run python eval/figuras.py recorrido MAH00012 --t aerial=14.0 --t "snap#1=9.4"   # aerial at the lip; first snap once the surfer is back in frame
 
-## Pending at the end (TODOs in main.tex)
+## Status (2026-12-03): ready for submission
 
-1. Author block: department, address, e-mail, co-authors (`\cortext`, `\affiliation`).
-2. Own dataset: second annotator (package ready: `data/segundo_anotador/para_el_entrenador.zip`;
-   score with `eval/acuerdo_anotadores.py`) and wave IoU on ~100 own frames.
-3. Acknowledgment: coach annotators and the surfers who consented to be filmed.
+All TODOs closed: author block, second coach (12 rides, `scripts/pagina_segundo_anotador.py`,
+`eval/acuerdo_anotadores.py`), 107 own wave frames, acknowledgments, CRediT and competing-interest
+statements, line numbers for review. At submission: make the repository public
+(`gh repo edit --visibility public`).
 
 Done 2026-11-30: CVsports 2023–2026 and MMSports checked (no surfing paper; river-surfing pose
 paper added), references verified, long URL fixed, journal chosen, resolution experiment

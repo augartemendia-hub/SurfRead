@@ -2,7 +2,6 @@
 % Template: elsarticle (CTAN, LPPL). Build: see paper/README.md. For a two-column preview of the
 % printed layout, use \documentclass[5p,twocolumn]{elsarticle}.
 % Figures use own or consented footage only (CLAUDE.md). Third-party data appear as numbers only.
-% [TODO] marks parts that need the own dataset or a check before submission.
 \documentclass[preprint,12pt]{elsarticle}
 
 \usepackage[T1]{fontenc}
@@ -14,14 +13,14 @@
 \usepackage{xurl}
 \usepackage{tikz}
 \usepackage[section]{placeins} % floats stay inside their section
+\usepackage{lineno}
 \usetikzlibrary{positioning,arrows.meta}
 
-\definecolor{todored}{rgb}{0.8,0,0}
-\newcommand{\todo}[1]{\textcolor{todored}{[TODO: #1]}}
 
 \journal{Engineering Applications of Artificial Intelligence}
 
 \begin{document}
+\linenumbers
 
 \begin{frontmatter}
 
@@ -59,7 +58,7 @@ is released.
 \item The surfed wave is segmented without hand labels; line tracking adds most of it.
 \item Coach-derived rules use the wave and give a reason for every manoeuvre label.
 \item Learned recognisers trained on broadcast surfing lose accuracy on free surfing.
-\item On well-filmed rides the class F1 is 67\%; the coach re-judging keeps 75\%.
+\item On well-filmed rides the class F1 is 67\%; two coaches agree on 74\%.
 \item Framing matters more than resolution: shore shots with zoom work best.
 \end{highlights}
 
@@ -69,6 +68,7 @@ explainable artificial intelligence \sep pseudo-labelling
 \end{keyword}
 
 \end{frontmatter}
+\newpage
 
 
 \section{Introduction}
@@ -238,8 +238,8 @@ Take-off & ride starts prone (box $\geq$1.25 wide, hips at the feet's height), t
 Bottom turn & down$\rightarrow$up reversal low on the face ($p \geq 0.4$ or $\geq$1.2 body heights) \\
 Top turn & up$\rightarrow$down reversal high on the face ($p \leq 0.3$), continuous arc \\
 Snap & top turn with a stall: speed $<$35\% of entry for $\geq$0.2~s (tail slides, spray) \\
-Re-entry & top reversal crossing the lip line with a near-vertical attack \\
-Cutback & top turn followed by $\geq$0.6~s travelling back towards the break \\
+Re-entry & top reversal crossing the lip line, near-vertical (rule off, App.~\ref{app:rules}) \\
+Cutback & top turn followed by $\geq$0.5~s travelling back towards the break \\
 R.h.\ cutback & cutback that reaches the foam and rebounds within 1~s \\
 Aerial & feet above the crest by $\geq$0.03 of the face (or 1 body height) \\
 Floater & on the lip over whitewater, travelling along the wave $\geq$0.4~s \\
@@ -283,9 +283,7 @@ or snap) are reported as secondary: the coach, re-judging their own manoeuvres b
 class in 75\% of them but the exact name in only 66\% (Section~\ref{sec:experiments}), and
 the surfing community itself uses these names loosely. The rules
 output no confidence, so mAP, which ranks detections, reduces to precision $\times$ recall and is
-not reported. The analysis software was written with the help of an AI coding assistant (Claude, Anthropic);
-every result in this paper is produced by scripts in the released repository and checked by its
-automated tests. Paired comparisons of two methods on the same clips use exact McNemar
+not reported. Every result in this paper is produced by scripts in the released repository. Paired comparisons of two methods on the same clips use exact McNemar
 tests~\cite{mcnemar1947,dietterich1998tests} with Holm's correction~\cite{holm1979} over the planned comparisons.
 Intervals are 95\% bootstrap intervals resampling clips (public) or whole videos (own clips,
 whose clips are not independent).
@@ -307,7 +305,7 @@ the rotation (Section~\ref{sec:experiments}), so an aerial is the most they can 
 \toprule
 Set & Content & Annotation \\
 \midrule
-Own (Zarautz) & 21 videos (22 clips), consented & 110 manoeuvres by a coach; 55 four-class clips \\
+Own (Zarautz) & 21 videos (22 clips), consented & 110 manoeuvres by a coach (12 rides also by a second); 55 four-class clips \\
 Own (early) & 2 rides & wave polygons; 13 coach marks \\
 Open (CC0/CC BY) & 2 videos, drone and shore & visual check \\
 Wave set & 7 clips (2 own, 5 third-party) & face and foam polygons, lines \\
@@ -368,13 +366,14 @@ remain the reference for method selection.
 To check that the gain is not just that of any modern segmenter trained on our pseudo-labels,
 we fine-tuned SegFormer-B0~\cite{xie2021segformer} end to end on the same 659 frames, classes,
 loss and held-out clips, with RGB input and with the surfer-box map as a fourth channel. It
-reaches 0.72--0.73 (foam 0.44--0.46, jumps 10--11\%): below the frozen-DINOv2 segmenter and well
-below the full method, whose crest/base tracking adds the most (0.79, line error 0.27 vs.\ 0.42).
-Most of the gain comes from the crest-and-base tracking: with the same tracker, SegFormer instead
+reaches 0.72--0.73 (foam 0.44--0.46, jumps 10--11\%), below the frozen-DINOv2 segmenter (0.74)
+and the full method (0.79, line error 0.27 vs.\ 0.42). Most of the gain comes from the
+crest-and-base tracking: with the same tracker, SegFormer instead
 of our segmenter reaches the same score on the development clips (0.78 vs.\ 0.79) and slightly
 less on aerials (0.67 vs.\ 0.69). On the own frames, which played no part in choosing the
 segmenter, our segmenter with the tracker is better, by 0.047 IoU per ride (paired bootstrap over
-the 22 rides, 95\% CI 0.011--0.086, $p=0.008$; better on 14 rides, worse on 5). The line tracker wins on waves with several crests in the frame (CLIPSeg drops to 0.12 on one
+the 22 rides, 95\% CI 0.011--0.086, $p=0.008$; better on 14 rides, worse on 5).
+The line tracker wins on waves with several crests in the frame (CLIPSeg drops to 0.12 on one
 own clip); the segmenter wins on aerials, where the crest rises with the airborne surfer.
 Ablations that did not help and were removed: a tilted crest, SAM~2~\cite{ravi2024sam2} for the
 foam (0.77/0.60, one own clip falls to 0.27) and SAM~2 to refine pseudo-labels (0.76 to 0.58).
@@ -526,7 +525,7 @@ Wave (crest, foam, face) & 8\% & 1 & 12\% & $-$1 \\
 
 \textbf{Video models: heat maps.} For the public VideoMAE and TimeSformer we compute SmoothGrad
 (gradients~\cite{smilkov2017smoothgrad}), occlusion (a 4$\times$4 grid greyed out, causal
-and gradient-free~\cite{zeiler2014visualizing}) and attention rollout (VideoMAE~\cite{abnar2020attention}),
+and gradient-free~\cite{zeiler2014visualizing}) and attention rollout~\cite{abnar2020attention} (VideoMAE only),
 and measure the \emph{lift}: the share of the heat inside SurfRead's surfer box (enlarged
 1.5$\times$) divided by the box's share of the frame (1 = no preference for the surfer).
 Fig.~\ref{fig:xai} shows examples and Table~\ref{tab:xai} the medians. All methods place more
@@ -540,15 +539,15 @@ of the frame vs.\ 6.4\%), smaller than an occlusion cell. With an occluder scale
 (a square of the box side, half-side stride) the gap remains (VideoMAE 1.6 vs.\ 3.5,
 TimeSformer 1.7 vs.\ 4.6), and VideoMAE's right and wrong predictions still separate on own clips
 (3.4 vs.\ 0.6). But once log-lift is regressed on log box share, the own-footage effect is no
-longer clear (VideoMAE $	imes$0.59, 95\% CI $\times$0.23--1.32; TimeSformer $\times$0.66,
-0.34--1.42; bootstrap over clips): we cannot tell a smaller reliance on the surfer apart from a
+longer clear (lift ratio at equal box size: VideoMAE 0.59, 95\% CI 0.23--1.32; TimeSformer
+0.66, 0.34--1.42; bootstrap over clips): we cannot tell a smaller reliance on the surfer apart from a
 smaller surfer. The methods agree only partly (Spearman 0.04--0.86 between
 methods, clip by clip). This motivated a SurfRead-guided crop: when the surfer is small
 (median box below a share $S$ of the frame height), the model sees a square of $R$ box sizes
 around the surfer. Choosing $R$ and $S$ on the own clips themselves would be optimistic
 (balanced accuracy 68\% $\rightarrow$ 88\% for $R=6$, $S=0.15$), so each own video is scored
-with the configuration that is best on the other 20 (13 configurations: none, or
-$R \in \{3,6,9\}$ $\times$ $S \in \{0.1, 0.15, 0.25, 1\}$). Chosen this way, VideoMAE's
+with the configuration that is best on the other 20 (13 configurations: no crop, or
+$R$ of 3, 6 or 9 with $S$ of 0.1, 0.15, 0.25 or 1). Chosen this way, VideoMAE's
 balanced accuracy on own clips rises from 68\% to 81\% (accuracy 45\% $\rightarrow$ 49\%;
 $S = 0.15$ is chosen for every video), while the public test barely moves (90\% $\rightarrow$
 89\% with $R=6$, $S=0.15$). TimeSformer does not benefit: ``no crop'' is chosen for every video.
@@ -697,7 +696,7 @@ off: its back-and-forth cue did not hold on these rides). Of the 34 coach manoeu
 16 have no SurfRead segment at all (in 15 of them the surfer is tracked), 9 are merged with a
 neighbouring turn and 9 overlap with other boundaries. The recording matters most
 (Table~\ref{tab:rec}): on the 10 rides filmed from the shore with zoom at 720p or more, the class
-F1 is 67\% (any manoeuvre 83\%), close to the coach's own consistency; on low-resolution shore
+F1 is 67\% (any manoeuvre 83\%), below the agreement between two coaches (74\%); on low-resolution shore
 footage it is 48\%, and on vertical phone shots of a far wave or a camera in the water, 38\%.
 Three further rules,
 each with its threshold chosen leaving one video out, did not raise the F1: a minimum swing in
@@ -722,8 +721,7 @@ manoeuvre and 33 of the coach's own manoeuvres, shuffled, without source or labe
 32 of their own 33 manoeuvres (one unsure) but gave the same label to only 66\% of them (75\% within
 the class): all bottom turns kept their label, while top-of-wave turns and rare manoeuvres
 changed (top turn $\leftrightarrow$ snap, roundhouse $\rightarrow$ snap or re-entry, aerial
-$\rightarrow$ 360 or floater). This self-agreement is a ceiling for any recogniser on these
-labels. Measured the same way, as the class
+$\rightarrow$ 360 or floater). This self-agreement shows how noisy the fine labels are. Measured the same way, as the class
 agreement on matched segments, SurfRead agrees with the coach on 58 of 76 manoeuvres (76\%, Wilson
 95\% CI 66--84) and the coach with themself on 24 of 32 (75\%, 58--87): on the manoeuvres both find,
 SurfRead names the class about as consistently as the coach does. Detection F1, which also counts
@@ -822,7 +820,7 @@ Half frame rate & 76\% & 0.012 / 0.005 & 65 / 55 / 48 \\
 
 \section{Limitations and Discussion}
 \textbf{Data.} The own set is small (110 manoeuvres, 55 four-class clips, 44 of them rollers),
-from one beach, medium-high level, annotated by one coach; five of the seven wave clips are
+from one beach, medium-high level, annotated by one coach (12 rides also by a second); five of the seven wave clips are
 third-party. The public dataset has four classes and its footage comes from broadcasts of
 unknown licence, so it is used for numbers only.
 
@@ -873,7 +871,8 @@ the aim of our next study.
 
 \section*{Acknowledgments}
 The author thanks the surfers who recorded and shared their footage and consented to its use in
-this research, and the surf coaches who annotated and reviewed the manoeuvres.
+this research, and Fran Previtera, surf coach, who annotated the rides independently as the second
+annotator and judged the rules.
 
 \section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
 During the preparation of this work the author used Claude (Anthropic), through the Claude Code
@@ -886,10 +885,19 @@ needed and takes full responsibility for the content of the publication.
 \section*{Code and data availability}
 The code, configuration files and evaluation scripts are released under AGPL-3.0 at
 \url{https://github.com/augartemendia-hub/SurfRead}; the rules and thresholds evaluated on new
-videos are frozen at tag \texttt{reglas-congeladas-2026-12-02}. The own footage shows people and
+videos are frozen at tag \path{reglas-congeladas-2026-12-02}. The own footage shows people and
 is not redistributed; the manoeuvre, spray and wave annotations of the own rides (times, labels,
 polygons) are released with the code. The public dataset and models are available from their
 authors~\cite{2nzi2024dataset}.
+
+\section*{CRediT authorship contribution statement}
+\textbf{Axier Ugartemendia Etxarri:} Conceptualization, Methodology, Software, Validation, Formal
+analysis, Investigation, Data curation, Writing -- original draft, Writing -- review \& editing,
+Visualization.
+
+\section*{Declaration of competing interest}
+The author declares that they have no known competing financial interests or personal
+relationships that could have appeared to influence the work reported in this paper.
 
 \section*{Funding}
 This research did not receive any specific grant from funding agencies in the public, commercial,
@@ -898,8 +906,8 @@ or not-for-profit sectors.
 \appendix
 
 \section{Rules and parameters}\label{app:rules}
-All thresholds live in the configuration files of the repository (\texttt{config/rules.yaml},
-\texttt{config/wavecam.yaml}, \texttt{config/tracking.yaml}) at the frozen tag; the values used in
+All thresholds live in the configuration files of the repository (\path{config/rules.yaml},
+\path{config/wavecam.yaml}, \path{config/tracking.yaml}) at the frozen tag; the values used in
 this paper are listed here. Positions on the face are fractions $p$ of the face height (0 at the
 crest, 1 at the base; negative above the crest); \emph{body} is the surfer's box height; times are
 in seconds, converted to frames with each video's frame rate.
@@ -915,7 +923,8 @@ the crest). A high turning point is a turn at the top if $p \leq 0.3$ (or 0.8 bo
 \emph{snap} if the surfer stalls (speed below 0.35 of the entry speed) for $\geq 0.2$~s, else a
 \emph{top turn}; an \emph{aerial} if the feet rise above the crest ($p \leq -0.03$, or one body)
 for $\geq 0.15$~s with some unbroken face around. A \emph{cutback} travels back towards the
-breaking section for $\geq 0.5$~s at $\geq 0.5$ bodies/s on the open shoulder (foam $\leq 0.1$); a
+breaking section for $\geq 0.5$~s at $\geq 0.5$ bodies/s on the open shoulder (foam $\leq 0.1$),
+or for $\geq 0.6$~s within 2~s after a turn at the top, whatever the foam; a
 \emph{roundhouse} reaches the foam ($\geq 0.25$) and returns with the wave within 1~s. A
 \emph{floater} travels on the lip or foam ($p \leq 0$, foam $\geq 0.25$) for $\geq 0.4$~s. The
 \emph{take-off} is a prone posture (box aspect $\geq 1.6$, or $\geq 1.25$ with the hips within 0.3

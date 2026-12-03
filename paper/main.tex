@@ -601,6 +601,17 @@ at the surfer also for wrong predictions. Attention rollout does not depend on t
 (1.00): it shows what the network processes, not what it decides. Only the occlusion results
 above are therefore read as evidence about the decision.
 
+\textbf{Faithfulness by deletion.} Deleting the $4\times4$ cells in the order a map ranks them
+(mean grey, all frames) and reading the predicted class after each step, the normalised deletion
+area falls below that of random orders for both methods and both models: for VideoMAE on own
+clips from 0.75 (random) to 0.65 with occlusion ($-0.10$, 95\% CI $-0.13$ to $-0.06$, lower in 98\%
+of clips) and to 0.65 with SmoothGrad ($-0.09$, $-0.13$ to $-0.06$); on the public test the gains are
+about twice as large ($-0.20$ to $-0.23$). SmoothGrad passes this test although it failed the
+randomisation test: at this coarse grid, any map that ranks the surfer's cells first beats a random
+order, because the decision depends on the surfer. Deletion therefore confirms that the models use
+the surfer region, more so on broadcast footage, but does not show that a map explains the class;
+for that, the randomisation test above is the stricter check.
+
 \begin{table}[!htbp]
 \caption{Sanity check of the heat maps (median over 20 clips): Spearman similarity of the trained map to the map with a random head / random network, and surfer lift of each}\label{tab:sanity}
 \centering\scriptsize

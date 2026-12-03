@@ -1293,4 +1293,4 @@ sobre todo en encontrar y delimitar las maniobras. El segundo entrenador no usó
 - Error de la ola donde la leen las reglas (`eval/error_ola_reglas.py`, 87 fotogramas anotados):
   cresta 0,14 cuerpos, base 0,60 cuerpos; |Δp| mediana 0,21 (sesgo −0,17); misma zona de regla
   en el 54 % [42-66]; zonas opuestas 15 %. La base es la principal fuente de error.
-- Fidelidad por deletion (`eval/xai_fidelidad.py`): pendiente.
+- Fidelidad por deletion (`eval/xai_fidelidad.py`): oclusión y SmoothGrad por debajo del azar en los dos modelos (VideoMAE propios −0,10 y −0,09; público −0,20 a −0,23). SmoothGrad pasa aunque falló la aleatorización: con rejilla 4×4 basta con poner primero las celdas del surfista; la prueba de aleatorización es la estricta.

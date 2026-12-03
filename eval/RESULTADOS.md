@@ -1261,3 +1261,21 @@ olas, IC 0,011-0,086, p = 0,008; mejor en 14, peor en 5).
 Casi-duplicados train/test del dataset público (`eval/duplicados_hf.py`, dHash ≤ 6/64 bits en 2 de
 3 fotogramas): 7 de 211 clips de test (3 %) en train, 0 en val. Las fichas de los modelos públicos
 no dicen con qué partición se entrenaron.
+
+## Segundo entrenador (2026-12-03, `scripts/pagina_segundo_anotador.py`, `eval/acuerdo_anotadores.py`)
+
+12 olas (86 maniobras del primer entrenador), a ciegas en la página local. "otra" se excluye en
+los dos anotadores (el segundo marcó bombeos y 360 no terminados como "otra").
+
+| F1 a tIoU 0,3 (IC 95 % por vídeos) | Cualquiera | Clase | Exacta |
+|---|---|---|---|
+| Entrenador 2 vs 1 | 89 [83-93] | 74 [66-82] | 63 [52-74] |
+| SurfRead vs entrenador 1 | 72 [57-83] | 56 [38-71] | 48 [32-61] |
+| SurfRead vs entrenador 2 | 66 [52-77] | 51 [32-66] | 43 [25-59] |
+
+Kappa de Cohen en 80 pares: clase 0,76, exacta 0,61. Diferencia de clase humano − SurfRead
+(frente al entrenador 1): 19 puntos [9-32]. En las maniobras que ambos encuentran, la clase
+coincide en el 78 % (SurfRead-entrenador 1) frente al 84 % (entre entrenadores): la diferencia está
+sobre todo en encontrar y delimitar las maniobras. El segundo entrenador no usó nunca "top turn"
+(8 de los 10 top turns del primero los llamó snap). Definiciones en palabras: de acuerdo con 7 de
+11; matiza cutback, roundhouse, la agrupación en familias y el bombeo.

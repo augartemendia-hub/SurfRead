@@ -48,8 +48,9 @@ recreational footage. On a public four-class dataset, learned pose and video mod
 accurate on broadcast footage, while the wave-aware rules reach a development estimate of 61\%
 and explain each decision. On 21 recreational rides annotated by a coach, learned models trained
 on broadcast footage lose much of their accuracy; the rules detect manoeuvres and their class with
-an F1 of 67\% on rides filmed from the shore with zoom (56\% over all rides), while the coach,
-re-judging their own labels blind, keeps the class in 75\% of cases. Explainable-AI analyses with
+an F1 of 67\% on rides filmed from the shore with zoom (56\% over all rides), while two coaches
+agree on the class with an F1 of 74\% and a coach re-judging their own labels blind keeps it in
+75\% of cases. Explainable-AI analyses with
 sanity checks, a resolution study and recording guidelines complete the evaluation, and the code
 is released.
 \end{abstract}
@@ -261,8 +262,8 @@ third-party footage contributes numbers only.
 \textbf{Own footage.} 21 videos filmed at one beach (Zarautz, Spain), medium-high level; every
 surfer signed a recording consent. One video with two rides was split (22 clips) and one was cut to its
 first ride (after 12~s other surfers enter and the shot changes, as the coach noted). A coach
-annotated 110 manoeuvres blind to SurfRead's output (start, end, type); a second annotator is
-pending. For the learned models, 55 clips were cut $\pm$0.5~s around the coach's manoeuvres of
+annotated 110 manoeuvres blind to SurfRead's output (start, end, type); a second coach annotated 12
+of the rides blind to SurfRead and to the first coach (Section~\ref{sec:experiments}). For the learned models, 55 clips were cut $\pm$0.5~s around the coach's manoeuvres of
 the four public classes (roller: snap, top turn, re-entry; 360: aerial; 2 cutbacks; 2
 take-offs).
 
@@ -715,14 +716,14 @@ its velocity, speed, heading rate, foam, hips, box aspect, with a $\pm$0.5~s con
 labels smoothed into segments, reaches F1 63\% (any) and 53\% (class) at tIoU 0.3, below the rules
 (72\% and 56\%): with 110 manoeuvres the hand-written segmentation into turns is the stronger part.
 
-\textbf{How consistent is the coach?} Without a second annotator yet, we measured the coach's
+\textbf{How consistent is the coach?} We first measured the coach's
 self-consistency with a blind, mixed review: 33 SurfRead segments that matched no coach
 manoeuvre and 33 of the coach's own manoeuvres, shuffled, without source or label. The coach confirmed
 32 of their own 33 manoeuvres (one unsure) but gave the same label to only 66\% of them (75\% within
 the class): all bottom turns kept their label, while top-of-wave turns and rare manoeuvres
 changed (top turn $\leftrightarrow$ snap, roundhouse $\rightarrow$ snap or re-entry, aerial
 $\rightarrow$ 360 or floater). This self-agreement is a ceiling for any recogniser on these
-labels; Measured the same way, as the class
+labels. Measured the same way, as the class
 agreement on matched segments, SurfRead agrees with the coach on 58 of 76 manoeuvres (76\%, Wilson
 95\% CI 66--84) and the coach with themself on 24 of 32 (75\%, 58--87): on the manoeuvres both find,
 SurfRead names the class about as consistently as the coach does. Detection F1, which also counts
@@ -732,6 +733,26 @@ rejected 21, several of them pumping read as turns. Against the revised annotati
 manoeuvres, kept apart as ``added after review'') the F1 rises to 75 / 58 / 51\% (any / class /
 exact), and to 77 / 57 / 50\% with the body-height swing; we report the original annotation as
 the main result.
+
+\textbf{Two coaches.} A second surf coach annotated 12 of the 22 rides (86 of the first coach's
+manoeuvres) on a local page that showed neither SurfRead's output nor the first coach's labels.
+As for the first coach, manoeuvres marked ``other'' are left out (here mostly pumping, which the
+second coach marked although the instructions excluded it, and unfinished 360s). The two coaches
+agree on the timing of 89\% of the manoeuvres (F1 at tIoU 0.3, 95\% CI 83--93 resampling videos),
+on the class at 74\% (66--82) and on the exact name at 63\% (52--74); on the 80 manoeuvres both
+marked, Cohen's $\kappa$ is 0.76 for the class and 0.61 for the exact name. The fine names diverge
+where the first coach's self-review already showed it: the second coach never used ``top turn''
+and called 8 of the first coach's 10 top turns on these rides snaps. On the same 12 rides SurfRead
+reaches 72 / 56 / 48\% (any / class / exact) against the first coach and 66 / 51 / 43\% against
+the second: the class F1 is 19 points below the agreement between coaches (paired over videos,
+95\% CI 9--32), while on the manoeuvres that both find the class matches in 78\% of cases
+(SurfRead and first coach) against 84\% (the two coaches). Most of the gap is therefore in finding
+and delimiting the manoeuvres, not in naming them. After annotating, the second coach judged
+eleven statements of the rules in plain words (no thresholds): they agreed with seven (bottom turn,
+turn at the top, snap as a stall, spray as insufficient, aerial, floater, take-off) and qualified
+four: cutback (``when you come back and hit the foam''), roundhouse (``a half cutback''), the
+grouping into classes (valid for skilled surfers; the roundhouse lies between cutback and carve),
+and pumping (not a manoeuvre to count).
 
 \begin{table}[!htbp]
 \caption{Temporal detection on 21 own rides (110 coach manoeuvres): precision / recall / F1 (\%), 95\% CI of F1 resampling videos. ``Class'' is the main result; ``exact'' is the fine name}\label{tab:det}
@@ -769,7 +790,6 @@ Vertical far / in the water & 5 & 28 & 67/57/62 & 42/36/38 \\
 \bottomrule
 \end{tabular}
 \end{table}
-\todo{Second annotator.}
 
 \subsection{Sensitivity to resolution and frame rate}
 What recording quality does a coach need? Six own rides filmed at 1080p (51 coach manoeuvres)
@@ -844,7 +864,7 @@ such as the board's slide, that monocular video does not yet resolve.
 Resolution matters little (480p performs like 1080p); what matters is framing: on rides filmed
 from the shore with zoom, in landscape and at 25--30~fps, SurfRead detects the wave, the surfer
 and the manoeuvre best, finding about eight in ten manoeuvres and naming their class in two of
-three, close to the coach's own consistency (75\%). We expect manoeuvres of less skilled
+three, while two coaches agree on the class in about three of four (F1 74\%). We expect manoeuvres of less skilled
 surfers to be harder to recognise, not only for the system: their attempts are less defined, and
 even coaches, who already disagree with themselves on a third of the fine names at medium-high
 level, are likely to disagree more. Testing this needs recordings at several levels, annotated by

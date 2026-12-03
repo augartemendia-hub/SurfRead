@@ -56,6 +56,8 @@ def read_second(
     for r in rows:
         if not r.get("Maniobra") or not r.get("Inicio (s)") or not r.get("Fin (s)"):
             continue
+        if r["Maniobra"] in ("otra", "sin_anotar"):  # as load_annotation does for coach 1
+            continue
         clip = Path(mapa[r["Ola"]]).stem
         a, b = (float(r[k].replace(",", ".")) for k in ("Inicio (s)", "Fin (s)"))
         segs.setdefault(clip, []).append((r["Maniobra"], min(a, b), max(a, b)))

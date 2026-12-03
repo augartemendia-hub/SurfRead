@@ -534,7 +534,14 @@ heat on the surfer than chance. The gradient maps do so even when the prediction
 measures what the decision actually depends on, separates them: on own clips VideoMAE's
 correct predictions depend on the surfer (lift 2.4) and its errors do not (0.1). Models rely
 less on the surfer on own clips than on the public test (occlusion: VideoMAE 1.4 vs.\ 2.3,
-TimeSformer 1.8 vs.\ 3.9), and the methods agree only partly (Spearman 0.04--0.86 between
+TimeSformer 1.8 vs.\ 3.9). Part of this is geometric: own surfers are small (median box 1.1\%
+of the frame vs.\ 6.4\%), smaller than an occlusion cell. With an occluder scaled to the surfer
+(a square of the box side, half-side stride) the gap remains (VideoMAE 1.6 vs.\ 3.5,
+TimeSformer 1.7 vs.\ 4.6), and VideoMAE's right and wrong predictions still separate on own clips
+(3.4 vs.\ 0.6). But once log-lift is regressed on log box share, the own-footage effect is no
+longer clear (VideoMAE $	imes$0.59, 95\% CI $\times$0.23--1.32; TimeSformer $\times$0.66,
+0.34--1.42; bootstrap over clips): we cannot tell a smaller reliance on the surfer apart from a
+smaller surfer. The methods agree only partly (Spearman 0.04--0.86 between
 methods, clip by clip). This motivated a SurfRead-guided crop: when the surfer is small
 (median box below a share $S$ of the frame height), the model sees a square of $R$ box sizes
 around the surfer. Choosing $R$ and $S$ on the own clips themselves would be optimistic

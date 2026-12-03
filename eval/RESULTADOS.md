@@ -1279,3 +1279,18 @@ coincide en el 78 % (SurfRead-entrenador 1) frente al 84 % (entre entrenadores):
 sobre todo en encontrar y delimitar las maniobras. El segundo entrenador no usó nunca "top turn"
 (8 de los 10 top turns del primero los llamó snap). Definiciones en palabras: de acuerdo con 7 de
 11; matiza cutback, roundhouse, la agrupación en familias y el bombeo.
+
+## Ronda 2 de revisores (2026-12-03)
+
+- Tests por vídeo en clips propios: permutación pareada por vídeo (20 000 inversiones de los 21
+  vídeos), Holm sobre 4: recorte VideoMAE +13 [−2, +28] p = 0,50; pose − reglas +7 p = 0,044
+  (Holm 0,18); ninguno significativo. El p = 0,27 anterior (bootstrap) era coherente con su IC
+  (distribución discreta y asimétrica: 10,9 % de remuestras < 0), pero no es un test bajo H0.
+- Ola en propios agrupando por vídeo (21): SurfRead − SegFormer+líneas +0,049 [0,011, 0,090],
+  permutación exacta p = 0,026; SurfRead − banda fija +0,062 [0,024, 0,098], p = 0,006.
+- Clips de desarrollo de la ola: 2 propios antiguos, 2 de competición, 3 del test público; aéreos:
+  4 de val público. Ninguno con casi-duplicado en train (dHash).
+- Error de la ola donde la leen las reglas (`eval/error_ola_reglas.py`, 87 fotogramas anotados):
+  cresta 0,14 cuerpos, base 0,60 cuerpos; |Δp| mediana 0,21 (sesgo −0,17); misma zona de regla
+  en el 54 % [42-66]; zonas opuestas 15 %. La base es la principal fuente de error.
+- Fidelidad por deletion (`eval/xai_fidelidad.py`): pendiente.

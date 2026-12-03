@@ -5,6 +5,10 @@ definitions in plain words. Everything is saved on this computer as it goes.
     uv run python scripts/pagina_segundo_anotador.py --build     # frames + page (once)
     python3 scripts/pagina_segundo_anotador.py --serve           # http://127.0.0.1:8767
 
+    # test of the frozen rules on new footage (data/propios/nuevos/), one coach at a time:
+    uv run python scripts/pagina_segundo_anotador.py --conjunto nuevos --build
+    python3 scripts/pagina_segundo_anotador.py --conjunto nuevos --anotador fran --serve
+
 ``--build`` samples ``data/segundo_anotador/para_enviar/videos/ola_NN.mp4`` at ``--fps`` into
 JPEG frames under ``out/segundo_anotador/frames/ola_NN/`` (some of the videos are MPEG-4 part 2,
 which browsers cannot play) and writes ``out/segundo_anotador/index.html``. ``--serve`` (standard
@@ -12,7 +16,10 @@ library only) serves that folder and saves every change the page posts to
 ``data/segundo_anotador/segundo_anotador.json`` and ``segundo_anotador.csv`` (the columns of the
 Excel sheet, read by ``eval/acuerdo_anotadores.py --segundo``). Blind: the page shows no SurfRead
 output and no other annotation; the definitions sheet opens only after the 12 rides are done, so
-it cannot steer the labels. Own, consented footage; nothing leaves the computer. No API calls.
+it cannot steer the labels. With ``--conjunto nuevos`` the videos of ``data/propios/nuevos/`` are
+shown as ``nueva_NN`` (map in ``data/nuevos_anotacion/mapa_videos.csv``), without the definitions
+sheet, and each coach's work goes to ``data/nuevos_anotacion/nuevos_<anotador>.json/.csv``.
+Own, consented footage; nothing leaves the computer. No API calls.
 """
 
 from __future__ import annotations
@@ -29,6 +36,8 @@ VIDEOS = ROOT / "data/segundo_anotador/para_enviar/videos"
 OUT = ROOT / "out/segundo_anotador"
 SAVE = ROOT / "data/segundo_anotador"
 PORT = 8767
+STEM = "segundo_anotador"
+NUEVOS = False
 
 # Same names and definitions as the Excel sheet (scripts/hoja_segundo_anotador.py).
 MANIOBRAS = [
@@ -68,16 +77,26 @@ def build(fps: float, size: int) -> int:
     from anotar_maniobras import extract
 
     clips = []
-    for v in sorted(VIDEOS.glob("ola_*.mp4")):
-        n = extract(v, OUT / "frames" / v.stem, fps, size)
-        clips.append({"id": v.stem, "n": n})
-        print(v.stem, n, "frames", flush=True)
+    if NUEVOS:
+        vids = sorted(p for p in VIDEOS.iterdir() if p.suffix.lower() in (".mov", ".mp4", ".m4v"))
+        pairs = [(f"nueva_{i:02d}", v) for i, v in enumerate(vids, start=1)]
+        SAVE.mkdir(parents=True, exist_ok=True)
+        with (SAVE / "mapa_videos.csv").open("w", newline="", encoding="utf-8") as fh:
+            wr = csv.writer(fh)
+            wr.writerow(["ola", "original"])
+            wr.writerows([(k, v.name) for k, v in pairs])
+    else:
+        pairs = [(v.stem, v) for v in sorted(VIDEOS.glob("ola_*.mp4"))]
+    for cid, v in pairs:
+        n = extract(v, OUT / "frames" / cid, fps, size)
+        clips.append({"id": cid, "n": n})
+        print(cid, n, "frames", flush=True)
     data = {
         "fps": fps,
         "clips": clips,
         "maniobras": [{"k": k, "n": n, "d": d} for k, n, d in MANIOBRAS],
         "arriba": sorted(ARRIBA),
-        "definiciones": [{"k": k, "n": n, "d": d} for k, n, d in DEFINICIONES],
+        "definiciones": [] if NUEVOS else [{"k": k, "n": n, "d": d} for k, n, d in DEFINICIONES],
     }
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "index.html").write_text(
@@ -96,7 +115,7 @@ def write_csv(state: dict) -> None:
                 "Inicio (s)": f"{float(a['ini']):.1f}", "Fin (s)": f"{float(a['fin']):.1f}",
                 "Spray": a.get("spray", ""), "Seguridad": a.get("seg", ""), "Notas": a.get("nota", ""),
             })  # fmt: skip
-    with (SAVE / "segundo_anotador.csv").open("w", newline="", encoding="utf-8") as fh:
+    with (SAVE / f"{STEM}.csv").open("w", newline="", encoding="utf-8") as fh:
         wr = csv.DictWriter(
             fh,
             fieldnames=[
@@ -123,7 +142,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if self.path == "/estado":
-            p = SAVE / "segundo_anotador.json"
+            p = SAVE / f"{STEM}.json"
             body = p.read_bytes() if p.exists() else b"{}"
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -142,9 +161,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         n = int(self.headers.get("Content-Length", 0))
         state = json.loads(self.rfile.read(n))
-        tmp = SAVE / "segundo_anotador.json.tmp"
+        tmp = SAVE / f"{STEM}.json.tmp"
         tmp.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(SAVE / "segundo_anotador.json")
+        tmp.replace(SAVE / f"{STEM}.json")
         write_csv(state)
         self.send_response(204)
         self.end_headers()
@@ -156,7 +175,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--serve", action="store_true")
     ap.add_argument("--fps", type=float, default=15.0)
     ap.add_argument("--size", type=int, default=1100)
+    ap.add_argument("--conjunto", choices=["segundo", "nuevos"], default="segundo")
+    ap.add_argument("--anotador", default="", help="with --conjunto nuevos: whose file to write")
     args = ap.parse_args(argv)
+    global VIDEOS, OUT, SAVE, STEM, NUEVOS, PORT
+    if args.conjunto == "nuevos":
+        NUEVOS = True
+        PORT = 8768
+        VIDEOS = ROOT / "data/propios/nuevos"
+        OUT = ROOT / "out/nuevos_anotacion"
+        SAVE = ROOT / "data/nuevos_anotacion"
+        if args.serve and not args.anotador:
+            ap.error("--anotador is needed with --conjunto nuevos --serve")
+        STEM = f"nuevos_{args.anotador.lower()}"
     if args.build:
         return build(args.fps, args.size)
     if args.serve:
@@ -245,7 +276,7 @@ function go(i){ stop(); step = i; cur = {frame:0, playing:false, ini:null, fin:n
   steps(); if (i === 0) intro(); else if (i <= nClips) wave(); else if (i === nClips+1) defs(); else fin(); window.scrollTo(0,0); }
 
 function intro(){ $("#app").innerHTML = `<div class="card intro"><h2>Hola, gracias por ayudar 🙌</h2>
-<p>Vas a ver <b>${nClips} olas cortas</b> de Zarautz (unos 3-4 minutos de vídeo) y a marcar cada maniobra que hace el surfista. Calcula entre 45 minutos y 1 hora. Al final hay una hoja corta (5 min) con definiciones para que digas si estás de acuerdo.</p>
+<p>Vas a ver <b>${nClips} olas cortas</b> y a marcar cada maniobra que hace el surfista.${D.definiciones.length ? " Calcula entre 45 minutos y 1 hora. Al final hay una hoja corta (5 min) con definiciones para que digas si estás de acuerdo." : ""}</p>
 <ol><li>En cada ola, mueve el vídeo hasta donde <b>empieza</b> la maniobra y pulsa <b>Inicio</b>; luego hasta donde <b>acaba</b> y pulsa <b>Fin</b>. Medio segundo arriba o abajo da igual.</li>
 <li>Elige la <b>maniobra</b> (la definición está en cada botón), la <b>seguridad</b> y, si es un giro arriba, si suelta <b>spray</b>.</li>
 <li>Pulsa <b>Añadir</b>. Repite con todas las maniobras de la ola y pulsa <b>Ola terminada</b>.</li></ol>
@@ -341,7 +372,8 @@ document.addEventListener("keydown", e => { if (step < 1 || step > nClips || e.t
   else if (k === "arrowright") { e.preventDefault(); mv(e.shiftKey ? FPS : 1); } else if (k === "i") $("#ini").click(); else if (k === "f") $("#fin").click();
   else if (k === "enter") add(); else if (k === "z") { $("#zoom").value = "1"; $("#zoom").onchange(); } });
 
-function defs(){ $("#app").innerHTML = `<div class="card" style="max-width:1100px;margin:0 auto"><h2 style="margin-top:0">Última parte: ¿estás de acuerdo? (5 min)</h2>
+function defs(){ if (!D.definiciones.length) { S.fin = S.fin || new Date().toISOString(); save(); return go(nClips+2); }
+  $("#app").innerHTML = `<div class="card" style="max-width:1100px;margin:0 auto"><h2 style="margin-top:0">Última parte: ¿estás de acuerdo? (5 min)</h2>
 <p>Así decide el programa cada maniobra, dicho en palabras. Di si estás de acuerdo con cada frase según tu experiencia como entrenador. Si matizarías algo, escríbelo.</p>
 <div id="dl"></div><div class="field"><label>¿Algo más que quieras comentar? (opcional)</label><textarea id="com" rows="3">${esc(S.comentario)}</textarea></div>
 <div class="err" id="e"></div><div class="ctrl"><button class="btn" id="prev">← Volver a las olas</button><span class="sp"></span><button class="btn p big" id="ok">Terminar →</button></div></div>`;

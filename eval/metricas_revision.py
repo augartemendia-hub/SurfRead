@@ -223,6 +223,29 @@ def main() -> int:
         lo, hi = np.percentile(bs, [2.5, 97.5])
         p = min(1.0, 2 * min((bs <= 0).mean(), (bs >= 0).mean()))
         print(f"  {a} - {b}: {100 * obs:+.0f} pts [{100 * lo:+.0f}, {100 * hi:+.0f}], p = {p:.2f}")
+        print(
+            f"     (bootstrap: {100 * (bs < 0).mean():.1f} % below 0, {100 * (bs == 0).mean():.1f} % exactly 0, n = {len(bs)})"
+        )
+        # Paired permutation test by video: under H0 the two methods are exchangeable, so swap
+        # A and B for all clips of a randomly chosen set of videos (sign flip per cluster).
+        vids = sorted({Path(k).stem.split("__")[0] for k in ks})
+        ys = [T[k] for k in ks]
+        exact = 2 ** len(vids) <= 1 << 16
+        flips = (
+            [[(m >> i) & 1 for i in range(len(vids))] for m in range(2 ** len(vids))]
+            if exact
+            else RNG.integers(0, 2, (20000, len(vids))).tolist()
+        )
+        ds = []
+        for f in flips:
+            sw = {v for v, b_ in zip(vids, f, strict=True) if b_}
+            pa = [P[b][k] if Path(k).stem.split("__")[0] in sw else P[a][k] for k in ks]
+            pb = [P[a][k] if Path(k).stem.split("__")[0] in sw else P[b][k] for k in ks]
+            ds.append(scores(ys, pa)[1] - scores(ys, pb)[1])
+        p_perm = float(np.mean(np.abs(ds) >= abs(obs) - 1e-12))
+        print(
+            f"     paired permutation by video ({len(vids)} videos, {'exact' if exact else '20000 draws'}): p = {p_perm:.3f}"
+        )
 
     print("\n## C. Temporal detection on own rides")
     ann = load_annotation(Path("data/labels/anotacion_propios_Axier.csv"))

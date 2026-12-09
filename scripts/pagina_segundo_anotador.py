@@ -37,6 +37,7 @@ OUT = ROOT / "out/segundo_anotador"
 SAVE = ROOT / "data/segundo_anotador"
 PORT = 8767
 STEM = "segundo_anotador"
+SOLO: set[str] = set()
 NUEVOS = False
 
 # Same names and definitions as the Excel sheet (scripts/hoja_segundo_anotador.py).
@@ -85,6 +86,8 @@ def build(fps: float, size: int) -> int:
             wr = csv.writer(fh)
             wr.writerow(["ola", "original"])
             wr.writerows([(k, v.name) for k, v in pairs])
+        if SOLO:  # only these clips on the page (same names as the full set)
+            pairs = [(k, v) for k, v in pairs if k in SOLO]
     else:
         pairs = [(v.stem, v) for v in sorted(VIDEOS.glob("ola_*.mp4"))]
     for cid, v in pairs:
@@ -177,8 +180,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--size", type=int, default=1100)
     ap.add_argument("--conjunto", choices=["segundo", "nuevos"], default="segundo")
     ap.add_argument("--anotador", default="", help="with --conjunto nuevos: whose file to write")
+    ap.add_argument("--solo", default="", help="with --conjunto nuevos: comma-separated nueva_NN to show (own page, port 8770)")
     args = ap.parse_args(argv)
-    global VIDEOS, OUT, SAVE, STEM, NUEVOS, PORT
+    global VIDEOS, OUT, SAVE, STEM, NUEVOS, PORT, SOLO
     if args.conjunto == "nuevos":
         NUEVOS = True
         PORT = 8768
@@ -188,6 +192,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.serve and not args.anotador:
             ap.error("--anotador is needed with --conjunto nuevos --serve")
         STEM = f"nuevos_{args.anotador.lower()}"
+        if args.solo:
+            SOLO = {x.strip() for x in args.solo.split(",") if x.strip()}
+            OUT = ROOT / "out/nuevos_anotacion_solo"
+            PORT = 8770
     if args.build:
         return build(args.fps, args.size)
     if args.serve:

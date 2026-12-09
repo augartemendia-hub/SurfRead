@@ -1,0 +1,140 @@
+{
+ "nombre": "Axier",
+ "inicio": "2026-12-09T09:31:22.227Z",
+ "anotaciones": {
+  "nueva_11": [
+   {
+    "m": "bottom_turn",
+    "ini": 0.6,
+    "fin": 1.8,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "top_turn",
+    "ini": 1.87,
+    "fin": 3.4,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 4,
+    "fin": 5.2,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 5.33,
+    "fin": 6.8,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   }
+  ],
+  "nueva_12": [
+   {
+    "m": "take_off",
+    "ini": 1.2,
+    "fin": 2.2,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 2.67,
+    "fin": 3.33,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 3.4,
+    "fin": 4.2,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 4.6,
+    "fin": 5.67,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 5.73,
+    "fin": 6.67,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 6.87,
+    "fin": 7.67,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 7.73,
+    "fin": 9.6,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   }
+  ],
+  "nueva_13": [
+   {
+    "m": "bottom_turn",
+    "ini": 0.93,
+    "fin": 2.13,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 2.2,
+    "fin": 3.87,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 4.6,
+    "fin": 5.8,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 5.87,
+    "fin": 7.27,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   }
+  ]
+ },
+ "hechas": [
+  "nueva_11",
+  "nueva_12",
+  "nueva_13"
+ ],
+ "definiciones": {},
+ "comentario": "",
+ "fin": "2026-12-09T09:34:40.111Z"
+}

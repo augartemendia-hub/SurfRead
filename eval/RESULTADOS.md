@@ -1344,3 +1344,6 @@ estimación de precisión).
 - Intervalos por vídeo: κ clase 0,76 [0,64–0,86], exacta 0,61 [0,50–0,72]; acuerdo de clase en
   segmentos emparejados 76 % [62–87], autoacuerdo 75 % [54–88]; deletion propio occlusion −0,10
   [−0,14, −0,05], SmoothGrad −0,09 [−0,14, −0,04].
+- Primer entrenador (Axier) en las 3 olas nuevas de nivel alto, a ciegas: 15 maniobras. Entre
+  entrenadores F1 100 / 93 / 93 (14 de 15 parejas con la misma clase); SurfRead 87 / 60 / 60 contra
+  Axier y 80 / 60 / 60 contra Fran.

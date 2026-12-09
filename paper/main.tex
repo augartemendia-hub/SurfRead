@@ -292,7 +292,8 @@ of the rides blind to SurfRead and to the first coach (Section~\ref{sec:experime
 consent, filmed on 1 and 3 December 2026 and first seen after the rules were frozen: 10 by low
 and intermediate surfers (phone, 1080p, 30~fps) and 3 by medium-high to high-level surfers
 (phone screen recordings, 60~fps, one vertical). SurfRead was run on them before any label
-existed; the second coach then annotated them blind (41 manoeuvres). For the learned models, 55 clips were cut $\pm$0.5~s around the coach's manoeuvres of
+existed; the second coach then annotated them blind (41 manoeuvres), and the first coach
+annotated the 3 skilled rides blind to SurfRead and to the second coach (15 manoeuvres). For the learned models, 55 clips were cut $\pm$0.5~s around the coach's manoeuvres of
 the four public classes (roller: snap, top turn, re-entry; 360: aerial; 2 cutbacks; 2
 take-offs).
 
@@ -337,7 +338,7 @@ the rotation (Section~\ref{sec:experiments}), so an aerial is the most they can 
 Set & Content & Annotation \\
 \midrule
 Own (Zarautz) & 21 videos (22 clips), consented & 110 manoeuvres by a coach (12 rides also by a second); 55 four-class clips \\
-Own, new (Zarautz) & 13 videos, consented, after the rules were frozen & 41 manoeuvres by the second coach \\
+Own, new (Zarautz) & 13 videos, consented, after the rules were frozen & 41 manoeuvres by the second coach (3 rides also by the first) \\
 Own (early) & 2 rides & wave polygons; 13 coach marks \\
 Open (CC0/CC BY) & 2 videos, drone and shore & visual check \\
 Wave set & 7 clips (2 own, 5 third-party) & face and foam polygons, lines \\
@@ -833,8 +834,9 @@ were written from, the development figure is 56\%; the 51\% against the second c
 reference that is free of that circularity. By level (exploratory: 3 and 10 rides, and level is
 confounded with the device, since the 3 skilled rides are 60~fps phone screen recordings and the
 10 others 30~fps phone videos), the class F1 is 60\% on the skilled rides (0--92; 15 coach
-manoeuvres; the errors are two snaps and a top turn read as cutbacks) and 28\% on the low and
-intermediate ones (13--45): there SurfRead finds 8 of the 26 coach manoeuvres and names the
+manoeuvres; the errors are two snaps and a top turn read as cutbacks; against the first coach
+also 60\%, while the two coaches agree on 93\%: 14 of the 15 manoeuvres both marked have the same
+class) and 28\% on the low and intermediate ones (13--45): there SurfRead finds 8 of the 26 coach manoeuvres and names the
 class of 6 of those 8. Their turns are typically slower and smaller, so the swing on the face
 often stays below the minimum the rules need to split the ride into turns, and only 1 of the 7
 take-offs is found. As on the development set, the loss is in finding the manoeuvres, not in

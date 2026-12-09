@@ -140,8 +140,19 @@ done and explains it, a step that quality assessment of surfing would build on.
 \textbf{Rule-based and hybrid recognition.} Events can be recognised from symbolic rules over
 detected primitives, as in the probabilistic event calculus~\cite{skarlatidis2015event};
 interpretable models that reason through human-defined concepts~\cite{koh2020concept} pursue the
-same goal of decisions an expert can check. SurfRead's rules are of this kind, written from a
-coach's definitions over measured primitives (height on the wave face, stall, heading change).
+same goal of decisions an expert can check, and interpretable models are argued to be preferable
+to explained black boxes where decisions matter~\cite{rudin2019stop}. Neuro-symbolic systems
+combine learned perception with symbolic reasoning~\cite{garcez2023neurosymbolic}, for example
+by grounding logical rules in neural networks~\cite{badreddine2022ltn}. SurfRead is a simple
+hybrid of this kind: learned perception (detector, pose, wave segmenter) feeds rules written from
+a coach's definitions over measured primitives (height on the wave face, stall, heading change).
+
+\textbf{Evaluating explanations with people.} Explanations are often shown anecdotally;
+systematic reviews call for quantitative evaluation, including with users~\cite{nauta2023anecdotal}.
+User studies find that explanations do not always help people predict or correct a
+model~\cite{hase2020evaluating}, and that they can raise acceptance of wrong
+decisions~\cite{bansal2021whole}. Our coach study (Section~\ref{sec:experiments}) is a small
+instance of this kind of evaluation, and its result agrees with them.
 
 \textbf{Learning from automatic labels.} Training segmenters from weak or automatically generated
 labels~\cite{papandreou2015weak} and learning under label noise~\cite{song2023noisy} are well
@@ -669,7 +680,8 @@ reason described the video in 22 of 25 cases and in part in the other 3, and the
 helpful in all 25. When the label was wrong, the reason never described the video fully (wrong in
 11, in part in 6), but it helped to see the error in only 5 of 17: the coach spotted most errors
 by watching, not by reading. The reasons therefore justify right decisions in terms a coach
-accepts, but they rarely flag a wrong one on their own.
+accepts, but they rarely flag a wrong one on their own, as user studies of other explanations have
+also found~\cite{hase2020evaluating,bansal2021whole}.
 
 \textbf{Supplementary analyses.} Turn kinematics (a plausibility check: bottom turns gain speed,
 snaps lose it), the spray of the turns at the top and a measured negative result on the 360 spin
@@ -694,28 +706,19 @@ videos to training (leave one video out, own clips repeated five times) lifts th
 unchanged: 55 own clips, 44 of them rollers, are too few to adapt the models.
 
 \textbf{Which differences are significant?} Overlapping intervals are not a test. On the public
-test, seven comparisons were planned and tested pairwise with exact McNemar tests, Holm-corrected
-over the seven (Table~\ref{tab:mcnemar}): our pose model beats ST-GCN and our frozen-feature
-video model ($p_\text{Holm}=0.013$ each) and the rules ($p<10^{-13}$); the other four differences
-are not significant. Against the public VideoMAE the paired accuracy difference is $+1.4$ points
-(95\% CI $-4.3$ to $+7.1$; 90\% CI $-3.3$ to $+6.2$) for the pose model and $+2.8$ (95\% CI
-$-2.8$ to $+8.1$; 90\% CI $-1.9$ to $+7.6$) for the fusion: not significant, and equivalence
-within $\pm 5$ points (TOST, margin fixed beforehand, i.e.\ the 90\% CI inside $\pm5$) is not
-shown either. It is shown for the pose model against the public TimeSformer ($-0.5$, 90\% CI
-$-4.7$ to $+3.3$) and for the fusion against the pose model ($+1.4$, $-0.9$ to $+3.8$). On
-broadcast footage we therefore do not claim to beat the state of the art. On the 55 own clips,
-whose clips of one video are not independent, four differences in balanced accuracy were planned
-and tested with a paired bootstrap that resamples whole videos (2\,000 resamples; the two-sided
-$p$ is twice the share of resampled differences on the far side of zero, so it agrees with the
-interval), Holm-corrected over the four (Table~\ref{tab:owntests}): none is significant (SurfRead-guided crop on VideoMAE
-$+13$ points, 95\% CI $-2$ to $+28$, $p=0.27$; pose vs.\ rules $+7$, $-11$ to $+25$, $p=0.38$;
-training on the other own videos $\pm 0$, $-9$ to $+6$, $p=0.93$; pose vs.\ ST-GCN $-9$, $-29$ to
-$+9$, $p=0.40$). A sign-flip permutation test over videos is not used here: with two clips in two
-of the classes, swapping one video moves the balanced accuracy by 12.5 points, so its null
-distribution is lumpy and its $p$ does not match the interval (it is valid for the wave IoU
-differences above, which are means over videos). With two
-classes of two clips, one clip moves the balanced accuracy by up to 12.5 points, so these tests
-have little power and we read no difference on own clips.
+test, seven planned comparisons were tested with exact McNemar tests, Holm-corrected
+(Table~\ref{tab:mcnemar}): our pose model beats ST-GCN, our frozen-feature video model and the
+rules; the other four differences are not significant. Against the public VideoMAE, the pose
+model ($+1.4$ points, 90\% CI $-3.3$ to $+6.2$) and the fusion ($+2.8$, $-1.9$ to $+7.6$) are
+neither better nor shown equivalent within $\pm5$ points (TOST, margin fixed beforehand);
+equivalence is shown for the pose model against the public TimeSformer ($-0.5$, $-4.7$ to $+3.3$)
+and for the fusion against the pose model ($+1.4$, $-0.9$ to $+3.8$). On broadcast footage we
+therefore do not claim to beat the state of the art. On the own clips, four planned differences in
+balanced accuracy were tested with a paired bootstrap over whole videos, whose $p$ agrees with its
+interval, Holm-corrected (Table~\ref{tab:owntests}): none is significant. A sign-flip
+permutation test is not used there: with two classes of two clips, one video moves the balanced
+accuracy by 12.5 points, so its null distribution is lumpy; for the same reason these tests have
+little power, and we read no difference on own clips.
 
 \begin{table}[!htbp]
 \caption{Own clips (55 clips, 21 videos, 44 of them rollers). 95\% intervals by a bootstrap that resamples whole videos (resamples missing a class are redrawn, about 20\%)}\label{tab:own}
@@ -791,24 +794,18 @@ its velocity, speed, heading rate, foam, hips, box aspect, with a $\pm$0.5~s con
 labels smoothed into segments, reaches F1 63\% (any) and 53\% (class) at tIoU 0.3, below the rules
 (72\% and 56\%): with 110 manoeuvres the hand-written segmentation into turns is the stronger part.
 
-\textbf{How consistent is the coach?} We first measured the coach's
-self-consistency with a blind, mixed review: 33 SurfRead segments that matched no coach
-manoeuvre and 33 of the coach's own manoeuvres, shuffled, without source or label. The coach confirmed
-32 of their own 33 manoeuvres (one unsure) but gave the same label to only 66\% of them (75\% within
-the class): all bottom turns kept their label, while top-of-wave turns and rare manoeuvres
-changed (top turn $\leftrightarrow$ snap, roundhouse $\rightarrow$ snap or re-entry, aerial
-$\rightarrow$ 360 or floater). This self-agreement shows how noisy the fine labels are. Measured the same way, as the class
-agreement on matched segments, SurfRead agrees with the coach on 58 of 76 manoeuvres (76\%,
-95\% CI 62--87 resampling videos) and the coach with themself on 24 of 32 (75\%, 54--88): the two figures
-come from different manoeuvres and are not tested for equivalence, so they do not show that
-SurfRead names classes as consistently as a coach; the like-for-like comparison is with the
-second coach, below. Detection F1, which also counts
-the manoeuvres SurfRead misses or adds, is lower (class 56\%; 67\% on well-filmed rides). The coach accepted
-11 of the 33 SurfRead segments as manoeuvres they had not marked (mostly bottom turns) and
-rejected 21, several of them pumping read as turns. Against the revised annotation (+11
-manoeuvres, kept apart as ``added after review'') the F1 rises to 75 / 58 / 51\% (any / class /
-exact), and to 77 / 57 / 50\% with the body-height swing; we report the original annotation as
-the main result.
+\textbf{How consistent is the coach?} In a blind, mixed review (33 SurfRead segments that matched
+no coach manoeuvre and 33 of the coach's own, shuffled, without source or label), the coach
+confirmed 32 of their own 33 manoeuvres but gave the same label to only 66\% of them (75\% within
+the class): bottom turns kept their label, top-of-wave turns and rare manoeuvres changed (top turn
+$\leftrightarrow$ snap, roundhouse $\rightarrow$ snap or re-entry, aerial $\rightarrow$ 360 or
+floater). The fine labels are therefore noisy. As class agreement on matched segments, SurfRead
+agrees with the coach on 58 of 76 manoeuvres (76\%, 95\% CI 62--87 resampling videos) and the
+coach with themself on 24 of 32 (75\%, 54--88); these come from different manoeuvres and are not
+tested for equivalence, so the like-for-like comparison is the second coach, below. The coach
+accepted 11 of the 33 SurfRead segments as manoeuvres they had not marked (mostly bottom turns)
+and rejected 21 (several of them pumping); against the annotation revised with these 11 the F1 is
+75 / 58 / 51\% (any / class / exact). The original annotation remains the main result.
 
 \textbf{Two coaches.} A second surf coach annotated 12 of the 22 rides (86 of the first coach's
 manoeuvres) on a local page that showed neither SurfRead's output nor the first coach's labels.

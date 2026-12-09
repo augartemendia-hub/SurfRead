@@ -1294,3 +1294,22 @@ sobre todo en encontrar y delimitar las maniobras. El segundo entrenador no usó
   cresta 0,14 cuerpos, base 0,60 cuerpos; |Δp| mediana 0,21 (sesgo −0,17); misma zona de regla
   en el 54 % [42-66]; zonas opuestas 15 %. La base es la principal fuente de error.
 - Fidelidad por deletion (`eval/xai_fidelidad.py`): oclusión y SmoothGrad por debajo del azar en los dos modelos (VideoMAE propios −0,10 y −0,09; público −0,20 a −0,23). SmoothGrad pasa aunque falló la aleatorización: con rejilla 4×4 basta con poner primero las celdas del surfista; la prueba de aleatorización es la estricta.
+
+## Vídeos nuevos con las reglas congeladas (`eval/nuevos_videos.py`)
+
+13 olas nuevas de Zarautz (surfistas anónimos con consentimiento): 10 del 3/12/2026, nivel bajo-medio
+(IMG_39xx, 1080p 30 fps) y 3 del 1/12/2026, nivel medio-alto/alto (SR_0x, grabaciones de pantalla
+60 fps). SurfRead se pasó con el código del tag `reglas-congeladas-2026-12-02` (solo cambian
+comentarios de tipos) antes de que existiera ninguna etiqueta; Fran las etiquetó a ciegas (41 maniobras
+sin contar "otra"). F1 a tIoU 0.3, IC 95 % remuestreando vídeos:
+
+| Grupo | Vídeos | Coach | SurfRead | Cualquiera | Clase | Exacta |
+|---|---|---|---|---|---|---|
+| Todos | 13 | 41 | 32 | 55 % [31–73] | 41 % [18–62] | 41 % [18–62] |
+| Bajo-medio | 10 | 26 | 17 | 37 % [16–59] | 28 % [13–45] | 28 % [13–45] |
+| Medio-alto/alto | 3 | 15 | 15 | 80 % [50–92] | 60 % [0–92] | 60 % [0–92] |
+
+- Nivel alto: como en desarrollo (56 %); errores: dos snaps y un top turn leídos como cutback.
+- Nivel bajo-medio: SurfRead encuentra 8 de 26 maniobras (de esas, clase bien en 6); 1 de 7 take-offs.
+  Giros lentos y pequeños: no llegan a los puntos de giro. Fran marcó 14 de 26 con seguridad baja
+  (0 de 15 en nivel alto).

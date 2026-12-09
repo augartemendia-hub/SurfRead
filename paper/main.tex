@@ -48,9 +48,10 @@ accurate on broadcast footage, while the wave-aware rules reach a development es
 and explain each decision. On 21 recreational rides annotated by a coach, learned models trained
 on broadcast footage lose much of their accuracy; the rules detect manoeuvres and their class with
 an F1 of 56\% (67\% on rides filmed from the shore with zoom); on the same 12 rides, two coaches
-agree on the class with an F1 of 74\% against 56\% for SurfRead. Explainable-AI analyses with
-sanity checks, a resolution study and recording guidelines complete the evaluation, and the code
-is released.
+agree on the class with an F1 of 74\% against 56\% for SurfRead. On 13 new videos scored with the
+rules frozen, the class F1 is 60\% for skilled surfers but 28\% for low and intermediate ones.
+Explainable-AI analyses, a resolution study and recording guidelines complete the evaluation, and
+the code is released.
 \end{abstract}
 
 \begin{highlights}
@@ -58,6 +59,7 @@ is released.
 \item Coach-derived rules use the wave and give a reason for every manoeuvre label.
 \item Learned recognisers trained on broadcast surfing lose accuracy on free surfing.
 \item On the same rides two coaches agree on 74\% of classes; the rules reach 56\%.
+\item Frozen rules on new videos: class F1 60\% for skilled surfers, 28\% for novices.
 \item Framing matters more than resolution: shore shots with zoom work best.
 \end{highlights}
 
@@ -282,7 +284,12 @@ third-party footage contributes numbers only.
 surfer signed a recording consent. One video with two rides was split (22 clips) and one was cut to its
 first ride (after 12~s other surfers enter and the shot changes, as the coach noted). A coach
 annotated 110 manoeuvres blind to SurfRead's output (start, end, type); a second coach annotated 12
-of the rides blind to SurfRead and to the first coach (Section~\ref{sec:experiments}). For the learned models, 55 clips were cut $\pm$0.5~s around the coach's manoeuvres of
+of the rides blind to SurfRead and to the first coach (Section~\ref{sec:experiments}).
+\emph{New videos}: 13 further rides at the same beach, by anonymous surfers who signed the same
+consent, filmed on 1 and 3 December 2026 and first seen after the rules were frozen: 10 by low
+and intermediate surfers (phone, 1080p, 30~fps) and 3 by medium-high to high-level surfers
+(phone screen recordings, 60~fps, one vertical). SurfRead was run on them before any label
+existed; the second coach then annotated them blind (41 manoeuvres). For the learned models, 55 clips were cut $\pm$0.5~s around the coach's manoeuvres of
 the four public classes (roller: snap, top turn, re-entry; 360: aerial; 2 cutbacks; 2
 take-offs).
 
@@ -710,7 +717,7 @@ them again leaving each video out (grid of 81 combinations, best exact F1 at tIo
 other 20 videos): the held-out videos score as well or slightly better (class F1 57\%, exact
 50\%): the four tuned thresholds are not a source of optimism. The structure of the rules, however,
 was designed while looking at these rides, and only a test on new footage with the rules frozen
-can bound that. Plain linking turns of free surfing
+can bound that (``New videos'', below). Plain linking turns of free surfing
 (``giro'', 9) are mostly read as top turns.
 
 \textbf{Where are manoeuvres lost?} When SurfRead finds a coach manoeuvre, it names it exactly in
@@ -778,6 +785,20 @@ turn at the top, snap as a stall, spray as insufficient, aerial, floater, take-o
 four: cutback (``when you come back and hit the foam''), roundhouse (``a half cutback''), the
 grouping into classes (valid for skilled surfers; the roundhouse lies between cutback and carve),
 and pumping (not a manoeuvre to count).
+
+\textbf{New videos with the rules frozen.} On the 13 new rides (Section~\ref{sec:data}), scored
+with the code at the frozen tag against the second coach's blind labels, SurfRead reaches an F1
+of 55 / 41 / 41\% (any / class / exact, tIoU 0.3; class 95\% CI 18--62 resampling videos), but
+the result splits by the surfer's level. On the 3 rides by skilled surfers, the level of the
+development footage, the class F1 is 60\% (any manoeuvre 80\%; 15 coach manoeuvres), in line
+with the 56\% of the development set, although three rides give a wide interval (0--92); the
+errors are two snaps and a top turn read as cutbacks. On the 10 rides by low and intermediate surfers
+it falls to 28\% (13--45; any manoeuvre 37\%): SurfRead finds only 8 of the 26 coach manoeuvres
+and names the class of 6 of those 8. Their turns are slower and smaller and their take-offs
+longer, so the turning points the rules split the ride on are not reached; 1 of the 7 take-offs
+is found. As on the development set, the loss is in finding the manoeuvres, not in naming them.
+The coach, too, found these rides harder to annotate: 14 of their 26 manoeuvres were marked with
+low confidence, against none of the 15 on the skilled rides.
 
 \begin{table}[!htbp]
 \caption{Temporal detection on 21 own rides (110 coach manoeuvres): precision / recall / F1 (\%), 95\% CI of F1 resampling videos. ``Class'' is the main result; ``exact'' is the fine name}\label{tab:det}
@@ -847,7 +868,8 @@ Half frame rate & 76\% & 0.012 / 0.005 & 65 / 55 / 48 \\
 
 \section{Limitations and Discussion}
 \textbf{Data.} The own set is small (110 manoeuvres, 55 four-class clips, 44 of them rollers),
-from one beach, medium-high level, annotated by one coach (12 rides also by a second); five of the seven wave clips are
+from one beach, medium-high level, annotated by one coach (12 rides also by a second), with a
+frozen-rules test on only 13 new rides; five of the seven wave clips are
 third-party. The public dataset has four classes and its footage comes from broadcasts of
 unknown licence, so it is used for numbers only.
 
@@ -910,12 +932,12 @@ such as the board's slide, that monocular video does not yet resolve.
 Resolution matters little (480p performs like 1080p); what matters is framing: on rides filmed
 from the shore with zoom, in landscape and at 25--30~fps, SurfRead detects the wave, the surfer
 and the manoeuvre best, finding about eight in ten manoeuvres and naming their class in two of
-three, while two coaches agree on the class in about three of four (F1 74\%). We expect manoeuvres of less skilled
-surfers to be harder to recognise, not only for the system: their attempts are less defined, and
-even coaches, who already disagree with themselves on a third of the fine names at medium-high
-level, are likely to disagree more. Testing this needs recordings at several levels, annotated by
-more than one coach, with the intended manoeuvre and its completion labelled separately; this is
-the aim of our next study.
+three, while two coaches agree on the class in about three of four (F1 74\%). On new rides with the rules
+frozen, skilled surfers are recognised as well as in development (class F1 60\%), but low and
+intermediate surfers much worse (28\%): their attempts are less defined, and the coach was less
+sure of them too. Recognising them needs recordings at several levels, annotated by more than one
+coach, with the intended manoeuvre and its completion labelled separately; this is the aim of our
+next study.
 
 \section*{Acknowledgments}
 The author thanks the surfers who recorded and shared their footage and consented to its use in

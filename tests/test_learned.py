@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import importlib.util
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +66,7 @@ def test_features_shape_and_mirror(mcfg: dict[str, Any]) -> None:
     assert resample(np.arange(4.0)[:, None], 7)[[0, -1], 0].tolist() == [0.0, 3.0]
 
 
+@pytest.mark.skipif(importlib.util.find_spec("torch") is None, reason="needs torch (ml extra)")
 def test_train_separates_two_classes(mcfg: dict[str, Any], tmp_path: Path) -> None:
     classes = ["rise", "stand"]
     data = [(frame_features(clip(kind=k, seed=s), mcfg), classes.index(k))
@@ -137,6 +139,7 @@ def test_video_frames_and_crop(sample_video: Path, mcfg: dict[str, Any]) -> None
     assert whole.shape == part.shape == (4, 32, 32, 3) and whole.dtype == np.uint8
 
 
+@pytest.mark.skipif(importlib.util.find_spec("torch") is None, reason="needs torch (ml extra)")
 def test_video_head_trains_saves_and_fuses(mcfg: dict[str, Any], tmp_path: Path) -> None:
     from surfread.maneuvers.video_model import VideoClassifier, fuse, train_head
 

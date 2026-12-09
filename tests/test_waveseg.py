@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from surfread.waveseg import GRID_H, GRID_W, box_map, make_head
 
@@ -16,7 +17,7 @@ def test_box_map_peaks_at_the_surfer() -> None:
 
 
 def test_head_outputs_three_classes_on_the_grid() -> None:
-    import torch
+    torch = pytest.importorskip("torch")  # optional `ml` extra, absent in CI
 
     head = make_head(torch)
     out = head(torch.zeros(1, 385, GRID_H, GRID_W))

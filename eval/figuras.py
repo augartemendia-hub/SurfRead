@@ -5,7 +5,7 @@
     uv run python eval/figuras.py cuadricula MAH00012:5.6:snap A03CDBD5-...:3.0 ... [--out paper/figs]
 
 - ``recorrido``: one ride end to end. Top: key frames at the coach's manoeuvres. Middle: height on
-  the face (0 crest, 1 base) and speed over time. Bottom: the coach's manoeuvres and SurfRead's
+  the face (0 crest, 1 base) and speed over time. Bottom: the coach's (and the second coach's, if they annotated the ride) manoeuvres and SurfRead's
   (current ``config/rules.yaml``), as coloured spans.
 - ``cuadricula``: frames of the high-resolution wave render (``out/figuras/<clip>/wave.mp4``:
   wave face green, foam magenta, crest red, base yellow, surfer box white, compensated path cyan)
@@ -54,6 +54,18 @@ def coach(clip: str) -> list[dict[str, str]]:
     return [r for r in rows if r["clip"] == clip and r["maniobra"] not in ("sin_anotar", "otra")]
 
 
+def coach2(clip: str) -> list[tuple[str, float, float]]:
+    """The second coach's manoeuvres on ``clip`` (empty if they did not annotate it)."""
+    mapa_p = Path("data/segundo_anotador/mapa_videos.csv")
+    labels = Path("data/segundo_anotador/segundo_anotador.csv")
+    if not mapa_p.exists() or not labels.exists():
+        return []
+    from acuerdo_anotadores import read_second
+
+    mapa = {r["ola"]: r["original"] for r in csv.DictReader(open(mapa_p, encoding="utf-8"))}
+    return read_second(labels, mapa)[0].get(clip, [])
+
+
 def video_of(clip: str) -> Path:
     return next(Path("data/propios").glob(f"{clip}.*"))
 
@@ -96,10 +108,13 @@ def recorrido(clip: str, out: Path, at: dict[str, float] | None = None) -> Path:
              float(sig.t[np.searchsorted(sig.frames, min(m.end, sig.frames[-1]))]))
             for m in label_ride(sig, load_config("rules"))]  # fmt: skip
     ann = coach(clip)
+    ann2 = coach2(clip)
     peaks = [a for a in ann if a["maniobra"] != "bottom_turn"][:5]
 
     fig = plt.figure(figsize=(7.2, 5.0), dpi=200)
-    gs = fig.add_gridspec(3, max(1, len(peaks)), height_ratios=[1.3, 1.6, 0.8], hspace=0.35)
+    gs = fig.add_gridspec(
+        3, max(1, len(peaks)), height_ratios=[1.3, 1.6, 1.0 if ann2 else 0.8], hspace=0.35
+    )
     video = video_of(clip)
     for i, a in enumerate(peaks):
         nth = sum(1 for x in peaks[: i + 1] if x["maniobra"] == a["maniobra"])
@@ -131,14 +146,22 @@ def recorrido(clip: str, out: Path, at: dict[str, float] | None = None) -> Path:
     ax.legend(loc="upper left", fontsize=6, frameon=False)
     ax.set_xlim(t[0], t[-1])
     ax = fig.add_subplot(gs[2, :])
-    for row, items in ((1, [(a["maniobra"], float(a["inicio_s"]), float(a["fin_s"])) for a in ann]),
-                       (0, ours)):  # fmt: skip
+    rows = [
+        (
+            "coach 1" if ann2 else "coach",
+            [(a["maniobra"], float(a["inicio_s"]), float(a["fin_s"])) for a in ann],
+        )
+    ]
+    if ann2:
+        rows.append(("coach 2", ann2))
+    rows.append(("SurfRead", ours))
+    for row, (_name, items) in zip(range(len(rows) - 1, -1, -1), rows, strict=True):
         for lab, a0, a1 in items:
             ax.barh(row, a1 - a0, left=a0, height=0.7, color=COLOURS.get(lab, "#dddddd"),
                     edgecolor="white", lw=0.5)  # fmt: skip
             ax.text((a0 + a1) / 2, row, lab.replace("_", " ").replace("roundhouse cutback", "r.h. cutback"),
                     ha="center", va="center", fontsize=4.8, color="white" if lab in ("caida", "re_entry") else "black")  # fmt: skip
-    ax.set_yticks([0, 1], ["SurfRead", "coach"], fontsize=6.5)
+    ax.set_yticks(range(len(rows)), [n for n, _ in reversed(rows)], fontsize=6.5)
     ax.set_xlim(t[0], t[-1])
     ax.set_xlabel("time (s)", fontsize=7)
     ax.tick_params(labelsize=6)

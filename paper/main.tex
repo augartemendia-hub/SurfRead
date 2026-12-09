@@ -3,6 +3,9 @@
 % printed layout, use \documentclass[5p,twocolumn]{elsarticle}.
 % Figures use own or consented footage only (CLAUDE.md). Third-party data appear as numbers only.
 \documentclass[preprint,12pt]{elsarticle}
+% Anonymised build for double-blind review: main_anon.tex sets \anonmode to 1.
+\providecommand{\anonmode}{0}
+\newcommand{\ifanon}[2]{\ifnum\anonmode=1 #1\else #2\fi}
 
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb}
@@ -26,6 +29,7 @@
 
 \title{SurfRead: Wave-Aware, Explainable Manoeuvre Recognition in Surfing Video}
 
+\ifnum\anonmode=0
 \author[ceit]{Axier Ugartemendia Etxarri\corref{cor1}}
 \ead{augartemendia@ceit.es}
 \cortext[cor1]{Corresponding author. ORCID: 0000-0003-2924-6808.}
@@ -34,6 +38,7 @@
             postcode={20018},
             city={Donostia / San Sebasti\'an},
             country={Spain}}
+\fi
 
 \begin{abstract}
 Surfing manoeuvres are defined relative to the wave, yet video action recognisers ignore it and
@@ -1040,35 +1045,27 @@ less skilled surfers were recognised worse, and the coach was less sure of them 
 coach, with the intended manoeuvre and its completion labelled separately; this is the aim of our
 next study.
 
+\ifnum\anonmode=0
 \section*{Acknowledgments}
 The author thanks the surfers who recorded and shared their footage and consented to its use in
 this research, and Fran Previtera, surf coach, who annotated the rides and the new videos independently as the
 second annotator and judged the rules and their explanations.
-
-\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
-The research questions, the study design, the coaching definitions behind the rules, the
-collection of the footage and the consent of the surfers, the annotation of all own rides, the
-recruitment of the second coach and the choice of what to test and report are the author's. Under
-the author's direction, Claude (Anthropic), used through the Claude Code assistant, served as a
-programming and writing assistant: it implemented and ran the analysis software and experiments
-the author specified, searched for references and checked them against their publisher records,
-and drafted and edited text. No figure was created or altered with generative AI: figures are
-frames of the own footage with overlays drawn by the analysis code. The author reviewed and verified
-all results and text, edited them as needed, and takes full responsibility for the content of the
-publication.
+\fi
 
 \section*{Code and data availability}
 The code, configuration files and evaluation scripts are released under AGPL-3.0 at
-\url{https://github.com/augartemendia-hub/SurfRead}; the rules and thresholds evaluated on new
+\ifanon{a public repository (link withheld for double-blind review)}{\url{https://github.com/augartemendia-hub/SurfRead}}; the rules and thresholds evaluated on new
 videos are frozen at tag \path{reglas-congeladas-2026-12-02}. The own footage shows people and
 is not redistributed; the annotations of both coaches (manoeuvre times and labels, spray, wave
 polygons, the new videos and the judgement of the rules' reasons) are released with the code. The public dataset and models are available from their
 authors~\cite{2nzi2024dataset}.
 
+\ifnum\anonmode=0
 \section*{CRediT authorship contribution statement}
 \textbf{Axier Ugartemendia Etxarri:} Conceptualization, Methodology, Software, Validation, Formal
 analysis, Investigation, Data curation, Writing -- original draft, Writing -- review \& editing,
 Visualization.
+\fi
 
 \section*{Declaration of competing interest}
 The author declares that they have no known competing financial interests or personal
@@ -1340,6 +1337,18 @@ models do recognise it (pose 89\%, fusion 92\%).
 
 
 \bibliographystyle{elsarticle-num}
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+The research questions, the study design, the coaching definitions behind the rules, the
+collection of the footage and the consent of the surfers, the annotation of all own rides, the
+recruitment of the second coach and the choice of what to test and report are the author's. Under
+the author's direction, Claude (Anthropic), used through the Claude Code assistant, served as a
+programming and writing assistant: it implemented and ran the analysis software and experiments
+the author specified, searched for references and checked them against their publisher records,
+and drafted and edited text. No figure was created or altered with generative AI: figures are
+frames of the own footage with overlays drawn by the analysis code. The author reviewed and verified
+all results and text, edited them as needed, and takes full responsibility for the content of the
+publication.
+
 \bibliography{refs}
 
 \end{document}

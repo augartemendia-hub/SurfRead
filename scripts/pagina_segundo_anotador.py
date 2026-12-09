@@ -180,7 +180,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--size", type=int, default=1100)
     ap.add_argument("--conjunto", choices=["segundo", "nuevos"], default="segundo")
     ap.add_argument("--anotador", default="", help="with --conjunto nuevos: whose file to write")
-    ap.add_argument("--solo", default="", help="with --conjunto nuevos: comma-separated nueva_NN to show (own page, port 8770)")
+    ap.add_argument(
+        "--solo",
+        default="",
+        help="with --conjunto nuevos: comma-separated nueva_NN to show (own page, port 8770)",
+    )
     args = ap.parse_args(argv)
     global VIDEOS, OUT, SAVE, STEM, NUEVOS, PORT, SOLO
     if args.conjunto == "nuevos":

@@ -98,6 +98,20 @@ def cluster_boot(clips: list[str], fn, n: int = 2000) -> tuple[np.ndarray, float
     return np.array(out), redrawn / max(tries, 1)
 
 
+def video_boot(per: dict[str, list[int]], n: int = 4000) -> tuple[float, float]:
+    """95 % interval of a pooled share, resampling whole videos (rides of one video together)."""
+    vid = {c: c.rsplit("_", 1)[0] if c.endswith(("_a", "_b")) else c for c in per}
+    vids = sorted(set(vid.values()))
+    by = {v: [x for c in per if vid[c] == v for x in per[c]] for v in vids}
+    rng = np.random.default_rng(0)
+    vals = []
+    for _ in range(n):
+        xs = [x for v in rng.choice(vids, len(vids)) for x in by[v]]
+        vals.append(np.mean(xs))
+    lo, hi = np.percentile(vals, [2.5, 97.5])
+    return float(lo), float(hi)
+
+
 def wilson(k: int, n: int) -> tuple[float, float]:
     if n == 0:
         return math.nan, math.nan
@@ -292,6 +306,7 @@ def main() -> int:
     )
     print(f"  macro-F1 over coach classes: {100 * np.mean(list(f1c.values())):.0f} %")
     k = n = 0
+    per_sr: dict[str, list[int]] = {}
     for c in segs:
         gts, prs = ann[c], segs[c]
         cand = sorted(
@@ -307,16 +322,22 @@ def main() -> int:
             up.add(j)
             n += 1
             k += fam(gts[i][0]) == fam(prs[j][0])
+            per_sr.setdefault(c, []).append(int(fam(gts[i][0]) == fam(prs[j][0])))
     lo, hi = wilson(k, n)
+    vlo, vhi = video_boot(per_sr)
     print(
-        f"  SurfRead class agreement on matched segments: {k}/{n} = {100 * k / n:.0f} % [{100 * lo:.0f}-{100 * hi:.0f}]"
+        f"  SurfRead class agreement on matched segments: {k}/{n} = {100 * k / n:.0f} % [Wilson {100 * lo:.0f}-{100 * hi:.0f}; video bootstrap {100 * vlo:.0f}-{100 * vhi:.0f}]"
     )
     rev = json.loads(Path("data/labels/revision_segmentos_Axier.json").read_text(encoding="utf-8"))
     ctrl = [f for f in rev["fragmentos"] if f["fuente"] == "entrenador" and f["respuesta"] == "sí"]
     kc = sum(fam(f["maniobra"]) == fam(f["etiqueta"]) for f in ctrl)
+    per_c: dict[str, list[int]] = {}
+    for f in ctrl:
+        per_c.setdefault(f["clip"], []).append(int(fam(f["maniobra"]) == fam(f["etiqueta"])))
     lo, hi = wilson(kc, len(ctrl))
+    vlo, vhi = video_boot(per_c)
     print(
-        f"  coach blind self-agreement (class): {kc}/{len(ctrl)} = {100 * kc / len(ctrl):.0f} % [{100 * lo:.0f}-{100 * hi:.0f}]"
+        f"  coach blind self-agreement (class): {kc}/{len(ctrl)} = {100 * kc / len(ctrl):.0f} % [Wilson {100 * lo:.0f}-{100 * hi:.0f}; video bootstrap {100 * vlo:.0f}-{100 * vhi:.0f}]"
     )
     return 0
 

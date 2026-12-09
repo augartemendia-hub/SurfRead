@@ -1324,3 +1324,23 @@ estimación de precisión).
 - Con etiqueta incorrecta: la razón no describe el vídeo 11/17, en parte 6/17; ayuda a ver el error 5/17.
 - Por etiqueta (bien/total): snap 8/8, top_turn 5/8, bottom_turn 4/8, cutback 3/5, aerial 2/4,
   take_off 2/2, turn 1/6, carve 0/1.
+
+## Ronda 3 de revisores (2026-12-09)
+
+- p-valores en clips propios: no estaban intercambiados; venían de dos métodos distintos (IC por
+  bootstrap de vídeos, p por permutación). La permutación por signo es grumosa con exactitud
+  balanceada (2 clases de 2 clips: un vídeo mueve 12,5 puntos). Ahora p del mismo bootstrap:
+  recorte +13 [−2, +28] p = 0,27; pose − reglas +7 [−11, +25] p = 0,38; LOVO 0 [−9, +6] p = 0,93;
+  pose − ST-GCN −9 [−29, +9] p = 0,40.
+- Test congelado: titular = F1 global 41 % [18–62] frente a 51 % [32–65] de SurfRead contra el
+  segundo entrenador en los 12 rides de desarrollo (66 / 51 / 43). Por nivel: exploratorio (nivel
+  confundido con dispositivo).
+- `eval/ablacion_ola_reglas.py` (reglas finales sin cambiar): público 61 % / bal 53 % con la ola
+  SurfRead, 25 % / 25 % con la ola de color, 20 % / 27 % con la banda fija (sin posición);
+  mayoría 49 %. Rides propios: clase 56 % con la ola, 2 % con la banda fija.
+- `eval/oraculo_parcial.py`: corrigiendo la base por ride (mediana del error en sus frames
+  anotados, +0,44 alturas de cuerpo) la clase queda en 57 % (+1 [−6, +9]); corrigiendo cresta y
+  base, 47 % (−9 [−17, 0]). Una corrección constante por ride no ayuda.
+- Intervalos por vídeo: κ clase 0,76 [0,64–0,86], exacta 0,61 [0,50–0,72]; acuerdo de clase en
+  segmentos emparejados 76 % [62–87], autoacuerdo 75 % [54–88]; deletion propio occlusion −0,10
+  [−0,14, −0,05], SmoothGrad −0,09 [−0,14, −0,04].

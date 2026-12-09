@@ -41,25 +41,25 @@ cannot say why they chose a label. We present SurfRead, a pipeline that tracks t
 the wave being ridden, places the surfer on its face and labels manoeuvres with rules written
 from a coach's definitions, each label with its reasons. The surfed wave is found without
 hand-labelled training images: a crest-and-base tracker over edge and depth cues, combined with a
-segmenter trained on agreement-filtered pseudo-labels, reaches a wave IoU of 0.79 on development
+segmenter trained on agreement-filtered pseudo-labels, reaches a wave intersection over union (IoU) of 0.79 on development
 clips, most of it from the line tracking, and stays the best of the methods compared on own
 recreational footage. On a public four-class dataset, learned pose and video models are
-accurate on broadcast footage, while the wave-aware rules reach a development estimate of 61\%
-and explain each decision. On 21 recreational rides annotated by a coach, learned models trained
+accurate on broadcast footage, while the wave-aware rules reach 61\% (development estimate) and
+explain each decision. On 21 recreational rides annotated by a coach, learned models trained
 on broadcast footage lose much of their accuracy; the rules detect manoeuvres and their class with
 an F1 of 56\% (67\% on rides filmed from the shore with zoom); on the same 12 rides, two coaches
 agree on the class with an F1 of 74\% against 56\% for SurfRead. On 13 new videos scored with the
-rules frozen, the class F1 is 60\% for skilled surfers but 28\% for low and intermediate ones.
-Explainable-AI analyses, a resolution study and recording guidelines complete the evaluation, and
-the code is released.
+rules frozen, the class F1 against the second coach is 41\% (51\% on development rides), lower
+for less skilled surfers.
+Explainable-AI analyses and recording guidelines complete the evaluation; the code is released.
 \end{abstract}
 
 \begin{highlights}
 \item The surfed wave is segmented without hand labels; line tracking adds most of it.
 \item Coach-derived rules use the wave and give a reason for every manoeuvre label.
 \item Learned recognisers trained on broadcast surfing lose accuracy on free surfing.
-\item On the same rides two coaches agree on 74\% of classes; the rules reach 56\%.
-\item Frozen rules on new videos: class F1 60\% for skilled surfers, 28\% at lower levels.
+\item On the same rides two coaches agree on the class with F1 74\%; the rules 56\%.
+\item Frozen rules on 13 new videos: class F1 41\%, lower for less skilled surfers.
 \item Framing matters more than resolution: shore shots with zoom work best.
 \end{highlights}
 
@@ -85,8 +85,8 @@ We found no peer-reviewed work that recognises surfing manoeuvres from video
 reference for explainable manoeuvre recognition, and measures where it works and where it does not.
 The general idea is \emph{context-referenced} recognition: when an action is defined relative to
 a moving part of the scene (the wave here; a ramp, a rail or a jump in other board sports), the
-system first localises that reference and then states each decision in its coordinates, so that a
-domain expert can check it. Our contributions are:
+system first localises that reference and then states each decision in its coordinates, in
+terms a domain expert uses. Our contributions are:
 \begin{enumerate}
 \item A detector of the \emph{surfed} wave that needs no manual training labels: crest and base
 tracking with a Viterbi search over edge and monocular-depth cues, plus a lightweight segmenter
@@ -104,7 +104,8 @@ judgement of the rules' reasons, and recording guidelines; confidence intervals 
 the grouping of clips into videos.
 \end{enumerate}
 The aim is not a higher accuracy than learned recognisers, which SurfRead's own learned models
-only match on broadcast footage, but a recogniser whose decisions a coach can read and check, and
+only match on broadcast footage, but a recogniser that gives each decision a reason in a coach's
+terms (which, as we measure, justifies right decisions but rarely exposes wrong ones), and
 a measured account of where all current methods fail on recreational surfing.
 
 \section{Related Work}\label{sec:related}
@@ -275,7 +276,8 @@ signals.
 
 \textbf{Video model.} Frozen VideoMAE-base~\cite{tong2022videomae} features with a linear head.
 
-\textbf{Fusion.} A weighted mean of the class probabilities, with the weight chosen on validation.
+\textbf{Fusion.} The mean of the two models' class probabilities with equal weights (0.5), fixed
+beforehand and not tuned.
 
 \section{Data and evaluation protocol}\label{sec:data}
 Table~\ref{tab:data} lists the data. Figures in this paper use own or consented footage only;
@@ -363,7 +365,7 @@ Metrics: IoU of the surfed wave (face $\cup$ foam) and of the foam; temporal sta
 per frame on a laptop (Apple CPU+GPU). Table~\ref{tab:wave} compares methods.
 
 \begin{table}[!htbp]
-\caption{Wave detection on 7 annotated clips (IoU, stability, jumps, line error in body heights), wave IoU on 4 aerial clips (Aer.) and on 107 frames of the 22 own rides (Own, wave / foam)}\label{tab:wave}
+\caption{Wave detection on 7 annotated clips (IoU, stability, jumps, line error in body heights), wave IoU on 4 aerial clips (Aer.) and on 107 frames of the 22 own rides of 21 videos (Own, wave / foam)}\label{tab:wave}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lcccccccc@{}}
@@ -426,7 +428,7 @@ Table~\ref{tab:man} reports broad accuracy on the test split of surf-maneuvers (
 a roller counts as re-entry, top turn or snap).
 
 \begin{table}[!htbp]
-\caption{Manoeuvre accuracy (public test, 211 clips). The rule rows are a development sequence: each change was kept after looking at this split}\label{tab:man}
+\caption{Manoeuvre accuracy (public test, 211 clips). The rule rows are a development sequence: each change was kept after looking at this split, so the rule accuracies, 61\% included, are development estimates}\label{tab:man}
 \centering\scriptsize
 \begin{tabular}{@{}lcccc@{}}
 \toprule
@@ -484,13 +486,13 @@ TimeSformer, public fine-tuned & 91\% & 91\% & 62\% & 73\% \\
 VideoMAE + SurfRead surfer crop$^\dagger$ & 89\% & 86\% & 49\% & \textbf{81\%} \\
 ST-GCN (skeleton only) & 82\% & 84\% & 56\% & 74\% \\
 \midrule
-SurfRead rules & 61\% & 53\% & 51\% & 58\% \\
+SurfRead rules$^*$ & 61\% & 53\% & 51\% & 58\% \\
 SurfRead pose (skeleton + wave) & 91\% & 91\% & 75\% & 65\% \\
 SurfRead video (frozen VideoMAE) & 82\% & 85\% & 38\% & 69\% \\
 SurfRead fusion & \textbf{92\%} & \textbf{93\%} & 64\% & 62\% \\
 \bottomrule
 \multicolumn{5}{@{}p{8.4cm}@{}}{$^\dagger$Own clips: crop configuration chosen leaving each video
-out; public test: $R=6$, $S=0.15$.}
+out; public test: $R=6$, $S=0.15$. $^*$Public test: development estimate (Table~\ref{tab:man}).}
 \end{tabular}
 \end{table}
 
@@ -498,10 +500,16 @@ out; public test: $R=6$, $S=0.15$.}
 (three seeds) with the wave signals zeroed and with only the skeleton. On the public test the
 wave adds about one point (91\% vs.\ 90\%) and the camera-compensated motion two more: the
 learned model barely needs the wave, and its gain over ST-GCN comes from its features and
-architecture rather than from the wave. The wave's contribution is where the rules use it: the
-rules with the colour wave reach 19\% and with the final wave and rules 61\% (Table~\ref{tab:man}),
-a development estimate: the rule changes in that table were chosen while looking at the same test
-split, and the face fraction alone accounts for about five points.
+architecture rather than from the wave. The wave's contribution is where the rules use it.
+Table~\ref{tab:man} mixes the wave with rule development: with the first rules the better wave
+raises the accuracy from 19\% to 34\%, and the later rule changes, chosen while looking at the
+same test split, bring it to 61\% (a development estimate). To separate the two, we ran the final
+rules unchanged on the earlier waves: 25\% with the colour wave (whose cache also predates later
+tracking changes) and 20\% with the fixed band at the surfer, which gives the rules no position on
+the face (balanced accuracy 25\% and 27\%, against 53\% with the SurfRead wave). The majority
+baseline is 49\%. On the own rides the fixed band leaves the rules almost blind (class F1 2\%
+against 56\%). The final rules therefore need the wave: without it they are below the majority
+baseline, with it above.
 
 \begin{table}[!htbp]
 \caption{Ablation of the inputs of our pose model (mean $\pm$ sd over 3 retrained seeds; Tables~\ref{tab:base} and~\ref{tab:own} report the single released model, hence 75\% there and 71 $\pm$ 4\% here)}\label{tab:abl}
@@ -542,7 +550,9 @@ $|\phi|$) and less on own clips (43\%), where the box and the wave take over par
 \textbf{Video models: heat maps.} For the public VideoMAE and TimeSformer we compute SmoothGrad
 (gradients~\cite{smilkov2017smoothgrad}), occlusion (a 4$\times$4 grid greyed out, causal
 and gradient-free~\cite{zeiler2014visualizing}) and attention rollout~\cite{abnar2020attention} (VideoMAE only),
-and measure the \emph{lift}: the share of the heat inside SurfRead's surfer box (enlarged
+SmoothGrad and occlusion for the predicted class (rollout is class-agnostic; occlusion heat is the drop in its probability when a
+cell is set to mean grey in every frame, negative drops set to zero; SmoothGrad takes the absolute
+gradient), and measure the \emph{lift}: the share of the heat inside SurfRead's surfer box (enlarged
 1.5$\times$) divided by the box's share of the frame (1 = no preference for the surfer).
 Fig.~\ref{fig:xai} shows examples and Table~\ref{tab:xai} the medians. All methods place more
 heat on the surfer than chance. The gradient maps do so even when the prediction is wrong
@@ -566,7 +576,7 @@ balanced accuracy on own clips rises from 68\% to 81\% (accuracy 45\% $\rightarr
 $S = 0.15$ is chosen for every video), while the public test barely moves (90\% $\rightarrow$
 89\% with $R=6$, $S=0.15$). TimeSformer does not benefit: ``no crop'' is chosen for every video.
 With 21 videos the gain on VideoMAE is not significant at the video level ($+13$ points, 95\% CI
-$-2$ to $+28$, permutation test over videos $p=0.50$): it is a direction worth testing on more footage, not a result.
+$-2$ to $+28$, $p=0.27$): it is a direction worth testing on more footage, not a result.
 
 \begin{table}[!htbp]
 \caption{Heat-map lift on the surfer (median; 1 = chance)}\label{tab:xai}
@@ -614,9 +624,10 @@ above are therefore read as evidence about the decision.
 \textbf{Faithfulness by deletion.} Deleting the $4\times4$ cells in the order a map ranks them
 (mean grey, all frames) and reading the predicted class after each step, the normalised deletion
 area falls below that of random orders for both methods and both models: for VideoMAE on own
-clips from 0.75 (random) to 0.65 with occlusion ($-0.10$, 95\% CI $-0.13$ to $-0.06$, lower in 98\%
-of clips) and to 0.65 with SmoothGrad ($-0.09$, $-0.13$ to $-0.06$); on the public test the gains are
-about twice as large ($-0.20$ to $-0.23$). SmoothGrad passes this test although it failed the
+clips from 0.75 (random) to 0.65 with occlusion ($-0.10$, 95\% CI $-0.14$ to $-0.05$ resampling
+videos, lower in 98\% of clips) and to 0.65 with SmoothGrad ($-0.09$, $-0.14$ to $-0.04$); on the
+public test the gains are about twice as large ($-0.20$ to $-0.23$; intervals resample clips, as the
+public clips carry no video identifier). SmoothGrad passes this test although it failed the
 randomisation test: at this coarse grid, any map that ranks the surfer's cells first beats a random
 order, because the decision depends on the surfer. Deletion therefore confirms that the models use
 the surfer region, more so on broadcast footage, but does not show that a map explains the class;
@@ -662,9 +673,14 @@ are reported in \ref{app:supp}.
 \subsection{Own dataset}
 Table~\ref{tab:own} applies the models trained on the public dataset, unchanged, to 55 clips
 cut around the coach's manoeuvres on the own Zarautz footage, mapped to the four public
-classes (roller: snap, top turn and re-entry; 360: aerial). \textbf{The learned models do not
-transfer}: the pose model falls from 91\% to 75\%, below always answering ``roller'' (80\%), and
-the video model to 38\%, calling a 360 or a take-off 24 of the 44 rollers. They were trained on
+classes (roller: snap, top turn and re-entry; 360: aerial). With 44 of the 55 clips rollers, the
+balanced accuracy and the macro-F1 are the main measures here. \textbf{The learned models lose
+much of their accuracy}: in balanced accuracy from 84--93\% on the public test to 62--74\% on own
+clips (pose 91 $\rightarrow$ 65\%, fusion 93 $\rightarrow$ 62\%, public TimeSformer
+91 $\rightarrow$ 73\%; 81\% with the SurfRead-guided crop; Table~\ref{tab:base}), and in macro-F1 to
+33--54\%. In plain accuracy every
+learned model is also below always answering ``roller'' (80\%); the video model calls a 360 or a
+take-off 24 of the 44 rollers. They were trained on
 professional broadcast footage; here the waves are smaller, the surfer is smaller in the frame and
 the surfing is free surfing. The rules, which use no training data, keep a balanced accuracy of
 58\%. Intervals are wide: two classes have two clips each. Adding the own clips of the other
@@ -684,11 +700,15 @@ shown either. It is shown for the pose model against the public TimeSformer ($-0
 $-4.7$ to $+3.3$) and for the fusion against the pose model ($+1.4$, $-0.9$ to $+3.8$). On
 broadcast footage we therefore do not claim to beat the state of the art. On the 55 own clips,
 whose clips of one video are not independent, four differences in balanced accuracy were planned
-and tested with a paired permutation test that swaps the two methods' outputs for all
-clips of randomly chosen videos (20\,000 sign flips of the 21 videos), Holm-corrected over the
-four: none is significant (SurfRead-guided crop on VideoMAE $+13$ points, 95\% video-bootstrap
-CI $-2$ to $+28$, $p=0.50$; pose vs.\ rules $+7$, $-11$ to $+25$, $p=0.044$, $p_\text{Holm}=0.18$;
-training on the other own videos $\pm 0$, $p=1$; pose vs.\ ST-GCN $-9$, $-29$ to $+9$). With two
+and tested with a paired bootstrap that resamples whole videos (2\,000 resamples; the two-sided
+$p$ is twice the share of resampled differences on the far side of zero, so it agrees with the
+interval), Holm-corrected over the four: none is significant (SurfRead-guided crop on VideoMAE
+$+13$ points, 95\% CI $-2$ to $+28$, $p=0.27$; pose vs.\ rules $+7$, $-11$ to $+25$, $p=0.38$;
+training on the other own videos $\pm 0$, $-9$ to $+6$, $p=0.93$; pose vs.\ ST-GCN $-9$, $-29$ to
+$+9$, $p=0.40$). A sign-flip permutation test over videos is not used here: with two clips in two
+of the classes, swapping one video moves the balanced accuracy by 12.5 points, so its null
+distribution is lumpy and its $p$ does not match the interval (it is valid for the wave IoU
+differences above, which are means over videos). With two
 classes of two clips, one clip moves the balanced accuracy by up to 12.5 points, so these tests
 have little power and we read no difference on own clips.
 
@@ -769,8 +789,8 @@ manoeuvre and 33 of the coach's own manoeuvres, shuffled, without source or labe
 the class): all bottom turns kept their label, while top-of-wave turns and rare manoeuvres
 changed (top turn $\leftrightarrow$ snap, roundhouse $\rightarrow$ snap or re-entry, aerial
 $\rightarrow$ 360 or floater). This self-agreement shows how noisy the fine labels are. Measured the same way, as the class
-agreement on matched segments, SurfRead agrees with the coach on 58 of 76 manoeuvres (76\%, Wilson
-95\% CI 66--84) and the coach with themself on 24 of 32 (75\%, 58--87): the two figures
+agreement on matched segments, SurfRead agrees with the coach on 58 of 76 manoeuvres (76\%,
+95\% CI 62--87 resampling videos) and the coach with themself on 24 of 32 (75\%, 54--88): the two figures
 come from different manoeuvres and are not tested for equivalence, so they do not show that
 SurfRead names classes as consistently as a coach; the like-for-like comparison is with the
 second coach, below. Detection F1, which also counts
@@ -787,7 +807,8 @@ As for the first coach, manoeuvres marked ``other'' are left out (here mostly pu
 second coach marked although the instructions excluded it, and unfinished 360s). The two coaches
 agree on the timing of 89\% of the manoeuvres (F1 at tIoU 0.3, 95\% CI 83--93 resampling videos),
 on the class at 74\% (66--82) and on the exact name at 63\% (52--74); on the 80 manoeuvres both
-marked, Cohen's $\kappa$ is 0.76 for the class and 0.61 for the exact name. The fine names diverge
+marked, Cohen's $\kappa$ is 0.76 for the class (95\% CI 0.64--0.86 resampling the 12 videos) and
+0.61 for the exact name (0.50--0.72). The fine names diverge
 where the first coach's self-review already showed it: the second coach never used ``top turn''
 and called 8 of the first coach's 10 top turns on these rides snaps. On the same 12 rides SurfRead
 reaches 72 / 56 / 48\% (any / class / exact) against the first coach and 66 / 51 / 43\% against
@@ -801,18 +822,24 @@ four: cutback (``when you come back and hit the foam''), roundhouse (``a half cu
 grouping into classes (valid for skilled surfers; the roundhouse lies between cutback and carve),
 and pumping (not a manoeuvre to count).
 
-\textbf{New videos with the rules frozen.} On the 13 new rides (Section~\ref{sec:data}), scored
-with the code at the frozen tag against the second coach's blind labels, SurfRead reaches an F1
-of 55 / 41 / 41\% (any / class / exact, tIoU 0.3; class 95\% CI 18--62 resampling videos), but
-the result splits by the surfer's level. On the 3 rides by skilled surfers, the level of the
-development footage, the class F1 is 60\% (any manoeuvre 80\%; 15 coach manoeuvres), in line
-with the 56\% of the development set, although three rides give a wide interval (0--92); the
-errors are two snaps and a top turn read as cutbacks. On the 10 rides by low and intermediate surfers
-it falls to 28\% (13--45; any manoeuvre 37\%): SurfRead finds only 8 of the 26 coach manoeuvres
-and names the class of 6 of those 8. Their turns are typically slower and smaller, so the swing on the face often stays below the
-minimum the rules need to split the ride into turns, and only 1 of the 7 take-offs is found. As on the development set, the loss is in finding the manoeuvres, not in naming them.
-The coach, too, found these rides harder to annotate: 14 of their 26 manoeuvres were marked with
-low confidence, against none of the 15 on the skilled rides.
+\textbf{New videos with the rules frozen.} The 13 new rides (Section~\ref{sec:data}) were scored
+with the code at the frozen tag (2 December 2026; SurfRead was run on 3 and 9 December, before
+each set was labelled) against the second coach's blind labels. The main result is the F1 over all
+of them: 55 / 41 / 41\% (any / class / exact, tIoU 0.3; class 95\% CI 18--62 resampling videos).
+The like-for-like development figure is SurfRead against the same coach on the 12 development
+rides, 66 / 51 / 43\% (class CI 32--65): on new footage the class F1 is ten points lower, within
+the uncertainty of both sets. Against the first coach, who also gave the definitions the rules
+were written from, the development figure is 56\%; the 51\% against the second coach is the
+reference that is free of that circularity. By level (exploratory: 3 and 10 rides, and level is
+confounded with the device, since the 3 skilled rides are 60~fps phone screen recordings and the
+10 others 30~fps phone videos), the class F1 is 60\% on the skilled rides (0--92; 15 coach
+manoeuvres; the errors are two snaps and a top turn read as cutbacks) and 28\% on the low and
+intermediate ones (13--45): there SurfRead finds 8 of the 26 coach manoeuvres and names the
+class of 6 of those 8. Their turns are typically slower and smaller, so the swing on the face
+often stays below the minimum the rules need to split the ride into turns, and only 1 of the 7
+take-offs is found. As on the development set, the loss is in finding the manoeuvres, not in
+naming them. The coach, too, found these rides harder: 14 of their 26 manoeuvres were marked
+with low confidence, against none of the 15 on the skilled rides.
 
 \begin{table}[!htbp]
 \caption{Temporal detection on 21 own rides (110 coach manoeuvres): precision / recall / F1 (\%), 95\% CI of F1 resampling videos. ``Class'' is the main result; ``exact'' is the fine name}\label{tab:det}
@@ -893,8 +920,8 @@ Every own result is therefore an evaluation on 34 videos (21 for development, 13
 coach manoeuvres, with each annotation costing a coach's time per ride. We sized the claims to
 that: intervals and tests resample whole videos, the thresholds were re-tuned leaving each video
 out, and the rules were frozen before the new videos were scored. With these numbers the paper can
-show large effects (the wave turns the rules from 19\% to 61\%; learned models fall below the
-majority baseline on own clips; the rules fall from about 60\% to 28\% at lower levels) but not
+show large effects (the same final rules reach 61\% with the SurfRead wave and 20--25\% with
+earlier waves; the class F1 is far below the coaches' agreement) but not
 differences of a few points between methods, which we do not claim.
 
 \textbf{Domain gap.} Learned models that reach 90--92\% on broadcast footage of professionals
@@ -907,17 +934,28 @@ rides, which the clip classifiers do not provide.
 model barely uses it, and on own clips removing the wave signals even raises its balanced accuracy
 (64\% $\rightarrow$ 79\%, Table~\ref{tab:abl}). A plausible reason is that the wave estimated
 around small recreational surfers is noisier than on the broadcast clips the model was trained
-on. We measured how noisy it is where the rules read it: on the 87 hand-annotated own frames with
-a tracked surfer (21 videos), the estimated crest is close to the annotated one (median error
+on. We measured how noisy it is where the rules read it: on the hand-annotated own frames with
+a tracked surfer and annotated wave in its column (87 of the 107 of Table~\ref{tab:wave}; 21
+videos), the estimated crest is close to the annotated one (median error
 0.14 body heights) but the base is not (0.60), so the height on the face $p$ is off by a median
 of 0.21 and the surfer is placed too high ($-0.17$); $p$ falls in the same rule zone (top $\leq 0.3$,
 in between, low $\geq 0.4$) as with the annotated wave in 54\% of frames (95\% CI 42--66,
 resampling videos), in the opposite zone in 15\%. Annotated top positions are recognised as top
 in 76\% of frames, low positions as low in 60\%. The base of the wave is therefore the main
-source of wave error for the rules. A full oracle test, the rules run on a hand-annotated wave
-over whole rides, needs every frame annotated and is left for the next dataset. We therefore
-propose a learned model to name the manoeuvre and the rules to explain it and check its
-consistency.
+source of wave error for the rules. A full oracle, the rules run on a hand-annotated wave over
+whole rides, needs every frame annotated. As a partial oracle we subtracted from every frame of
+each ride the median error of its base (and crest) over its annotated frames (median per-ride
+base error $+0.44$ body heights, crest $+0.05$) and ran the rules again: correcting the base
+leaves the class F1 unchanged (57\% vs.\ 56\%, paired difference $+1$ point, 95\% CI $-6$ to $+9$
+resampling videos), and correcting both lines lowers it (47\%, $-9$, $-17$ to $0$). A constant
+correction per ride therefore does not help: the base error varies within a ride, and the rule
+thresholds were set on the estimated wave, so they partly absorb its bias. Separating wave error
+from rule error needs a wave annotated frame by frame and thresholds re-derived on it, which we
+leave for the next dataset. The base is also the part of the wave that leans most on priors
+anchored to the surfer (the wave-height estimate and the surfer's position enter its search,
+Section~\ref{sec:method}), which limits how independent of the surfer it is. Combining a learned
+recogniser with the rules, the first naming the manoeuvre and the second explaining it, is a
+direction we have not evaluated.
 
 \textbf{Engineering view.} The system runs on a laptop without a GPU server (about 135~ms per
 frame for the wave, Table~\ref{tab:wave}) and calls no external service. Its data cost is low
@@ -946,8 +984,10 @@ as they were trained on third-party footage.
 
 \section{Conclusion}
 SurfRead finds the surfed wave without manual labels and uses it to recognise surfing
-manoeuvres with rules that a coach can read. The wave turns rules from near chance into a
-useful, explainable recogniser. Learned models, ours and public video transformers, are accurate on
+manoeuvres with rules that give a reason for each label in a coach's terms. The rules need the
+wave: the same rules fall below a majority baseline without it (20--25\%) and rise above it with
+it (61\%, a development estimate); their reasons justify right labels but rarely expose wrong
+ones. Learned models, ours and public video transformers, are accurate on
 professional broadcast footage but lose much of their accuracy on recreational footage, where no
 method is clearly better than another with 21 videos. Closing this
 gap needs annotated recreational data from more beaches and annotators, and turn-by-turn cues,
@@ -956,10 +996,10 @@ such as the board's slide, that monocular video does not yet resolve.
 Resolution matters little (480p performs like 1080p); what matters is framing: on rides filmed
 from the shore with zoom, in landscape and at 25--30~fps, SurfRead detects the wave, the surfer
 and the manoeuvre best, finding about eight in ten manoeuvres and naming their class in two of
-three, while two coaches agree on the class in about three of four (F1 74\%). On new rides with the rules
-frozen, skilled surfers are recognised as well as in development (class F1 60\%), but low and
-intermediate surfers much worse (28\%): their attempts are less defined, and the coach was less
-sure of them too. Recognising them needs recordings at several levels, annotated by more than one
+three, while two coaches agree on the class in about three of four (F1 74\%). On 13 new rides with the rules
+frozen, the class F1 against the second coach is 41\% (18--62), against 51\% on the development
+rides; in an exploratory split, less skilled surfers are recognised worse: their attempts are
+less defined, and the coach was less sure of them too. Recognising them needs recordings at several levels, annotated by more than one
 coach, with the intended manoeuvre and its completion labelled separately; this is the aim of our
 next study.
 
@@ -1005,6 +1045,27 @@ All thresholds live in the configuration files of the repository (\path{config/r
 this paper are listed here. Positions on the face are fractions $p$ of the face height (0 at the
 crest, 1 at the base; negative above the crest); \emph{body} is the surfer's box height; times are
 in seconds, converted to frames with each video's frame rate.
+
+\textbf{Evaluation order.} The rule base is a decision list applied in a fixed order, so no two
+rules can label the same turn. (1) The ride is split into turns at the up/down turning points of
+the zig-zag filter (Section~\ref{sec:method}); each turn gets exactly one label. (2) The take-off
+is detected first; turns that start before it ends are dropped. (3) Each turn is labelled by the
+first rule it satisfies: aerial (feet above the crest), floater; then, for a down$\rightarrow$up
+turning point, bottom turn if low on the face, otherwise carve or linking turn; for an
+up$\rightarrow$down turning point, re-entry (off), roundhouse cutback, cutback, then, if the turn
+is not high on the face, carve or linking turn, and otherwise snap if it stalls and top turn if
+not. (4) Turns whose measures fall inside a band around a threshold (aerial height, cutback
+reverse time) are labelled ``turn'' with both candidates recorded, rather than forced to one.
+(5) The default, when no rule fires, is the linking turn (``turn'', the coach's \emph{giro}).
+(6) Ride-level passes follow: a reversal right after the take-off is the fade and removes a
+cutback there; the last turn at the top against a closing section becomes a close-out re-entry;
+pumping and tubes are added as separate, unscored segments. Every rule that fires, and every
+threshold that blocks one, appends its reason, so each label carries the trace of the list.
+
+\textbf{Elicitation.} The definitions were given in words by the first coach, one or two
+sentences per manoeuvre (Section~\ref{sec:method}), and checked against their marks on two early
+rides; the second coach judged eleven plain-language statements of the rules after
+annotating (Section~\ref{sec:experiments}). No numeric threshold was shown to either coach.
 
 \textbf{Segmentation into turns.} The height on the face is smoothed (Gaussian, $\sigma=0.1$~s)
 and split at its turning points (zig-zag) when a swing between a low and the next high point

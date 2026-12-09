@@ -1313,3 +1313,14 @@ sin contar "otra"). F1 a tIoU 0.3, IC 95 % remuestreando vídeos:
 - Nivel bajo-medio: SurfRead encuentra 8 de 26 maniobras (de esas, clase bien en 6); 1 de 7 take-offs.
   Giros lentos y pequeños: no llegan a los puntos de giro. Fran marcó 14 de 26 con seguridad baja
   (0 de 15 en nivel alto).
+
+## Juicio de las explicaciones por el segundo entrenador (`scripts/pagina_explicaciones.py --resumen`)
+
+Fran, 42 segmentos de las 22 olas propias (muestra estratificada por etiqueta, semilla 0; no es una
+estimación de precisión).
+
+- Etiqueta correcta 25/42 (60 %); otra maniobra 10 (ninguna de la misma clase); ninguna maniobra 7.
+- Con etiqueta correcta: la razón describe el vídeo 22/25 (en parte 3); ayuda 25/25.
+- Con etiqueta incorrecta: la razón no describe el vídeo 11/17, en parte 6/17; ayuda a ver el error 5/17.
+- Por etiqueta (bien/total): snap 8/8, top_turn 5/8, bottom_turn 4/8, cutback 3/5, aerial 2/4,
+  take_off 2/2, turn 1/6, carve 0/1.

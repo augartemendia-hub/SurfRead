@@ -640,6 +640,18 @@ TimeSformer & SmoothGrad & 0.65 / 0.22 & 3.1 / 3.3 / 1.1 & 0.70 / 0.13 & 3.3 / 3
 Post-hoc methods say where a model looked, and they disagree with each other; the rules say what
 happened, in the coach's terms (``stops for 0.36~s high on the wave: snap'').
 
+\textbf{Do the rules' reasons help a coach?} The second coach judged 42 SurfRead segments of the
+own rides, one by one, on a local page showing the segment (from 0.5~s before to 0.5~s after),
+the label and its reason in plain Spanish. The sample was stratified by label (seed 0; at most
+eight per label), so rare labels are over-represented and the share of right labels (25 of 42,
+60\%) is not an accuracy estimate. Of the 17 wrong labels, 10 were another manoeuvre (none in the
+same class) and 7 no manoeuvre at all (pumping, among others). When the label was right, the
+reason described the video in 22 of 25 cases and in part in the other 3, and the coach found it
+helpful in all 25. When the label was wrong, the reason never described the video fully (wrong in
+11, in part in 6), but it helped to see the error in only 5 of 17: the coach spotted most errors
+by watching, not by reading. The reasons therefore justify right decisions in terms a coach
+accepts, but they rarely flag a wrong one on their own.
+
 \textbf{Supplementary analyses.} Turn kinematics (a plausibility check: bottom turns gain speed,
 snaps lose it), the spray of the turns at the top and a measured negative result on the 360 spin
 are reported in \ref{app:supp}.

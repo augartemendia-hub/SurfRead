@@ -92,10 +92,20 @@ def summary() -> int:
         X = np.column_stack([np.ones(len(sel)), np.log(share), own])
         coef, *_ = np.linalg.lstsq(X, lift_v, rcond=None)
         resid = lift_v - X @ coef
+        # Cluster bootstrap: own clips are resampled by video (clip name = <video>__...), public
+        # clips (no video identifier) one by one; each group keeps its size.
+        unit = [Path(r["clip"]).name.split("__")[0] if r["own"] == "1" else r["clip"] for r in sel]
+        groups: dict[str, dict[str, list[int]]] = {"0": {}, "1": {}}
+        for i, (u, r) in enumerate(zip(unit, sel, strict=True)):
+            groups[r["own"]].setdefault(u, []).append(i)
         rng = np.random.default_rng(0)
         bs = []
         for _ in range(2000):
-            idx = rng.integers(0, len(sel), len(sel))
+            idx = []
+            for g in groups.values():
+                keys = list(g)
+                if keys:
+                    idx += [i for k in rng.choice(keys, len(keys)) for i in g[k]]
             c, *_ = np.linalg.lstsq(X[idx], lift_v[idx], rcond=None)
             bs.append(c[2])
         lo, hi = np.percentile(bs, [2.5, 97.5])

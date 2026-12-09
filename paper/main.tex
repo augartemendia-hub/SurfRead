@@ -168,7 +168,8 @@ compare with a small learned temporal detector. Domain shift between training an
 footage, central to our results, is usually addressed by domain adaptation~\cite{zam2024domain},
 which needs unlabelled target video in quantity.
 
-\textbf{Surf skeletons and commercial systems.} SSD~\cite{qiu2025ssd} provides 3{,}200 2D
+\textbf{Surf skeletons and commercial systems.} The surf-specific sources below, like the public
+dataset we evaluate on~\cite{2nzi2024dataset}, are not peer reviewed (marked in the references). SSD~\cite{qiu2025ssd} provides 3{,}200 2D
 skeleton clips of competition surfing with frame-wise phase labels (12 phases), without video or
 wave; a student project compares a frozen V-JEPA~2 encoder with fine-tuned
 VideoMAE~\cite{ufrn2026surf}. Commercial surf-park systems claim manoeuvre recognition and
@@ -580,7 +581,8 @@ occlusion on own clips fails the sanity check below and is not used). Part of th
 of the frame vs.\ 6.4\%), smaller than an occlusion cell. With an occluder scaled to the surfer
 (a square of the box side, half-side stride) the gap remains (VideoMAE 1.6 vs.\ 3.5), and VideoMAE's right and wrong predictions still separate on own clips
 (3.4 vs.\ 0.6). But once log-lift is regressed on log box share, the own-footage effect is no
-longer clear (lift ratio at equal box size: VideoMAE 0.59, 95\% CI 0.23--1.32, bootstrap over clips): we cannot tell a smaller reliance on the surfer apart from a
+longer clear (lift ratio at equal box size: VideoMAE 0.59, 95\% CI 0.25--1.12, bootstrap
+resampling own videos and public clips): we cannot tell a smaller reliance on the surfer apart from a
 smaller surfer. The methods agree only partly (Spearman 0.04--0.86 between
 methods, clip by clip). This motivated a SurfRead-guided crop: when the surfer is small
 (median box below a share $S$ of the frame height), the model sees a square of $R$ box sizes
@@ -592,7 +594,8 @@ balanced accuracy on own clips rises from 68\% to 81\% (accuracy 45\% $\rightarr
 $S = 0.15$ is chosen for every video), while the public test barely moves (90\% $\rightarrow$
 89\% with $R=6$, $S=0.15$). TimeSformer does not benefit: ``no crop'' is chosen for every video.
 With 21 videos the gain on VideoMAE is not significant at the video level ($+13$ points, 95\% CI
-$-2$ to $+28$, $p=0.27$): it is a direction worth testing on more footage, not a result.
+$-2$ to $+28$, raw $p=0.27$; Table~\ref{tab:owntests}): it is a direction worth testing on more
+footage, not a result.
 
 \begin{table}[!htbp]
 \caption{Heat-map lift on the surfer (1 = chance). Own clips: the video is the unit (median over the 21 videos of each video's median); public clips carry no video identifier and are taken one by one. 95\% CI of the median by bootstrap over videos (own) or clips (public)}\label{tab:xai}
@@ -714,8 +717,12 @@ neither better nor shown equivalent within $\pm5$ points (TOST, margin fixed bef
 equivalence is shown for the pose model against the public TimeSformer ($-0.5$, $-4.7$ to $+3.3$)
 and for the fusion against the pose model ($+1.4$, $-0.9$ to $+3.8$). On broadcast footage we
 therefore do not claim to beat the state of the art. On the own clips, four planned differences in
-balanced accuracy were tested with a paired bootstrap over whole videos, whose $p$ agrees with its
-interval, Holm-corrected (Table~\ref{tab:owntests}): none is significant. A sign-flip
+balanced accuracy were tested with a paired bootstrap over whole videos, Holm-corrected
+(Table~\ref{tab:owntests}): none is significant. The $p$ is twice the share of resampled
+differences on the far side of zero (ties counted), so $p<0.05$ exactly when the percentile
+interval excludes zero. For the crop this share is 13\% (10.9\% below zero, 2.5\% at zero): the
+resampled differences are lumpy and skewed, with much of their mass just below zero, so the raw
+$p$ (0.27) is larger than a normal approximation to the same interval would give (about 0.08). A sign-flip
 permutation test is not used there: with two classes of two clips, one video moves the balanced
 accuracy by 12.5 points, so its null distribution is lumpy; for the same reason these tests have
 little power, and we read no difference on own clips.
@@ -891,7 +898,7 @@ Rules, thresholds & any & 82/73/77 & 76/67/71 [61--79] & 58/52/55 \\
 \end{table}
 
 \begin{table}[!htbp]
-\caption{Detection on the own rides by how they were filmed (groups fixed from the recording log before scoring): precision / recall / F1 (\%) at tIoU 0.3}\label{tab:rec}
+\caption{Detection on the own development rides by how they were filmed (development estimates; groups fixed from the recording log before scoring): precision / recall / F1 (\%) at tIoU 0.3}\label{tab:rec}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}lcccc@{}}
@@ -908,14 +915,15 @@ Vertical far / in the water & 5 & 28 & 67/57/62 & 42/36/38 \\
 \subsection{Sensitivity to resolution and frame rate}
 What recording quality does a coach need? Six own rides filmed at 1080p (51 coach manoeuvres)
 were re-encoded at 720p and 480p (short side) and at half the frame rate (12.5--15~fps) and
-analysed again (Table~\ref{tab:res}). Resolution barely matters: at 480p the surfer is found in
+analysed again (Table~\ref{tab:res}). No loss from lower resolution was detected on these six
+rides (an absence of evidence, not a test of equivalence): at 480p the surfer is found in
 83\% of frames (86\% at full resolution), the crest and base at the surfer move by less than
 0.5\% of the frame height, and the manoeuvre F1 stays close (exact 52--56\%). A first version
 lost much more at half the frame rate (exact F1 25\%): several smoothing and gap settings of the
 tracker, the pose, the crest and the rules were counted in frames, so halving the rate doubled
 their duration. With every setting expressed in seconds (reference 30~fps), half the frame rate
-costs 7--8 points (exact 48\%). Recording at 720p and 25--30~fps
-is enough; phone footage is usable.
+costs 7--8 points (exact 48\%). On this footage, recording at 720p and 25--30~fps lost nothing
+detectable; phone footage is usable.
 
 \begin{table}[!htbp]
 \caption{Sensitivity to resolution and frame rate (6 own rides, 51 coach manoeuvres). Wave: median change of the crest / base height at the surfer vs.\ the original run (fraction of frame height). F1 at tIoU 0.3}\label{tab:res}
@@ -958,8 +966,9 @@ models (65--81\%) on these clips; their value is the explanation and the tempora
 rides, which the clip classifiers do not provide.
 
 \textbf{What the wave gives.} The wave is what lets the rules work and explain; a learned pose
-model barely uses it, and on own clips removing the wave signals even raises its balanced accuracy
-(64\% $\rightarrow$ 79\%, Table~\ref{tab:abl}). A plausible reason is that the wave estimated
+model barely uses it: on own clips no loss was detected when the wave signals were removed
+(balanced accuracy 64\% with them, 79\% without, Table~\ref{tab:abl}; the difference was not
+tested and we do not read it as a gain). A plausible reason is that the wave estimated
 around small recreational surfers is noisier than on the broadcast clips the model was trained
 on. We measured how noisy it is where the rules read it: on the hand-annotated own frames with
 a tracked surfer and annotated wave in its column (87 of the 107 of Table~\ref{tab:wave}; 21
@@ -1021,13 +1030,13 @@ method is clearly better than another with 21 videos. Closing this
 gap needs annotated recreational data from more beaches and annotators, and turn-by-turn cues,
 such as the board's slide, that monocular video does not yet resolve.
 
-Resolution matters little (480p performs like 1080p); what matters is framing: on rides filmed
-from the shore with zoom, in landscape and at 25--30~fps, SurfRead detects the wave, the surfer
-and the manoeuvre best, finding about eight in ten manoeuvres and naming their class in two of
-three, while two coaches agree on the class in about three of four (F1 74\%). On 13 new rides with the rules
-frozen, the class F1 against the second coach is 41\% (18--62), against 51\% on the development
-rides; in an exploratory split, less skilled surfers are recognised worse: their attempts are
-less defined, and the coach was less sure of them too. Recognising them needs recordings at several levels, annotated by more than one
+On six rides no loss was detected at 480p; framing seemed to matter more: on development rides
+filmed from the shore with zoom, in landscape and at 25--30~fps, SurfRead found about eight in ten
+manoeuvres and named their class in two of three (development estimates,
+Table~\ref{tab:rec}), while two coaches agree on the class with an F1 of 74\%. On 13 new rides
+with the rules frozen, the class F1 against the second coach is 41\% (18--62), against 51\% on the
+development rides; in an exploratory split (3 against 10 rides, level confounded with the device),
+less skilled surfers were recognised worse, and the coach was less sure of them too. Recognising them needs recordings at several levels, annotated by more than one
 coach, with the intended manoeuvre and its completion labelled separately; this is the aim of our
 next study.
 
@@ -1037,12 +1046,16 @@ this research, and Fran Previtera, surf coach, who annotated the rides and the n
 second annotator and judged the rules and their explanations.
 
 \section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
-During the preparation of this work the author used Claude (Anthropic), through the Claude Code
-assistant, to write and test the analysis software, run the experiments, search for and verify
-references against their publisher records, and draft and edit the text of the manuscript. No
-figure was created or altered with generative AI: figures are frames of the own footage with
-overlays drawn by the analysis code. After using this tool, the author reviewed and edited the content as
-needed and takes full responsibility for the content of the publication.
+The research questions, the study design, the coaching definitions behind the rules, the
+collection of the footage and the consent of the surfers, the annotation of all own rides, the
+recruitment of the second coach and the choice of what to test and report are the author's. Under
+the author's direction, Claude (Anthropic), used through the Claude Code assistant, served as a
+programming and writing assistant: it implemented and ran the analysis software and experiments
+the author specified, searched for references and checked them against their publisher records,
+and drafted and edited text. No figure was created or altered with generative AI: figures are
+frames of the own footage with overlays drawn by the analysis code. The author reviewed and verified
+all results and text, edited them as needed, and takes full responsibility for the content of the
+publication.
 
 \section*{Code and data availability}
 The code, configuration files and evaluation scripts are released under AGPL-3.0 at
@@ -1073,6 +1086,39 @@ All thresholds live in the configuration files of the repository (\path{config/r
 this paper are listed here. Positions on the face are fractions $p$ of the face height (0 at the
 crest, 1 at the base; negative above the crest); \emph{body} is the surfer's box height; times are
 in seconds, converted to frames with each video's frame rate.
+
+\textbf{Provenance of the turn-labelling parameters.} Table~\ref{tab:prov} lists the 25
+parameters that label the turns and where each value came from, traced in the repository history.
+Thirteen were set from the coach's verbal definitions when the rules were first written and have
+not been changed since; six were measured on the coach's marks; one was set on public training and
+validation clips; five were adjusted during development. Three of them were also re-tuned leaving
+each video out (Section~\ref{sec:experiments}).
+
+\begin{table}[!htbp]
+\caption{Provenance of the 25 turn-labelling parameters. D = set from the coach's definition when
+the rule was first written, unchanged since; M = measured on the coach's marks on own rides; P = set
+on public train and validation clips; A = adjusted during development (public test or own
+annotation); $^L$ = also re-tuned leaving each video out}\label{tab:prov}
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Rule & Parameter & Value & Source \\
+\midrule
+Bottom turn & below crest (body / face) & 1.2 / 0.4 & D / M$^L$ (p25 0.43) \\
+Top turn & below crest (body / face) & 0.8 / 0.3 & D / M (p75 0.24) \\
+ & heading change back down & 50$^\circ$ & P (defined $>$90$^\circ$) \\
+Snap & stall duration / relative speed & 0.2~s / 0.35 & M$^L$ / M \\
+ & peak heading rate / short core & 600$^\circ$/s / 0.4~s & D / D \\
+Cutback & back: time / speed / foam & 0.5~s / 0.5 / 0.1 & D / D / D \\
+ & back after turn / window & 0.6~s / 2.0~s & M / M \\
+Aerial & above the crest (body / face share) & $-1.0$ / $-0.03$ & D / A$^L$ \\
+ & min.\ unbroken face / duration & 0.03 / 0.15~s & A / D \\
+Floater & crest / foam / speed / time & 0 / 0.25 / 0.8 / 0.4~s & D (all) \\
+Ambiguity & snap / aerial / cutback bands & 0.15 / 0.3 / 0.25~s & A / A / A \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \textbf{Evaluation order.} The rule base is a decision list applied in a fixed order, so no two
 rules can label the same turn. (1) The ride is split into turns at the up/down turning points of
@@ -1181,7 +1227,7 @@ VideoMAE (public) & TimeSformer (public) & 90\% & 91\% & 11 & 15 & 0.56 & 1 \\
 \begin{table}[!htbp]
 \caption{The four planned comparisons on the own clips (55 clips, 21 videos): balanced accuracy,
 paired difference with its 95\% CI and two-sided $p$ from the same bootstrap resampling whole
-videos, raw and Holm-corrected over the four}\label{tab:owntests}
+videos (ties at zero counted), raw and Holm-corrected over the four}\label{tab:owntests}
 \centering\scriptsize
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{@{}llccccc@{}}

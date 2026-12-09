@@ -1358,3 +1358,13 @@ estimación de precisión).
   VideoMAE oclusión 1,42 [0,00–2,27], acierto / error 2,62 / 0,00.
 - Tabla nueva del test congelado (tab:frozen) y tabla de tests en clips propios con p crudo y Holm
   (tab:owntests). SurfRead contra Axier en las 3 olas de nivel alto: clase 60 % [50–67].
+
+## Ronda 5 (editor, minor; 2026-12-09)
+
+- p del recorte en clips propios: 0,27 es el p crudo del bootstrap (10,9 % < 0 y 2,5 % = 0;
+  ×2); Holm = 1. La distribución es grumosa y asimétrica: una aproximación normal al mismo IC
+  daría ≈ 0,08. Explicado en el texto y en la tabla.
+- Regresión del lift (`eval/xai_controles.py --summary`) con bootstrap por vídeo en clips propios
+  y por clip en público: VideoMAE ×0,59 [0,25–1,12]; TimeSformer ×0,66.
+- Tabla de procedencia de los 25 parámetros de etiquetado (historial de git): 13 de la definición,
+  6 de las marcas del entrenador, 1 de train/val público, 5 ajustados en desarrollo; 3 con LOVO.

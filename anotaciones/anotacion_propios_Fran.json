@@ -1,0 +1,926 @@
+{
+ "nombre": "Fran",
+ "inicio": "2026-12-03T16:08:16.053Z",
+ "anotaciones": {
+  "ola_01": [
+   {
+    "m": "bottom_turn",
+    "ini": 0,
+    "fin": 0.4,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 0.4,
+    "fin": 1,
+    "spray": "no se ve",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 3.4,
+    "fin": 4.4,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 4.47,
+    "fin": 5.27,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 5.67,
+    "fin": 7.07,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 7.2,
+    "fin": 7.73,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 8.67,
+    "fin": 9.47,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 9.73,
+    "fin": 10.13,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 10.73,
+    "fin": 11.47,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 11.53,
+    "fin": 12.53,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 12.87,
+    "fin": 14.07,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 14.2,
+    "fin": 14.87,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 14.87,
+    "fin": 16.13,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 16.2,
+    "fin": 16.87,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 17.4,
+    "fin": 18,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 18.07,
+    "fin": 19.4,
+    "spray": "sí",
+    "seg": "media",
+    "nota": ""
+   }
+  ],
+  "ola_02": [
+   {
+    "m": "bottom_turn",
+    "ini": 1.4,
+    "fin": 2.13,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 2.33,
+    "fin": 3.33,
+    "spray": "no",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 4.73,
+    "fin": 5.07,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 5.2,
+    "fin": 7.33,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 8,
+    "fin": 8.53,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 8.67,
+    "fin": 9.67,
+    "spray": "sí",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 10.4,
+    "fin": 11.13,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 11.2,
+    "fin": 12.27,
+    "spray": "no",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 13,
+    "fin": 13.6,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 13.67,
+    "fin": 14.73,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 17,
+    "fin": 17.73,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 17.8,
+    "fin": 18.33,
+    "spray": "no",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 18.87,
+    "fin": 19.6,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 19.6,
+    "fin": 20.6,
+    "spray": "no",
+    "seg": "media",
+    "nota": ""
+   }
+  ],
+  "ola_03": [
+   {
+    "m": "bottom_turn",
+    "ini": 0,
+    "fin": 0.8,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 0.87,
+    "fin": 1.87,
+    "spray": "sí",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 2.33,
+    "fin": 3.33,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 3.4,
+    "fin": 4.4,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 5.07,
+    "fin": 6.33,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 6.4,
+    "fin": 7.47,
+    "spray": "no",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 8.73,
+    "fin": 9.07,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 9.07,
+    "fin": 10.8,
+    "spray": "",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 11.07,
+    "fin": 11.53,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 11.6,
+    "fin": 13,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   }
+  ],
+  "ola_04": [
+   {
+    "m": "take_off",
+    "ini": 1.33,
+    "fin": 2.2,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 4.2,
+    "fin": 5.07,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 5.13,
+    "fin": 6.8,
+    "spray": "",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 7.73,
+    "fin": 8.47,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 8.53,
+    "fin": 10.2,
+    "spray": "sí",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 10.67,
+    "fin": 11.47,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 11.53,
+    "fin": 12.47,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 12.8,
+    "fin": 13.33,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "aerial",
+    "ini": 13.4,
+    "fin": 14.93,
+    "spray": "",
+    "seg": "media",
+    "nota": "no finalizado"
+   }
+  ],
+  "ola_05": [
+   {
+    "m": "take_off",
+    "ini": 0,
+    "fin": 0.47,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 2.33,
+    "fin": 4.07,
+    "spray": "",
+    "seg": "alta",
+    "nota": "bombeo"
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 4.13,
+    "fin": 4.53,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 4.73,
+    "fin": 5.67,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 5.93,
+    "fin": 6.47,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 6.67,
+    "fin": 8.6,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 10.6,
+    "fin": 15.27,
+    "spray": "",
+    "seg": "media",
+    "nota": "bombeo"
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 15.4,
+    "fin": 16,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 16.07,
+    "fin": 17.2,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   }
+  ],
+  "ola_06": [
+   {
+    "m": "snap",
+    "ini": 0,
+    "fin": 0.47,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 1,
+    "fin": 2.8,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 2.87,
+    "fin": 4.27,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 4.6,
+    "fin": 5.47,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 5.53,
+    "fin": 6.67,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 7.07,
+    "fin": 7.87,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 8,
+    "fin": 8.67,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "aerial",
+    "ini": 8.87,
+    "fin": 10.07,
+    "spray": "",
+    "seg": "media",
+    "nota": "no finalizado"
+   }
+  ],
+  "ola_07": [
+   {
+    "m": "bottom_turn",
+    "ini": 1.67,
+    "fin": 2.53,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 2.6,
+    "fin": 3.8,
+    "spray": "sí",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 4.73,
+    "fin": 5.4,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 5.47,
+    "fin": 6.27,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 6.93,
+    "fin": 7.53,
+    "spray": "",
+    "seg": "alta",
+    "nota": "bombeo"
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 7.53,
+    "fin": 8,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "aerial",
+    "ini": 8.07,
+    "fin": 9.53,
+    "spray": "",
+    "seg": "baja",
+    "nota": "no finalizado"
+   }
+  ],
+  "ola_08": [
+   {
+    "m": "snap",
+    "ini": 0,
+    "fin": 0.8,
+    "spray": "sí",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 1.27,
+    "fin": 1.6,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 1.67,
+    "fin": 3.33,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 4.13,
+    "fin": 4.67,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 4.8,
+    "fin": 6.27,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 6.6,
+    "fin": 7.13,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 7.13,
+    "fin": 8.53,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 9.07,
+    "fin": 10.93,
+    "spray": "",
+    "seg": "media",
+    "nota": "bombeo"
+   }
+  ],
+  "ola_09": [
+   {
+    "m": "giro",
+    "ini": 0.2,
+    "fin": 1.13,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 2.67,
+    "fin": 3.07,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 3.13,
+    "fin": 4.6,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 5.33,
+    "fin": 9.33,
+    "spray": "",
+    "seg": "media",
+    "nota": "bombeo"
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 9.4,
+    "fin": 9.87,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 9.93,
+    "fin": 11.73,
+    "spray": "",
+    "seg": "media",
+    "nota": "giro 360, no finalizado"
+   }
+  ],
+  "ola_10": [
+   {
+    "m": "bottom_turn",
+    "ini": 1.13,
+    "fin": 1.73,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 1.8,
+    "fin": 2.73,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 3.2,
+    "fin": 3.67,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 3.73,
+    "fin": 5.2,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 6.07,
+    "fin": 10.27,
+    "spray": "",
+    "seg": "media",
+    "nota": "bombeo"
+   },
+   {
+    "m": "giro",
+    "ini": 12,
+    "fin": 13.13,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 13.6,
+    "fin": 14.2,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 14.33,
+    "fin": 16.87,
+    "spray": "",
+    "seg": "baja",
+    "nota": "giro 360, no finalizado"
+   }
+  ],
+  "ola_11": [
+   {
+    "m": "bottom_turn",
+    "ini": 0,
+    "fin": 0.93,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 1,
+    "fin": 2.67,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 3.8,
+    "fin": 4.53,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "roundhouse_cutback",
+    "ini": 4.6,
+    "fin": 7.6,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 8.27,
+    "fin": 10.6,
+    "spray": "",
+    "seg": "alta",
+    "nota": "bombeo"
+   }
+  ],
+  "ola_12": [
+   {
+    "m": "bottom_turn",
+    "ini": 1.07,
+    "fin": 1.67,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "cutback",
+    "ini": 1.73,
+    "fin": 3.33,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 4.13,
+    "fin": 5.73,
+    "spray": "",
+    "seg": "alta",
+    "nota": "bombeo"
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 5.8,
+    "fin": 6.2,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 6.27,
+    "fin": 7.87,
+    "spray": "",
+    "seg": "baja",
+    "nota": "giro 360, no finalizado"
+   }
+  ]
+ },
+ "hechas": [
+  "ola_01",
+  "ola_02",
+  "ola_03",
+  "ola_04",
+  "ola_05",
+  "ola_06",
+  "ola_07",
+  "ola_08",
+  "ola_09",
+  "ola_10",
+  "ola_11",
+  "ola_12"
+ ],
+ "definiciones": {
+  "familias": {
+   "c": "si los hace alguien de nivel si. cutback y carving si rounghouse es maniobra intermedia entre las dos.",
+   "r": "Matizaría"
+  },
+  "bottom": {
+   "r": "De acuerdo"
+  },
+  "top": {
+   "r": "De acuerdo"
+  },
+  "snap": {
+   "r": "De acuerdo",
+   "c": ""
+  },
+  "spray": {
+   "r": "De acuerdo"
+  },
+  "cutback": {
+   "r": "Matizaría",
+   "c": "se le llama cuando vuelves y golpeas la espuma. "
+  },
+  "roundhouse": {
+   "r": "Matizaría",
+   "c": "es un cutback a medias. "
+  },
+  "aereo": {
+   "r": "De acuerdo"
+  },
+  "floater": {
+   "r": "De acuerdo"
+  },
+  "takeoff": {
+   "r": "De acuerdo"
+  },
+  "bombeo": {
+   "r": "Matizaría",
+   "c": "no es una maniobra para contar, pero las he etiquetado. "
+  }
+ },
+ "comentario": "",
+ "fin": "2026-12-03T17:07:18.915Z"
+}

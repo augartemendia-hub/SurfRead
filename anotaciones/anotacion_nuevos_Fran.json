@@ -1,0 +1,410 @@
+{
+ "nombre": "Fran",
+ "inicio": "2026-12-09T07:35:55.945Z",
+ "anotaciones": {
+  "nueva_01": [
+   {
+    "m": "take_off",
+    "ini": 0,
+    "fin": 0.67,
+    "spray": "",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 2.4,
+    "fin": 3.27,
+    "spray": "",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "giro",
+    "ini": 3.27,
+    "fin": 4.73,
+    "spray": "",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 5.6,
+    "fin": 6.87,
+    "spray": "",
+    "seg": "baja",
+    "nota": "sin finalizar"
+   }
+  ],
+  "nueva_02": [
+   {
+    "m": "giro",
+    "ini": 0.27,
+    "fin": 1.53,
+    "spray": "",
+    "seg": "baja",
+    "nota": ""
+   }
+  ],
+  "nueva_03": [
+   {
+    "m": "take_off",
+    "ini": 2.47,
+    "fin": 3.87,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 6.87,
+    "fin": 7.73,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   }
+  ],
+  "nueva_04": [
+   {
+    "m": "take_off",
+    "ini": 0,
+    "fin": 0.47,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 1.2,
+    "fin": 3.53,
+    "spray": "",
+    "seg": "baja",
+    "nota": "bombeo"
+   },
+   {
+    "m": "otra",
+    "ini": 4,
+    "fin": 6.33,
+    "spray": "",
+    "seg": "media",
+    "nota": "bombeo"
+   },
+   {
+    "m": "otra",
+    "ini": 7.33,
+    "fin": 9,
+    "spray": "",
+    "seg": "baja",
+    "nota": "bombeo"
+   }
+  ],
+  "nueva_05": [
+   {
+    "m": "take_off",
+    "ini": 0,
+    "fin": 1.33,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 3.87,
+    "fin": 5,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   }
+  ],
+  "nueva_06": [
+   {
+    "m": "take_off",
+    "ini": 1.33,
+    "fin": 3.2,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 3.53,
+    "fin": 4.33,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "giro",
+    "ini": 4.33,
+    "fin": 6.07,
+    "spray": "",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 6.73,
+    "fin": 7.87,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   }
+  ],
+  "nueva_07": [
+   {
+    "m": "bottom_turn",
+    "ini": 1.53,
+    "fin": 2.47,
+    "spray": "",
+    "seg": "baja",
+    "nota": ""
+   }
+  ],
+  "nueva_08": [
+   {
+    "m": "take_off",
+    "ini": 0.07,
+    "fin": 2.2,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 2.47,
+    "fin": 3.8,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 3.87,
+    "fin": 5.33,
+    "spray": "no",
+    "seg": "baja",
+    "nota": "sin finalizar"
+   }
+  ],
+  "nueva_09": [
+   {
+    "m": "bottom_turn",
+    "ini": 2.2,
+    "fin": 3.53,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 3.53,
+    "fin": 4.8,
+    "spray": "no",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 6.2,
+    "fin": 7,
+    "spray": "",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 7,
+    "fin": 8.53,
+    "spray": "no",
+    "seg": "baja",
+    "nota": ""
+   }
+  ],
+  "nueva_10": [
+   {
+    "m": "take_off",
+    "ini": 0,
+    "fin": 0.67,
+    "spray": "",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 1.27,
+    "fin": 1.8,
+    "spray": "",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "top_turn",
+    "ini": 1.67,
+    "fin": 3.4,
+    "spray": "no",
+    "seg": "baja",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 5.13,
+    "fin": 6.27,
+    "spray": "",
+    "seg": "media",
+    "nota": ""
+   },
+   {
+    "m": "otra",
+    "ini": 6.33,
+    "fin": 10.07,
+    "spray": "",
+    "seg": "baja",
+    "nota": "bombeo"
+   }
+  ],
+  "nueva_11": [
+   {
+    "m": "bottom_turn",
+    "ini": 0.4,
+    "fin": 1.73,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "top_turn",
+    "ini": 1.8,
+    "fin": 3.47,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 3.8,
+    "fin": 5.2,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 5.27,
+    "fin": 6.73,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   }
+  ],
+  "nueva_12": [
+   {
+    "m": "take_off",
+    "ini": 0.93,
+    "fin": 2.2,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 2.73,
+    "fin": 3.33,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 3.4,
+    "fin": 4.2,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 4.87,
+    "fin": 5.6,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 5.67,
+    "fin": 6.6,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 6.87,
+    "fin": 7.6,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 7.67,
+    "fin": 9.33,
+    "spray": "sí",
+    "seg": "media",
+    "nota": ""
+   }
+  ],
+  "nueva_13": [
+   {
+    "m": "bottom_turn",
+    "ini": 1.4,
+    "fin": 2.13,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 2.2,
+    "fin": 3.87,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "bottom_turn",
+    "ini": 4.87,
+    "fin": 5.87,
+    "spray": "",
+    "seg": "alta",
+    "nota": ""
+   },
+   {
+    "m": "snap",
+    "ini": 5.93,
+    "fin": 7.2,
+    "spray": "sí",
+    "seg": "alta",
+    "nota": ""
+   }
+  ]
+ },
+ "hechas": [
+  "nueva_01",
+  "nueva_02",
+  "nueva_03",
+  "nueva_04",
+  "nueva_05",
+  "nueva_06",
+  "nueva_07",
+  "nueva_08",
+  "nueva_09",
+  "nueva_10",
+  "nueva_11",
+  "nueva_12",
+  "nueva_13"
+ ],
+ "definiciones": {},
+ "comentario": "",
+ "fin": "2026-12-09T08:09:10.523Z"
+}

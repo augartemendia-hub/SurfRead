@@ -1,0 +1,231 @@
+{
+ "nombre": "Fran",
+ "respuestas": {
+  "s_01": {
+   "etiqueta": "otra",
+   "otra": "bottom_turn",
+   "razon": "en_parte",
+   "nota": "si esta en la parte baja de la ola. es una ola muy pequeña. ",
+   "ayuda": "si"
+  },
+  "s_02": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_03": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_04": {
+   "etiqueta": "otra",
+   "otra": "snap",
+   "razon": "no",
+   "ayuda": "no",
+   "nota": "es un giro y en la parte media de la ola"
+  },
+  "s_05": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_06": {
+   "etiqueta": "ninguna",
+   "razon": "en_parte",
+   "ayuda": "no"
+  },
+  "s_07": {
+   "etiqueta": "ninguna",
+   "razon": "no",
+   "ayuda": "no"
+  },
+  "s_08": {
+   "etiqueta": "otra",
+   "otra": "snap",
+   "razon": "no",
+   "ayuda": "no"
+  },
+  "s_09": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_10": {
+   "etiqueta": "si",
+   "razon": "en_parte",
+   "ayuda": "si"
+  },
+  "s_11": {
+   "etiqueta": "ninguna",
+   "razon": "no",
+   "ayuda": "no",
+   "nota": "es un bombeo"
+  },
+  "s_12": {
+   "etiqueta": "si",
+   "razon": "en_parte",
+   "ayuda": "si"
+  },
+  "s_13": {
+   "etiqueta": "si",
+   "razon": "en_parte",
+   "ayuda": "si",
+   "nota": "no hay layback"
+  },
+  "s_14": {
+   "nota": "si hay layback",
+   "etiqueta": "otra",
+   "otra": "snap",
+   "razon": "no",
+   "ayuda": "si"
+  },
+  "s_15": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_16": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_17": {
+   "etiqueta": "otra",
+   "otra": "otra",
+   "razon": "en_parte",
+   "ayuda": "no"
+  },
+  "s_18": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_19": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_20": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_21": {
+   "etiqueta": "ninguna",
+   "razon": "no",
+   "ayuda": "no"
+  },
+  "s_22": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_23": {
+   "etiqueta": "otra",
+   "otra": "carve",
+   "razon": "en_parte",
+   "ayuda": "si"
+  },
+  "s_24": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_25": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_26": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_27": {
+   "etiqueta": "otra",
+   "otra": "snap",
+   "razon": "en_parte",
+   "ayuda": "no"
+  },
+  "s_28": {
+   "etiqueta": "otra",
+   "otra": "snap",
+   "razon": "en_parte",
+   "ayuda": "si"
+  },
+  "s_29": {
+   "etiqueta": "ninguna",
+   "razon": "no",
+   "ayuda": "no"
+  },
+  "s_30": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_31": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_32": {
+   "etiqueta": "ninguna",
+   "razon": "no",
+   "ayuda": "no"
+  },
+  "s_33": {
+   "etiqueta": "ninguna",
+   "razon": "no",
+   "ayuda": "no"
+  },
+  "s_34": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_35": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_36": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_37": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_38": {
+   "etiqueta": "otra",
+   "otra": "snap",
+   "razon": "no",
+   "ayuda": "no"
+  },
+  "s_39": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_40": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_41": {
+   "etiqueta": "si",
+   "razon": "si",
+   "ayuda": "si"
+  },
+  "s_42": {
+   "etiqueta": "otra",
+   "otra": "aerial",
+   "razon": "no",
+   "ayuda": "si"
+  }
+ },
+ "fin": "2026-12-09T08:35:32.355Z"
+}

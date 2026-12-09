@@ -1,0 +1,616 @@
+[
+ {
+  "id": "s_01",
+  "n": 22,
+  "ride": "5B1FDAA6-C614-4249-B9D3-E4E9593979F2",
+  "label": "turn",
+  "nombre": "Giro de enlace",
+  "t_ini": 5.8,
+  "t_fin": 6.6,
+  "seg_ini": 0.5,
+  "seg_fin": 1.3,
+  "razones": [
+   "cambio de bajar a subir a solo 0,31 de la cara bajo la cresta (< 0,4): no está en la parte baja de la ola",
+   "a media cara: tampoco es un carve largo y amplio"
+  ]
+ },
+ {
+  "id": "s_02",
+  "n": 25,
+  "ride": "MAH00010",
+  "label": "bottom_turn",
+  "nombre": "Bottom turn",
+  "t_ini": 9.08,
+  "t_fin": 10.08,
+  "seg_ini": 0.5,
+  "seg_fin": 1.5,
+  "razones": [
+   "punto más bajo a 0,47 de la cara por debajo de la cresta (≥ 0,4) y la dirección pasa de bajar a subir"
+  ]
+ },
+ {
+  "id": "s_03",
+  "n": 25,
+  "ride": "MAH00012",
+  "label": "snap",
+  "nombre": "Snap",
+  "t_ini": 11.48,
+  "t_fin": 12.48,
+  "seg_ini": 0.5,
+  "seg_fin": 1.5,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,38 por debajo del labio)",
+   "se frena 0,44 s en el giro (≥ 0,2 s): la cola derrapa"
+  ]
+ },
+ {
+  "id": "s_04",
+  "n": 25,
+  "ride": "C0C0FE5F_a",
+  "label": "bottom_turn",
+  "nombre": "Bottom turn",
+  "t_ini": 7.4,
+  "t_fin": 8.43,
+  "seg_ini": 0.5,
+  "seg_fin": 1.53,
+  "razones": [
+   "punto más bajo a 0,53 de la cara por debajo de la cresta (≥ 0,4) y la dirección pasa de bajar a subir"
+  ]
+ },
+ {
+  "id": "s_05",
+  "n": 29,
+  "ride": "F253D005_b",
+  "label": "snap",
+  "nombre": "Snap",
+  "t_ini": 3.28,
+  "t_fin": 4.68,
+  "seg_ini": 0.5,
+  "seg_fin": 1.9,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,29 por debajo del labio)",
+   "se frena 0,66 s en el giro (≥ 0,2 s): la cola derrapa"
+  ]
+ },
+ {
+  "id": "s_06",
+  "n": 32,
+  "ride": "11CF553C-8E39-4E68-BA85-60564042E1AA_1080",
+  "label": "bottom_turn",
+  "nombre": "Bottom turn",
+  "t_ini": 9.44,
+  "t_fin": 11.04,
+  "seg_ini": 0.5,
+  "seg_fin": 2.1,
+  "razones": [
+   "punto más bajo a 0,82 de la cara por debajo de la cresta (≥ 0,4) y la dirección pasa de bajar a subir"
+  ]
+ },
+ {
+  "id": "s_07",
+  "n": 32,
+  "ride": "DAF86A67-DAE3-4C72-B485-534330FC9A2D",
+  "label": "top_turn",
+  "nombre": "Top turn",
+  "t_ini": 3.56,
+  "t_fin": 5.16,
+  "seg_ini": 0.5,
+  "seg_fin": 2.1,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,31 por debajo del labio)",
+   "solo se frena 0,00 s (< 0,2 s): arco continuo, top turn"
+  ]
+ },
+ {
+  "id": "s_08",
+  "n": 28,
+  "ride": "MAH00023",
+  "label": "aerial",
+  "nombre": "Aéreo",
+  "t_ini": 18.2,
+  "t_fin": 19.48,
+  "seg_ini": 0.5,
+  "seg_fin": 1.78,
+  "razones": [
+   "los pies 0,19 de la altura de la cara por encima de la cresta (≥ 0,03)"
+  ]
+ },
+ {
+  "id": "s_09",
+  "n": 17,
+  "ride": "C7B95FCB-B1E8-4AA0-A06A-008AEA23A309",
+  "label": "turn",
+  "nombre": "Giro de enlace",
+  "t_ini": 29.77,
+  "t_fin": 30.1,
+  "seg_ini": 0.5,
+  "seg_fin": 0.83,
+  "razones": [
+   "cambio de bajar a subir a solo 0,38 de la cara bajo la cresta (< 0,4): no está en la parte baja de la ola",
+   "a media cara: tampoco es un carve largo y amplio"
+  ]
+ },
+ {
+  "id": "s_10",
+  "n": 27,
+  "ride": "1DA12D54-91A0-4145-9303-2C16F12279B1_1080",
+  "label": "snap",
+  "nombre": "Snap",
+  "t_ini": 0.1,
+  "t_fin": 1.7,
+  "seg_ini": 0.1,
+  "seg_fin": 1.7,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,50 por debajo del labio)",
+   "se frena 1,03 s en el giro (≥ 0,2 s): la cola derrapa"
+  ]
+ },
+ {
+  "id": "s_11",
+  "n": 32,
+  "ride": "5B1FDAA6-C614-4249-B9D3-E4E9593979F2",
+  "label": "top_turn",
+  "nombre": "Top turn",
+  "t_ini": 13.08,
+  "t_fin": 14.68,
+  "seg_ini": 0.5,
+  "seg_fin": 2.1,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,14 por debajo del labio)",
+   "solo se frena 0,00 s (< 0,2 s): arco continuo, top turn"
+  ]
+ },
+ {
+  "id": "s_12",
+  "n": 32,
+  "ride": "F253D005_a",
+  "label": "top_turn",
+  "nombre": "Top turn",
+  "t_ini": 11.28,
+  "t_fin": 12.88,
+  "seg_ini": 0.5,
+  "seg_fin": 2.1,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,33 por debajo del labio)",
+   "solo se frena 0,00 s (< 0,2 s): arco continuo, top turn"
+  ]
+ },
+ {
+  "id": "s_13",
+  "n": 26,
+  "ride": "MAH00023",
+  "label": "snap",
+  "nombre": "Snap",
+  "t_ini": 8.96,
+  "t_fin": 10.12,
+  "seg_ini": 0.5,
+  "seg_fin": 1.66,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,75 por debajo del labio)",
+   "se frena 0,24 s en el giro (≥ 0,2 s): la cola derrapa",
+   "layback: el tronco se echa hacia atrás contra la marcha (0,91 ≥ 0,6)"
+  ]
+ },
+ {
+  "id": "s_14",
+  "n": 26,
+  "ride": "47D4546D-8695-414E-9DDE-F0AFDE1B388B",
+  "label": "cutback",
+  "nombre": "Cutback",
+  "t_ini": 0.14,
+  "t_fin": 1.62,
+  "seg_ini": 0.14,
+  "seg_fin": 1.62,
+  "razones": [
+   "vuelve hacia la zona que rompe durante 1,20 s (≥ 0,5) por el hombro abierto (espuma 0,00)"
+  ]
+ },
+ {
+  "id": "s_15",
+  "n": 32,
+  "ride": "4152E5C2-ED44-407B-A35A-0A91F132DB51_1080",
+  "label": "top_turn",
+  "nombre": "Top turn",
+  "t_ini": 6.2,
+  "t_fin": 7.81,
+  "seg_ini": 0.5,
+  "seg_fin": 2.1,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,27 por debajo del labio)",
+   "solo se frena 0,00 s (< 0,2 s): arco continuo, top turn"
+  ]
+ },
+ {
+  "id": "s_16",
+  "n": 28,
+  "ride": "MAH00012",
+  "label": "take_off",
+  "nombre": "Take-off",
+  "t_ini": 0.04,
+  "t_fin": 1.76,
+  "seg_ini": 0.04,
+  "seg_fin": 1.76,
+  "razones": [
+   "empieza tumbado 0,52 s (caja ancho/alto ≥ 1,6, o tronco horizontal) y se pone de pie a los 1,76 s (mantenido ≥ 0,2 s)"
+  ]
+ },
+ {
+  "id": "s_17",
+  "n": 32,
+  "ride": "MAH00010",
+  "label": "top_turn",
+  "nombre": "Top turn",
+  "t_ini": 5.8,
+  "t_fin": 7.4,
+  "seg_ini": 0.5,
+  "seg_fin": 2.1,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,37 por debajo del labio)",
+   "solo se frena 0,00 s (< 0,2 s): arco continuo, top turn"
+  ]
+ },
+ {
+  "id": "s_18",
+  "n": 32,
+  "ride": "MAH00023",
+  "label": "cutback",
+  "nombre": "Cutback",
+  "t_ini": 3.92,
+  "t_fin": 5.52,
+  "seg_ini": 0.5,
+  "seg_fin": 2.1,
+  "razones": [
+   "gira arriba y sigue volviendo hacia la zona que rompe durante 0,72 s (≥ 0,6)",
+   "layback: el tronco se echa hacia atrás contra la marcha (0,93 ≥ 0,6)"
+  ]
+ },
+ {
+  "id": "s_19",
+  "n": 30,
+  "ride": "MAH00012",
+  "label": "cutback",
+  "nombre": "Cutback",
+  "t_ini": 5.4,
+  "t_fin": 6.84,
+  "seg_ini": 0.5,
+  "seg_fin": 1.94,
+  "razones": [
+   "gira arriba y sigue volviendo hacia la zona que rompe durante 0,60 s (≥ 0,6)",
+   "layback: el tronco se echa hacia atrás contra la marcha (1,00 ≥ 0,6)"
+  ]
+ },
+ {
+  "id": "s_20",
+  "n": 13,
+  "ride": "4152E5C2-ED44-407B-A35A-0A91F132DB51_1080",
+  "label": "bottom_turn",
+  "nombre": "Bottom turn",
+  "t_ini": 0.0,
+  "t_fin": 0.57,
+  "seg_ini": 0.0,
+  "seg_fin": 0.57,
+  "razones": [
+   "punto más bajo a 0,94 de la cara por debajo de la cresta (≥ 0,4) y la dirección pasa de bajar a subir"
+  ]
+ },
+ {
+  "id": "s_21",
+  "n": 21,
+  "ride": "11CF553C-8E39-4E68-BA85-60564042E1AA_1080",
+  "label": "bottom_turn",
+  "nombre": "Bottom turn",
+  "t_ini": 5.77,
+  "t_fin": 6.47,
+  "seg_ini": 0.5,
+  "seg_fin": 1.2,
+  "razones": [
+   "punto más bajo a 0,78 de la cara por debajo de la cresta (≥ 0,4) y la dirección pasa de bajar a subir"
+  ]
+ },
+ {
+  "id": "s_22",
+  "n": 27,
+  "ride": "MAH00023",
+  "label": "snap",
+  "nombre": "Snap",
+  "t_ini": 11.52,
+  "t_fin": 12.72,
+  "seg_ini": 0.5,
+  "seg_fin": 1.7,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,52 por debajo del labio)",
+   "se frena 0,36 s en el giro (≥ 0,2 s): la cola derrapa",
+   "layback: el tronco se echa hacia atrás contra la marcha (0,94 ≥ 0,6)"
+  ]
+ },
+ {
+  "id": "s_23",
+  "n": 27,
+  "ride": "29505401-7332-4238-A14E-D2DE442AB70B",
+  "label": "turn",
+  "nombre": "Giro de enlace",
+  "t_ini": 6.22,
+  "t_fin": 7.4,
+  "seg_ini": 0.5,
+  "seg_fin": 1.68,
+  "razones": [
+   "dudoso entre carve y cutback: giro amplio que vuelve solo 0,48 s (el cutback necesita 0,5 s)"
+  ]
+ },
+ {
+  "id": "s_24",
+  "n": 23,
+  "ride": "2",
+  "label": "aerial",
+  "nombre": "Aéreo",
+  "t_ini": 1.32,
+  "t_fin": 2.2,
+  "seg_ini": 0.5,
+  "seg_fin": 1.38,
+  "razones": [
+   "los pies 0,17 de la altura de la cara por encima de la cresta (≥ 0,03)"
+  ]
+ },
+ {
+  "id": "s_25",
+  "n": 30,
+  "ride": "MAH00004",
+  "label": "cutback",
+  "nombre": "Cutback",
+  "t_ini": 2.68,
+  "t_fin": 4.16,
+  "seg_ini": 0.5,
+  "seg_fin": 1.98,
+  "razones": [
+   "gira arriba y sigue volviendo hacia la zona que rompe durante 0,72 s (≥ 0,6)",
+   "layback: el tronco se echa hacia atrás contra la marcha (0,94 ≥ 0,6)"
+  ]
+ },
+ {
+  "id": "s_26",
+  "n": 25,
+  "ride": "MAH00023",
+  "label": "snap",
+  "nombre": "Snap",
+  "t_ini": 7.04,
+  "t_fin": 8.08,
+  "seg_ini": 0.5,
+  "seg_fin": 1.54,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,62 por debajo del labio)",
+   "se frena 0,64 s en el giro (≥ 0,2 s): la cola derrapa"
+  ]
+ },
+ {
+  "id": "s_27",
+  "n": 20,
+  "ride": "C0C0FE5F_a",
+  "label": "turn",
+  "nombre": "Giro de enlace",
+  "t_ini": 0.0,
+  "t_fin": 1.1,
+  "seg_ini": 0.0,
+  "seg_fin": 1.1,
+  "razones": [
+   "cambio de subir a bajar a 0,35 de la cara bajo la cresta (> 0,3): no está en la parte alta de la ola",
+   "cara abierta: tampoco es un carve largo y amplio"
+  ]
+ },
+ {
+  "id": "s_28",
+  "n": 32,
+  "ride": "11CF553C-8E39-4E68-BA85-60564042E1AA_1080",
+  "label": "carve",
+  "nombre": "Carve",
+  "t_ini": 3.34,
+  "t_fin": 4.94,
+  "seg_ini": 0.5,
+  "seg_fin": 2.1,
+  "razones": [
+   "cambio de subir a bajar a 0,40 de la cara bajo la cresta (> 0,3): no está en la parte alta de la ola",
+   "cara abierta: giro largo (1,63 s ≥ 0,6) y amplio, de 92°, sin brusquedad (254°/s ≤ 400)"
+  ]
+ },
+ {
+  "id": "s_29",
+  "n": 22,
+  "ride": "5ED690A8-2333-499E-9865-DEF78375B3F7",
+  "label": "turn",
+  "nombre": "Giro de enlace",
+  "t_ini": 7.56,
+  "t_fin": 8.88,
+  "seg_ini": 0.5,
+  "seg_fin": 1.82,
+  "razones": [
+   "dudoso entre carve y cutback: giro amplio que vuelve solo 0,40 s (el cutback necesita 0,5 s)"
+  ]
+ },
+ {
+  "id": "s_30",
+  "n": 25,
+  "ride": "A03CDBD5-0919-4B95-8819-039269C151DC",
+  "label": "top_turn",
+  "nombre": "Top turn",
+  "t_ini": 5.44,
+  "t_fin": 6.52,
+  "seg_ini": 0.5,
+  "seg_fin": 1.58,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,13 por debajo del labio)",
+   "solo se frena 0,00 s (< 0,2 s): arco continuo, top turn"
+  ]
+ },
+ {
+  "id": "s_31",
+  "n": 24,
+  "ride": "MAH00023",
+  "label": "top_turn",
+  "nombre": "Top turn",
+  "t_ini": 16.08,
+  "t_fin": 17.04,
+  "seg_ini": 0.5,
+  "seg_fin": 1.46,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,39 por debajo del labio)",
+   "solo se frena 0,00 s (< 0,2 s): arco continuo, top turn"
+  ]
+ },
+ {
+  "id": "s_32",
+  "n": 15,
+  "ride": "C7B95FCB-B1E8-4AA0-A06A-008AEA23A309",
+  "label": "aerial",
+  "nombre": "Aéreo",
+  "t_ini": 24.93,
+  "t_fin": 25.1,
+  "seg_ini": 0.5,
+  "seg_fin": 0.67,
+  "razones": [
+   "los pies 1,86 alturas de cuerpo por encima del labio (≥ 1,00)"
+  ]
+ },
+ {
+  "id": "s_33",
+  "n": 27,
+  "ride": "11CF553C-8E39-4E68-BA85-60564042E1AA_1080",
+  "label": "cutback",
+  "nombre": "Cutback",
+  "t_ini": 6.5,
+  "t_fin": 7.71,
+  "seg_ini": 0.5,
+  "seg_fin": 1.7,
+  "razones": [
+   "gira arriba y sigue volviendo hacia la zona que rompe durante 2,84 s (≥ 0,6)"
+  ]
+ },
+ {
+  "id": "s_34",
+  "n": 18,
+  "ride": "1EE4AAA4-D182-42B0-85A5-B37B915E8187_1080",
+  "label": "bottom_turn",
+  "nombre": "Bottom turn",
+  "t_ini": 1.47,
+  "t_fin": 1.93,
+  "seg_ini": 0.5,
+  "seg_fin": 0.97,
+  "razones": [
+   "punto más bajo a 0,44 de la cara por debajo de la cresta (≥ 0,4) y la dirección pasa de bajar a subir"
+  ]
+ },
+ {
+  "id": "s_35",
+  "n": 25,
+  "ride": "A03CDBD5-0919-4B95-8819-039269C151DC",
+  "label": "aerial",
+  "nombre": "Aéreo",
+  "t_ini": 8.12,
+  "t_fin": 9.12,
+  "seg_ini": 0.5,
+  "seg_fin": 1.5,
+  "razones": [
+   "los pies 0,06 de la altura de la cara por encima de la cresta (≥ 0,03)"
+  ]
+ },
+ {
+  "id": "s_36",
+  "n": 32,
+  "ride": "1DA12D54-91A0-4145-9303-2C16F12279B1_1080",
+  "label": "snap",
+  "nombre": "Snap",
+  "t_ini": 5.3,
+  "t_fin": 6.9,
+  "seg_ini": 0.5,
+  "seg_fin": 2.1,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,38 por debajo del labio)",
+   "se frena 1,00 s en el giro (≥ 0,2 s): la cola derrapa"
+  ]
+ },
+ {
+  "id": "s_37",
+  "n": 29,
+  "ride": "F253D005_a",
+  "label": "top_turn",
+  "nombre": "Top turn",
+  "t_ini": 6.46,
+  "t_fin": 7.8,
+  "seg_ini": 0.5,
+  "seg_fin": 1.84,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,24 por debajo del labio)",
+   "solo se frena 0,06 s (< 0,2 s): arco continuo, top turn"
+  ]
+ },
+ {
+  "id": "s_38",
+  "n": 20,
+  "ride": "C7B95FCB-B1E8-4AA0-A06A-008AEA23A309",
+  "label": "turn",
+  "nombre": "Giro de enlace",
+  "t_ini": 26.57,
+  "t_fin": 27.17,
+  "seg_ini": 0.5,
+  "seg_fin": 1.1,
+  "razones": [
+   "dudoso entre aéreo y re-entry: los pies 0,73 alturas de cuerpo sobre el labio, a 0,3 del umbral del aéreo (1,00): la tabla puede salir o no del agua"
+  ]
+ },
+ {
+  "id": "s_39",
+  "n": 12,
+  "ride": "5B1FDAA6-C614-4249-B9D3-E4E9593979F2",
+  "label": "take_off",
+  "nombre": "Take-off",
+  "t_ini": 0.04,
+  "t_fin": 0.44,
+  "seg_ini": 0.04,
+  "seg_fin": 0.44,
+  "razones": [
+   "empieza tumbado 0,40 s (caja ancho/alto ≥ 1,6, o tronco horizontal) y se pone de pie a los 0,44 s (mantenido ≥ 0,2 s)"
+  ]
+ },
+ {
+  "id": "s_40",
+  "n": 32,
+  "ride": "5ED690A8-2333-499E-9865-DEF78375B3F7",
+  "label": "snap",
+  "nombre": "Snap",
+  "t_ini": 0.98,
+  "t_fin": 2.58,
+  "seg_ini": 0.5,
+  "seg_fin": 2.1,
+  "razones": [
+   "vuelve a bajar desde arriba de la ola (0,40 por debajo del labio)",
+   "se frena 0,20 s en el giro (≥ 0,2 s): la cola derrapa",
+   "layback: el tronco se echa hacia atrás contra la marcha (0,94 ≥ 0,6)"
+  ]
+ },
+ {
+  "id": "s_41",
+  "n": 13,
+  "ride": "F253D005_a",
+  "label": "bottom_turn",
+  "nombre": "Bottom turn",
+  "t_ini": 0.0,
+  "t_fin": 0.54,
+  "seg_ini": 0.0,
+  "seg_fin": 0.54,
+  "razones": [
+   "punto más bajo a 0,60 de la cara por debajo de la cresta (≥ 0,4) y la dirección pasa de bajar a subir"
+  ]
+ },
+ {
+  "id": "s_42",
+  "n": 25,
+  "ride": "3",
+  "label": "bottom_turn",
+  "nombre": "Bottom turn",
+  "t_ini": 1.96,
+  "t_fin": 3.0,
+  "seg_ini": 0.5,
+  "seg_fin": 1.54,
+  "razones": [
+   "punto más bajo a 0,66 de la cara por debajo de la cresta (≥ 0,4) y la dirección pasa de bajar a subir"
+  ]
+ }
+]

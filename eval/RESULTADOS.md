@@ -1347,3 +1347,14 @@ estimación de precisión).
 - Primer entrenador (Axier) en las 3 olas nuevas de nivel alto, a ciegas: 15 maniobras. Entre
   entrenadores F1 100 / 93 / 93 (14 de 15 parejas con la misma clase); SurfRead 87 / 60 / 60 contra
   Axier y 80 / 60 / 60 contra Fran.
+
+## Petición del editor (2026-12-09)
+
+- `eval/ablacion_ola_reglas.py`, variante solo trayectoria (cresta y base = punto más alto y más
+  bajo de la trayectoria compensada en ±2 s): público 47 % / bal 38 % (con ola 61 / 53; 36 clips
+  solo bien con ola, 7 solo sin ella, McNemar exacto p < 1e-5). Rides propios: clase 45 % frente a
+  56 % (−11 [−30, +6] por vídeo, p = 0,22).
+- `eval/lift_por_video.py`: lift con el vídeo como unidad en clips propios (Tabla 8 actualizada);
+  VideoMAE oclusión 1,42 [0,00–2,27], acierto / error 2,62 / 0,00.
+- Tabla nueva del test congelado (tab:frozen) y tabla de tests en clips propios con p crudo y Holm
+  (tab:owntests). SurfRead contra Axier en las 3 olas de nivel alto: clase 60 % [50–67].

@@ -71,10 +71,20 @@ def summary() -> int:
                 d = v - rnd
                 rng = np.random.default_rng(0)
                 # Own clips: resample whole videos (clip name = <video>__<n>_<label>); public: clips.
-                grp = np.array([Path(r["clip"]).name.split("__")[0] if split_name == "own clips" else r["clip"] for r in sel])
+                grp = np.array(
+                    [
+                        Path(r["clip"]).name.split("__")[0]
+                        if split_name == "own clips"
+                        else r["clip"]
+                        for r in sel
+                    ]
+                )
                 ug = np.unique(grp)
                 idx = {g: np.nonzero(grp == g)[0] for g in ug}
-                bs = [d[np.concatenate([idx[g] for g in rng.choice(ug, len(ug))])].mean() for _ in range(4000)]
+                bs = [
+                    d[np.concatenate([idx[g] for g in rng.choice(ug, len(ug))])].mean()
+                    for _ in range(4000)
+                ]
                 lo, hi = np.percentile(bs, [2.5, 97.5])
                 print(f"{split_name:11s} {m:17s} {meth:10s} n={len(sel)} deletion area {np.mean(v):.2f} vs random {np.mean(rnd):.2f}: "
                       f"diff {np.mean(d):+.2f} [{lo:+.2f}, {hi:+.2f}], lower than random in {100 * np.mean(d < 0):.0f} % of clips")  # fmt: skip

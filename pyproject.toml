@@ -62,6 +62,17 @@ files = ["src"]
 module = ["ultralytics", "ultralytics.*", "rtmlib", "rtmlib.*"]
 ignore_missing_imports = true
 
+# torch is optional (pulled in by the `ml` extra) and absent in CI: treat it as Any everywhere,
+# so the type check gives the same result with or without it installed.
+[[tool.mypy.overrides]]
+module = ["torch", "torch.*"]
+follow_imports = "skip"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["surfread.maneuvers.learned", "surfread.maneuvers.video_model"]
+disallow_subclassing_any = false
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

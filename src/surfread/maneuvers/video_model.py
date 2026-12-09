@@ -221,7 +221,7 @@ def train_head(
         loss = loss_fn(head(xt), yt)
         loss.backward()
         opt.step()
-        lin: nn.Linear = head[1]  # type: ignore[assignment]
+        lin: nn.Linear = head[1]
         clf = VideoClassifier(lin.weight.detach().numpy().astype(np.float64),
                               lin.bias.detach().numpy().astype(np.float64),
                               classes, mean, std, cfg)  # fmt: skip

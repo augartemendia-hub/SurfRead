@@ -236,7 +236,7 @@ def build_model(n_in: int, n_classes: int, cfg: dict[str, Any]) -> Any:
 
         def forward(self, x: torch.Tensor) -> torch.Tensor:  # x: (B, T, D)
             z = self.body(x.transpose(1, 2))
-            return self.head(torch.cat([z.mean(dim=2), z.amax(dim=2)], dim=1))  # type: ignore[no-any-return]
+            return self.head(torch.cat([z.mean(dim=2), z.amax(dim=2)], dim=1))
 
     return TCN()
 
